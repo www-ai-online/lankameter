@@ -22,7 +22,6 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --emerald: #10b981;
-      --emerald-dark: #059669;
       --amber: #f59e0b;
       --red: #ef4444;
       --sky: #38bdf8;
@@ -38,7 +37,7 @@
       line-height: 1.45;
     }
 
-    .app { max-width: 520px; margin: 0 auto; padding: 12px 12px 32px; }
+    .app { max-width: 520px; margin: 0 auto; padding: 12px 12px 36px; }
 
     .topbar {
       display: flex;
@@ -78,8 +77,18 @@
       border: 1px solid rgba(52, 211, 153, 0.35);
     }
 
-    .sub-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .uid-pill {
+      font-family: monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
 
+    .sub-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 2px; }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; }
     .dot.offline { background: var(--red); }
 
@@ -96,48 +105,13 @@
       place-items: center;
     }
 
-    .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; }
-    #map { width: 100%; height: 245px; z-index: 1; }
-
-    .map-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 10px;
+    .card {
       background: var(--card);
-      border-top: 1px solid var(--border);
-      flex-wrap: wrap;
-    }
-
-    .pin-mode-group { display: flex; gap: 6px; }
-
-    .chip-btn {
       border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      padding: 5px 10px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
     }
-
-    .chip-btn.active-a { border-color: var(--emerald); background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
-    .chip-btn.active-b { border-color: var(--amber); background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-
-    .btn-clear {
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      background: rgba(239, 68, 68, 0.12);
-      color: #fca5a5;
-      padding: 5px 9px;
-      border-radius: 10px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
 
     .card-label {
       font-size: 11px;
@@ -150,6 +124,13 @@
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
+    }
+
+    .reg-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
     }
 
     .loc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -170,6 +151,7 @@
     .badge-b { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.45); }
 
     .loc-input {
+      width: 100%;
       flex: 1;
       min-width: 0;
       background: var(--surface);
@@ -181,23 +163,34 @@
       outline: none;
     }
 
-    .loc-input[readonly] {
-      color: #6ee7b7;
-      background: rgba(16, 185, 129, 0.06);
-      cursor: not-allowed;
-    }
+    .loc-input:focus { border-color: var(--emerald); }
 
     .btn-mini {
       background: var(--card-2);
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: 10px;
-      padding: 8px 10px;
+      padding: 8px 11px;
       font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
     }
+
+    .btn-save-reg {
+      width: 100%;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; }
+    #map { width: 100%; height: 255px; z-index: 1; }
 
     .vehicles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
 
@@ -220,12 +213,7 @@
     .veh-si { font-size: 11.5px; font-weight: 700; }
     .veh-en { font-size: 10px; color: var(--muted); }
 
-    .nearby-list {
-      margin-top: 9px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+    .nearby-list { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
 
     .nearby-item {
       background: var(--surface);
@@ -254,19 +242,8 @@
       color: var(--sky);
     }
 
-    .rate-tag {
-      font-family: monospace;
-      font-size: 11px;
-      color: #fbbf24;
-      font-weight: 700;
-    }
-
-    .dist-tag {
-      font-family: monospace;
-      font-size: 11.5px;
-      font-weight: 800;
-      color: #34d399;
-    }
+    .rate-tag { font-family: monospace; font-size: 11px; color: #fbbf24; font-weight: 700; }
+    .dist-tag { font-family: monospace; font-size: 11.5px; font-weight: 800; color: #34d399; }
 
     .summary-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
     .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
@@ -373,6 +350,9 @@
     const db = getDatabase(fbApp);
 
     window.passengerFb = {
+      savePassengerProfile(uid, profile) {
+        return set(ref(db, `passengers/${uid}`), { ...profile, updatedAt: Date.now() }).catch(() => {});
+      },
       sendRequest(reqId, payload) {
         return set(ref(db, `hire_requests/${reqId}`), payload);
       },
@@ -402,6 +382,7 @@
           <div class="brand-title">
             <span>LankaPassenger</span>
             <span class="pill-cash">CASH ONLY</span>
+            <span class="uid-pill" id="headerPassengerUid">PAS-...</span>
           </div>
           <div class="sub-status">
             <span class="dot offline" id="driverStatusDot"></span>
@@ -414,39 +395,45 @@
       </div>
     </header>
 
+    <section class="card">
+      <div class="card-label">
+        <span>Passenger Register • මගියාගේ ලියාපදිංචිය</span>
+        <span style="color:#38bdf8;" id="regSavedBadge">UID සූදානම්</span>
+      </div>
+      <div class="reg-grid">
+        <input type="text" class="loc-input" id="passengerNameInput" placeholder="ඔබේ නම (Name)" />
+        <input type="tel" class="loc-input" id="passengerPhoneInput" placeholder="දුරකථන අංකය (07X...)" />
+      </div>
+      <button type="button" class="btn-save-reg" id="btnSavePassenger">Register / Save Passenger UID</button>
+    </section>
+
     <section class="map-card">
       <div id="map"></div>
-      <div class="map-bar">
-        <div class="pin-mode-group">
-          <button type="button" class="chip-btn" id="modePickup">A • GPS තැන</button>
-          <button type="button" class="chip-btn active-b" id="modeDrop">B • යන තැන</button>
-        </div>
-        <button type="button" class="btn-clear" id="btnClearPoints">Clear B</button>
-      </div>
     </section>
 
     <section class="card">
       <div class="card-label">
-        <span>1. ස්ථාන • GPS & Drop (B)</span>
-        <span id="activeTapHint" style="color:#fcd34d;">Map click: Drop (B)</span>
+        <span>ස්ථාන • GPS / Search (A) & යන තැන (B)</span>
+        <span style="color:#34d399;">පාර ඔස්සේ Route</span>
       </div>
 
       <div class="loc-row">
         <span class="badge-a">A</span>
-        <input type="text" class="loc-input" id="pickupInput" readonly placeholder="GPS වලින් ස්ථානය ලබා ගනිමින්..." />
+        <input type="text" class="loc-input" id="pickupInput" placeholder="GPS ඔබන්න හෝ සිටින තැන type කරන්න" />
         <button type="button" class="btn-mini" id="btnUseGps">GPS</button>
+        <button type="button" class="btn-mini" id="btnFindPickup">Find A</button>
       </div>
 
       <div class="loc-row">
         <span class="badge-b">B</span>
-        <input type="text" class="loc-input" id="dropInput" placeholder="යන්න ඕනෑ තැන (lat, lng හෝ Map click)" />
-        <button type="button" class="btn-mini" id="btnSetDropFromInput">Set B</button>
+        <input type="text" class="loc-input" id="dropInput" placeholder="යන්න ඕනෑ තැන type කරන්න (උදා: Kottawa)" />
+        <button type="button" class="btn-mini" id="btnFindDrop">Go B</button>
       </div>
     </section>
 
     <section class="card">
       <div class="card-label">
-        <span>2. වාහන කාණ්ඩය (5km ඇතුළත • අඩුම Rate මුලින්)</span>
+        <span>වාහන කාණ්ඩය (5km ඇතුළත • අඩුම Rate මුලින්)</span>
         <span id="selectedVehicleLabel" style="color:#34d399;">ත්‍රිරෝද (Tuk)</span>
       </div>
       <div class="vehicles" id="vehicleGrid">
@@ -482,7 +469,7 @@
     <section class="summary-box">
       <div class="metrics-grid">
         <div class="metric">
-          <div class="metric-title">ගමන් දුර • Trip Distance</div>
+          <div class="metric-title">පාරේ දුර • Road Distance</div>
           <div class="metric-val" id="distDisplay">-- km</div>
         </div>
         <div class="metric">
@@ -497,7 +484,7 @@
       </div>
 
       <div class="hint-msg" id="calcHint">
-        GPS වලින් ඔබේ තැන (A) ලබාගෙන යන තැන (B) තෝරන්න.
+        GPS ඔබන්න හෝ A සහ B ස්ථාන type කර Search කරන්න.
       </div>
     </section>
 
@@ -535,23 +522,38 @@
         van:  { nameSi: "වෑන්",    nameEn: "Van",  firstKm: 200, perKm: 140, minFare: 200 }
       };
 
+      function getOrCreatePassengerUid() {
+        let uid = localStorage.getItem("lp_passenger_uid");
+        if (!uid) {
+          const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+          uid = `PAS-${rand}`;
+          localStorage.setItem("lp_passenger_uid", uid);
+        }
+        return uid;
+      }
+
+      const savedProfile = JSON.parse(localStorage.getItem("lp_passenger_profile") || "{}");
+
       const state = {
+        passengerUid: getOrCreatePassengerUid(),
+        passengerName: savedProfile.name || "",
+        passengerPhone: savedProfile.phone || "",
         vehicle: "tuk",
-        tapMode: "B",
         pickup: null,
         drop: null,
-        distanceKm: null,
+        roadDistanceKm: null,
         totalFare: null,
         activeRequestId: null,
         driversMap: {},
         matchedDrivers: []
       };
 
+      const headerPassengerUid = document.getElementById("headerPassengerUid");
+      const passengerNameInput = document.getElementById("passengerNameInput");
+      const passengerPhoneInput = document.getElementById("passengerPhoneInput");
+      const regSavedBadge = document.getElementById("regSavedBadge");
       const pickupInput = document.getElementById("pickupInput");
       const dropInput = document.getElementById("dropInput");
-      const modePickupBtn = document.getElementById("modePickup");
-      const modeDropBtn = document.getElementById("modeDrop");
-      const activeTapHint = document.getElementById("activeTapHint");
       const selectedVehicleLabel = document.getElementById("selectedVehicleLabel");
       const nearbyDriversList = document.getElementById("nearbyDriversList");
       const driverStatusDot = document.getElementById("driverStatusDot");
@@ -567,12 +569,38 @@
       const reqSummaryText = document.getElementById("reqSummaryText");
       const toastEl = document.getElementById("toast");
 
+      headerPassengerUid.textContent = state.passengerUid;
+      passengerNameInput.value = state.passengerName;
+      passengerPhoneInput.value = state.passengerPhone;
+
       function showToast(msg) {
         toastEl.textContent = msg;
         toastEl.classList.add("show");
         clearTimeout(showToast._t);
         showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2600);
       }
+
+      function savePassengerRegistration(silent = false) {
+        state.passengerName = passengerNameInput.value.trim() || "Registered Passenger";
+        state.passengerPhone = passengerPhoneInput.value.trim();
+        localStorage.setItem("lp_passenger_profile", JSON.stringify({
+          uid: state.passengerUid,
+          name: state.passengerName,
+          phone: state.passengerPhone
+        }));
+        regSavedBadge.textContent = `${state.passengerUid} ✓`;
+        if (window.passengerFb) {
+          window.passengerFb.savePassengerProfile(state.passengerUid, {
+            uid: state.passengerUid,
+            name: state.passengerName,
+            phone: state.passengerPhone
+          });
+        }
+        if (!silent) showToast(`ලියාපදිංචි වුණා: ${state.passengerUid}`);
+      }
+
+      document.getElementById("btnSavePassenger").addEventListener("click", () => savePassengerRegistration(false));
+      savePassengerRegistration(true);
 
       function haversineKm(a, b, c, d) {
         const R = 6371, dLat = (c - a) * Math.PI / 180, dLon = (d - b) * Math.PI / 180;
@@ -586,39 +614,72 @@
         attribution: "&copy; OpenStreetMap"
       }).addTo(map);
 
-      let markerA = null, markerB = null, routeLine = null;
+      let markerA = null, markerB = null, roadRouteLayer = null;
 
-      function setTapMode(mode) {
-        state.tapMode = mode;
-        modePickupBtn.classList.toggle("active-a", mode === "A");
-        modeDropBtn.classList.toggle("active-b", mode === "B");
-        activeTapHint.textContent = mode === "A" ? "Map click: Pickup (A)" : "Map click: Drop (B)";
-        activeTapHint.style.color = mode === "A" ? "#6ee7b7" : "#fcd34d";
+      async function geocodePlace(query) {
+        const trimmed = (query || "").trim();
+        if (!trimmed) return null;
+
+        // Direct lat, lng support
+        const parts = trimmed.split(",").map(s => parseFloat(s.trim()));
+        if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+          return { lat: parts[0], lng: parts[1], label: trimmed };
+        }
+
+        const q = encodeURIComponent(`${trimmed}, Sri Lanka`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`, {
+          headers: { "Accept": "application/json" }
+        });
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          return {
+            lat: parseFloat(data[0].lat),
+            lng: parseFloat(data[0].lon),
+            label: trimmed
+          };
+        }
+        return null;
       }
 
-      modePickupBtn.addEventListener("click", () => setTapMode("A"));
-      modeDropBtn.addEventListener("click", () => setTapMode("B"));
+      async function drawRoadRoute(a, b) {
+        if (roadRouteLayer) {
+          map.removeLayer(roadRouteLayer);
+          roadRouteLayer = null;
+        }
+        try {
+          const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+          const res = await fetch(url);
+          const json = await res.json();
+          if (json.code === "Ok" && json.routes && json.routes[0]) {
+            const route = json.routes[0];
+            const latLngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
+            roadRouteLayer = L.polyline(latLngs, { color: "#10b981", weight: 5 }).addTo(map);
+            map.fitBounds(roadRouteLayer.getBounds(), { padding: [24, 24] });
+            return Number((route.distance / 1000).toFixed(2));
+          }
+        } catch (_) {}
 
-      function updatePoint(type, lat, lng) {
-        const pt = { lat: Number(lat), lng: Number(lng) };
+        const fallbackKm = Math.max(0.2, Number((haversineKm(a.lat, a.lng, b.lat, b.lng) * 1.25).toFixed(2)));
+        roadRouteLayer = L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: "#10b981", weight: 4 }).addTo(map);
+        return fallbackKm;
+      }
+
+      function setPoint(type, lat, lng, labelText) {
+        const pt = { lat: Number(lat), lng: Number(lng), label: labelText || `${lat.toFixed(5)}, ${lng.toFixed(5)}` };
         if (type === "A") {
           state.pickup = pt;
-          pickupInput.value = `${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)} (GPS)`;
+          pickupInput.value = pt.label;
           if (markerA) map.removeLayer(markerA);
           markerA = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#10b981", fillOpacity: 1, weight: 2 }).addTo(map);
         } else {
           state.drop = pt;
-          dropInput.value = `${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}`;
+          dropInput.value = pt.label;
           if (markerB) map.removeLayer(markerB);
           markerB = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2 }).addTo(map);
         }
-        recalcTrip();
+        updateRouteAndFare();
         refreshNearbyDrivers();
       }
-
-      map.on("click", (e) => {
-        updatePoint(state.tapMode, e.latlng.lat, e.latlng.lng);
-      });
 
       function fetchGpsLocation() {
         if (!navigator.geolocation) {
@@ -629,14 +690,14 @@
           (pos) => {
             const { latitude, longitude } = pos.coords;
             map.setView([latitude, longitude], 15);
-            updatePoint("A", latitude, longitude);
-            showToast("GPS Location ලබාගත්තා");
+            setPoint("A", latitude, longitude, `GPS (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`);
+            showToast("GPS ස්ථානය ලබාගත්තා");
           },
           (err) => {
             if (err && err.code === 1) {
-              showToast("GPS permission denied - Browser Settings වලින් Location Allow කරන්න");
+              showToast("GPS denied - Browser Location Allow කරන්න");
             } else {
-              showToast("GPS signal ලබාගත නොහැක - නැවත උත්සාහ කරන්න");
+              showToast("GPS ස්ථානය ලබාගත නොහැක");
             }
           },
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
@@ -646,24 +707,26 @@
       document.getElementById("btnUseGps").addEventListener("click", fetchGpsLocation);
       document.getElementById("btnLocateTop").addEventListener("click", fetchGpsLocation);
 
-      document.getElementById("btnSetDropFromInput").addEventListener("click", () => {
-        const parts = dropInput.value.split(",").map(s => parseFloat(s.trim()));
-        if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-          updatePoint("B", parts[0], parts[1]);
-          map.setView([parts[0], parts[1]], 15);
+      document.getElementById("btnFindPickup").addEventListener("click", async () => {
+        const found = await geocodePlace(pickupInput.value);
+        if (found) {
+          map.setView([found.lat, found.lng], 15);
+          setPoint("A", found.lat, found.lng, found.label);
+          showToast(`A ස්ථානය සොයාගත්තා: ${found.label}`);
         } else {
-          showToast("lat, lng ලෙස ඇතුළත් කරන්න හෝ Map එකෙන් click කරන්න");
+          showToast("A ස්ථානය සොයාගත නොහැක - නැවත type කරන්න");
         }
       });
 
-      document.getElementById("btnClearPoints").addEventListener("click", () => {
-        state.drop = null;
-        state.distanceKm = null;
-        state.totalFare = null;
-        dropInput.value = "";
-        if (markerB) { map.removeLayer(markerB); markerB = null; }
-        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
-        recalcTrip();
+      document.getElementById("btnFindDrop").addEventListener("click", async () => {
+        const found = await geocodePlace(dropInput.value);
+        if (found) {
+          map.setView([found.lat, found.lng], 15);
+          setPoint("B", found.lat, found.lng, found.label);
+          showToast(`B ස්ථානය සොයාගත්තා: ${found.label}`);
+        } else {
+          showToast("B ස්ථානය සොයාගත නොහැක - නැවත type කරන්න");
+        }
       });
 
       document.querySelectorAll(".veh-btn").forEach((btn) => {
@@ -673,7 +736,7 @@
           state.vehicle = btn.dataset.veh;
           const t = TARIFFS[state.vehicle];
           selectedVehicleLabel.textContent = `${t.nameSi} (${t.nameEn})`;
-          recalcTrip();
+          updateRouteAndFare();
           refreshNearbyDrivers();
         });
       });
@@ -691,7 +754,7 @@
         return base;
       }
 
-      function recalcTrip() {
+      async function updateRouteAndFare() {
         const t = getEffectiveTariff();
         tariffBreakdown.textContent = `1st km: Rs. ${t.firstKm} | +Rs. ${t.perKm}/km`;
 
@@ -700,21 +763,17 @@
           fareDisplay.textContent = "Rs. --";
           btnRequestHire.disabled = true;
           calcHint.textContent = !state.pickup
-            ? "GPS බොත්තම ඔබා ඔබ සිටින තැන (A) ලබාගන්න."
-            : "යන්න ඕනෑ තැන (B) Map එකෙන් හෝ lat, lng ලෙස තෝරන්න.";
+            ? "GPS ඔබන්න හෝ A ස්ථානය type කර Find A ඔබන්න."
+            : "යන්න ඕනෑ තැන (B) type කර Go B ඔබන්න.";
           return;
         }
 
-        const straight = haversineKm(state.pickup.lat, state.pickup.lng, state.drop.lat, state.drop.lng);
-        const roadKm = Math.max(0.2, Number((straight * 1.25).toFixed(2)));
+        const roadKm = await drawRoadRoute(state.pickup, state.drop);
         const rawFare = roadKm <= 1 ? t.firstKm : t.firstKm + ((roadKm - 1) * t.perKm);
         const total = Math.max(t.minFare, Math.round(rawFare));
 
-        state.distanceKm = roadKm;
+        state.roadDistanceKm = roadKm;
         state.totalFare = total;
-
-        if (routeLine) map.removeLayer(routeLine);
-        routeLine = L.polyline([[state.pickup.lat, state.pickup.lng], [state.drop.lat, state.drop.lng]], { color: "#10b981", weight: 4 }).addTo(map);
 
         distDisplay.textContent = `${roadKm.toFixed(2)} km`;
         fareDisplay.textContent = `Rs. ${total}`;
@@ -772,24 +831,37 @@
           }).join("");
         }
 
-        recalcTrip();
+        if (state.pickup && state.drop && state.roadDistanceKm !== null) {
+          const t = getEffectiveTariff();
+          tariffBreakdown.textContent = `1st km: Rs. ${t.firstKm} | +Rs. ${t.perKm}/km`;
+          const rawFare = state.roadDistanceKm <= 1 ? t.firstKm : t.firstKm + ((state.roadDistanceKm - 1) * t.perKm);
+          const total = Math.max(t.minFare, Math.round(rawFare));
+          state.totalFare = total;
+          fareDisplay.textContent = `Rs. ${total}`;
+          btnRequestHire.disabled = matching.length === 0;
+        }
       }
 
       btnRequestHire.addEventListener("click", () => {
+        savePassengerRegistration(true);
         if (!state.pickup || !state.drop || state.totalFare === null || state.matchedDrivers.length === 0) return;
+
         const t = getEffectiveTariff();
         const reqId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
         const targetPlates = state.matchedDrivers.map(d => d.plateNumber || d.driverId).filter(Boolean);
 
         const payload = {
           requestId: reqId,
+          passengerUid: state.passengerUid,
+          passengerName: state.passengerName,
+          passengerPhone: state.passengerPhone,
           vehicle: state.vehicle,
           vehicleLabel: `${t.nameSi} (${t.nameEn})`,
           targetVehicles: [state.vehicle],
           targetPlates,
-          pickup: { lat: state.pickup.lat, lng: state.pickup.lng, label: pickupInput.value || "Pickup (A)" },
-          drop: { lat: state.drop.lat, lng: state.drop.lng, label: dropInput.value || "Drop (B)" },
-          distanceKm: state.distanceKm,
+          pickup: { lat: state.pickup.lat, lng: state.pickup.lng, label: state.pickup.label },
+          drop: { lat: state.drop.lat, lng: state.drop.lng, label: state.drop.label },
+          distanceKm: state.roadDistanceKm,
           totalFare: state.totalFare,
           paymentMethod: "CASH",
           status: "PENDING",
@@ -802,10 +874,10 @@
             state.activeRequestId = reqId;
             window.passengerFb.sendRequest(reqId, payload);
             requestStatusCard.classList.add("show");
-            reqIdText.textContent = `Request #${reqId}`;
+            reqIdText.textContent = `Request #${reqId} • ${state.passengerUid}`;
             reqStatusBadge.textContent = "WAITING DRIVER";
             reqStatusBadge.className = "status-badge";
-            reqSummaryText.textContent = `${targetPlates.join(", ")} වාහන වලට යැව්වා • ${payload.distanceKm} km • Rs. ${payload.totalFare}`;
+            reqSummaryText.textContent = `${targetPlates.join(", ")} වාහන වලට යැව්වා • ${payload.drop.label} • ${payload.distanceKm} km • Rs. ${payload.totalFare}`;
             showToast("5km ඇතුළත වාහන වලට Request යැව්වා");
 
             window.passengerFb.watchRequest(reqId, (data) => {
@@ -815,7 +887,7 @@
                 reqSummaryText.textContent = `භාරගත් වාහනය: ${data.plateNumber || ""} • Driver: ${data.driverName || "Driver"}`;
               } else if (data.status === "ON_TRIP") {
                 reqStatusBadge.className = "status-badge accepted";
-                reqSummaryText.textContent = `ගමන යමින් (${data.plateNumber || ""}) • Meter: Rs. ${Number(data.liveFare || payload.totalFare).toFixed(2)} (${Number(data.liveDistanceKm || 0).toFixed(2)} km)`;
+                reqSummaryText.textContent = `ගමන යමින් (${data.plateNumber || ""}) • Meter: Rs. ${Number(data.liveFare || payload.totalFare).toFixed(2)}`;
               } else if (data.status === "COMPLETED") {
                 reqStatusBadge.className = "status-badge accepted";
                 reqSummaryText.textContent = `ගමන අවසන් • Final Bill: Rs. ${Number(data.finalFare || payload.totalFare).toFixed(2)}`;
