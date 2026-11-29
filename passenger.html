@@ -126,6 +126,19 @@
       flex-wrap: wrap;
     }
 
+    .saved-summary {
+      font-size: 11.5px;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 10px;
+      padding: 7px 10px;
+      margin-bottom: 8px;
+      display: none;
+    }
+
+    .saved-summary.show { display: block; }
+
     .reg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     .loc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .loc-row:last-child { margin-bottom: 0; }
@@ -381,7 +394,7 @@
           </div>
           <div class="sub-status">
             <span class="dot offline" id="driverStatusDot"></span>
-            <span id="driverStatusText">5km ඇතුළත Drivers බලමින්...</span>
+            <span id="driverStatusText">Online Drivers බලමින්...</span>
           </div>
         </div>
       </div>
@@ -392,17 +405,18 @@
 
     <section class="card">
       <div class="card-label">
-        <span>Google Email • Permanent Passenger UID</span>
+        <span>Gmail • Name • Phone • Permanent UID</span>
         <span style="color:#38bdf8;" id="regSavedBadge">PAS-DEFAULT</span>
       </div>
+      <div class="saved-summary" id="savedProfileSummary"></div>
       <div class="loc-row">
-        <input type="email" class="loc-input" id="passengerEmailInput" placeholder="Google Email (උදා: name@gmail.com)" />
+        <input type="email" class="loc-input" id="passengerEmailInput" placeholder="Gmail (උදා: name@gmail.com)" />
       </div>
       <div class="reg-grid">
-        <input type="text" class="loc-input" id="passengerNameInput" placeholder="ඔබේ නම (Name)" />
+        <input type="text" class="loc-input" id="passengerNameInput" placeholder="නම (Name)" />
         <input type="tel" class="loc-input" id="passengerPhoneInput" placeholder="දුරකථන අංකය (07X...)" />
       </div>
-      <button type="button" class="btn-save-reg" id="btnSavePassenger">Generate & Save Permanent UID</button>
+      <button type="button" class="btn-save-reg" id="btnSavePassenger">Save & Clear Inputs</button>
     </section>
 
     <section class="map-card">
@@ -431,7 +445,7 @@
 
     <section class="card">
       <div class="card-label">
-        <span>වාහන කාණ්ඩය (5km ඇතුළත • අඩුම Rate මුලින්)</span>
+        <span>වාහන කාණ්ඩය (සියලුම Online Drivers • අඩුම Rate මුලින්)</span>
         <span id="selectedVehicleLabel" style="color:#34d399;">ත්‍රිරෝද (Tuk)</span>
       </div>
       <div class="vehicles" id="vehicleGrid">
@@ -459,7 +473,7 @@
 
       <div class="nearby-list" id="nearbyDriversList">
         <div class="nearby-item">
-          <span style="color:#94a3b8;">5 km ඇතුළත වාහන පරීක්ෂා කරමින්...</span>
+          <span style="color:#94a3b8;">Online වාහන පරීක්ෂා කරමින්...</span>
         </div>
       </div>
     </section>
@@ -487,7 +501,7 @@
     </section>
 
     <button type="button" class="btn-request" id="btnRequestHire" disabled>
-      5KM ඇතුළත වාහන වලට හයර් යවන්න • REQUEST HIRE
+      ONLINE වාහන වලට හයර් යවන්න • REQUEST HIRE
     </button>
 
     <section class="status-card" id="requestStatusCard">
@@ -512,7 +526,6 @@
 
   <script>
     (function () {
-      const MAX_RADIUS_KM = 5.0;
       const TARIFFS = {
         tuk:  { nameSi: "ත්‍රිරෝද", nameEn: "Tuk",  firstKm: 100, perKm: 70,  minFare: 100 },
         bike: { nameSi: "බයික්",   nameEn: "Bike", firstKm: 70,  perKm: 55,  minFare: 70  },
@@ -537,12 +550,10 @@
       }
 
       const savedProfile = JSON.parse(localStorage.getItem("lp_passenger_profile") || "{}");
-      const initialEmail = savedProfile.email || "";
-      const initialUid = initialEmail ? emailToPermanentUid(initialEmail, "PAS") : (savedProfile.uid || "PAS-DEFAULT");
 
       const state = {
-        email: initialEmail,
-        passengerUid: initialUid,
+        email: savedProfile.email || "",
+        passengerUid: savedProfile.uid || (savedProfile.email ? emailToPermanentUid(savedProfile.email, "PAS") : "PAS-DEFAULT"),
         passengerName: savedProfile.name || "",
         passengerPhone: savedProfile.phone || "",
         vehicle: "tuk",
@@ -560,6 +571,7 @@
       const passengerNameInput = document.getElementById("passengerNameInput");
       const passengerPhoneInput = document.getElementById("passengerPhoneInput");
       const regSavedBadge = document.getElementById("regSavedBadge");
+      const savedProfileSummary = document.getElementById("savedProfileSummary");
       const pickupInput = document.getElementById("pickupInput");
       const dropInput = document.getElementById("dropInput");
       const selectedVehicleLabel = document.getElementById("selectedVehicleLabel");
@@ -577,10 +589,6 @@
       const reqSummaryText = document.getElementById("reqSummaryText");
       const toastEl = document.getElementById("toast");
 
-      passengerEmailInput.value = state.email;
-      passengerNameInput.value = state.passengerName;
-      passengerPhoneInput.value = state.passengerPhone;
-
       function showToast(msg) {
         toastEl.textContent = msg;
         toastEl.classList.add("show");
@@ -588,17 +596,28 @@
         showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2600);
       }
 
-      function syncUidBadge() {
+      function renderSavedProfileState() {
         headerPassengerUid.textContent = state.passengerUid;
         regSavedBadge.textContent = state.passengerUid;
+        if (state.email || state.passengerName || state.passengerPhone) {
+          savedProfileSummary.textContent = `Permanent Saved: ${state.passengerUid} • ${state.passengerName || "-"} • ${state.passengerPhone || "-"} • ${state.email || "-"}`;
+          savedProfileSummary.classList.add("show");
+        } else {
+          savedProfileSummary.classList.remove("show");
+        }
       }
 
-      function savePassengerRegistration(silent = false) {
+      function saveAndClearInputs() {
         const emailVal = passengerEmailInput.value.trim().toLowerCase();
-        state.email = emailVal;
-        state.passengerUid = emailVal ? emailToPermanentUid(emailVal, "PAS") : "PAS-DEFAULT";
-        state.passengerName = passengerNameInput.value.trim() || "Passenger";
-        state.passengerPhone = passengerPhoneInput.value.trim();
+        const nameVal = passengerNameInput.value.trim();
+        const phoneVal = passengerPhoneInput.value.trim();
+
+        if (emailVal) {
+          state.email = emailVal;
+          state.passengerUid = emailToPermanentUid(emailVal, "PAS");
+        }
+        if (nameVal) state.passengerName = nameVal;
+        if (phoneVal) state.passengerPhone = phoneVal;
 
         localStorage.setItem("lp_passenger_profile", JSON.stringify({
           email: state.email,
@@ -606,8 +625,6 @@
           name: state.passengerName,
           phone: state.passengerPhone
         }));
-
-        syncUidBadge();
 
         if (window.passengerFb) {
           window.passengerFb.savePassengerProfile(state.passengerUid, {
@@ -618,12 +635,16 @@
           });
         }
 
-        if (!silent) showToast(`Permanent UID සුරකින ලදී: ${state.passengerUid}`);
+        passengerEmailInput.value = "";
+        passengerNameInput.value = "";
+        passengerPhoneInput.value = "";
+
+        renderSavedProfileState();
+        showToast(`Permanent Save & Clear: ${state.passengerUid}`);
       }
 
-      document.getElementById("btnSavePassenger").addEventListener("click", () => savePassengerRegistration(false));
-      passengerEmailInput.addEventListener("change", () => savePassengerRegistration(true));
-      syncUidBadge();
+      document.getElementById("btnSavePassenger").addEventListener("click", saveAndClearInputs);
+      renderSavedProfileState();
 
       function haversineKm(a, b, c, d) {
         const R = 6371, dLat = (c - a) * Math.PI / 180, dLon = (d - b) * Math.PI / 180;
@@ -801,24 +822,22 @@
         fareDisplay.textContent = `Rs. ${total}`;
         btnRequestHire.disabled = state.matchedDrivers.length === 0;
         calcHint.textContent = state.matchedDrivers.length > 0
-          ? `${state.matchedDrivers.length} වාහනයක් 5km ඇතුළත ඇත • Cash Only`
-          : `5km ඇතුළත තෝරාගත් වාහනය online නැත`;
+          ? `${state.matchedDrivers.length} වාහනයක් Online ඇත • Cash Only`
+          : `තෝරාගත් වාහනය online නැත`;
       }
 
       function refreshNearbyDrivers() {
         const refPt = state.pickup || map.getCenter();
-        const allDrivers = Object.values(state.driversMap || {}).filter(d => d && d.online && typeof d.lat === "number" && typeof d.lng === "number");
+        const allOnlineDrivers = Object.values(state.driversMap || {})
+          .filter(d => d && d.online && typeof d.lat === "number" && typeof d.lng === "number")
+          .map(d => ({ ...d, distKm: haversineKm(refPt.lat, refPt.lng, d.lat, d.lng) }));
 
-        const within5kmAll = allDrivers
-          .map(d => ({ ...d, distKm: haversineKm(refPt.lat, refPt.lng, d.lat, d.lng) }))
-          .filter(d => d.distKm <= MAX_RADIUS_KM);
+        driverStatusDot.classList.toggle("offline", allOnlineDrivers.length === 0);
+        driverStatusText.textContent = allOnlineDrivers.length > 0
+          ? `${allOnlineDrivers.length} Driver Online`
+          : "Drivers Online නැත";
 
-        driverStatusDot.classList.toggle("offline", within5kmAll.length === 0);
-        driverStatusText.textContent = within5kmAll.length > 0
-          ? `5km ඇතුළත ${within5kmAll.length} Driver Online`
-          : "5km ඇතුළත Drivers Online නැත";
-
-        const matching = within5kmAll
+        const matching = allOnlineDrivers
           .filter(d => (d.vehicleType || "tuk").toLowerCase() === state.vehicle)
           .sort((a, b) => {
             const rateA = (Number(a.firstKmRate) || 9999) + (Number(a.perKmRate) || 9999);
@@ -832,7 +851,7 @@
         if (matching.length === 0) {
           nearbyDriversList.innerHTML = `
             <div class="nearby-item">
-              <span style="color:#f87171; font-weight:700;">Offline • 5km ඇතුළත ${TARIFFS[state.vehicle].nameSi} නැත</span>
+              <span style="color:#f87171; font-weight:700;">Offline • ${TARIFFS[state.vehicle].nameSi} නැත</span>
               <span class="dist-tag">දුර: -- km</span>
             </div>
           `;
@@ -865,7 +884,6 @@
       }
 
       btnRequestHire.addEventListener("click", async () => {
-        savePassengerRegistration(true);
         if (!state.pickup || !state.drop || state.totalFare === null || state.matchedDrivers.length === 0) return;
 
         const t = getEffectiveTariff();
