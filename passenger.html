@@ -126,6 +126,39 @@
       flex-wrap: wrap;
     }
 
+    .auth-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .auth-meta {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      min-width: 0;
+    }
+
+    .btn-google {
+      background: #ffffff;
+      color: #0f172a;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-google.signed {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+
     .reg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     .loc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .loc-row:last-child { margin-bottom: 0; }
@@ -329,6 +362,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
@@ -342,8 +376,27 @@
 
     const fbApp = initializeApp(firebaseConfig);
     const db = getDatabase(fbApp);
+    const auth = getAuth(fbApp);
+    const provider = new GoogleAuthProvider();
+
+    getRedirectResult(auth).catch(() => {});
 
     window.passengerFb = {
+      async signInGoogle() {
+        try {
+          const res = await signInWithPopup(auth, provider);
+          return res.user;
+        } catch (err) {
+          if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+            await signInWithRedirect(auth, provider);
+            return null;
+          }
+          throw err;
+        }
+      },
+      onAuthChange(cb) {
+        onAuthStateChanged(auth, (user) => cb(user || null));
+      },
       savePassengerProfile(uid, profile) {
         return set(ref(db, `passengers/${uid}`), { ...profile, updatedAt: Date.now() }).catch(() => {});
       },
@@ -352,7 +405,7 @@
       },
       cancelRequest(reqId) {
         if (!reqId) return Promise.resolve();
-        return update(ref(db, `hire_requests/${reqId}`), { status: 'CANCELLED', updatedAt: Date.now() }).catch(() => {});
+        return update(ref(db, `hire_requests/${reqId}`), { status: "CANCELLED", updatedAt: Date.now() }).catch(() => {});
       },
       watchRequest(reqId, cb) {
         onValue(ref(db, `hire_requests/${reqId}`), (snap) => {
@@ -360,7 +413,7 @@
         });
       },
       watchDrivers(cb) {
-        onValue(ref(db, 'drivers'), (snap) => {
+        onValue(ref(db, "drivers"), (snap) => {
           cb(snap.val() || {});
         });
       }
@@ -376,7 +429,7 @@
           <div class="brand-title">
             <span>LankaPassenger</span>
             <span class="pill-cash">CASH ONLY</span>
-            <span class="uid-pill" id="headerPassengerUid">PAS-...</span>
+            <span class="uid-pill" id="headerPassengerUid">PAS-PENDING</span>
           </div>
           <div class="sub-status">
             <span class="dot offline" id="driverStatusDot"></span>
@@ -391,14 +444,18 @@
 
     <section class="card">
       <div class="card-label">
-        <span>Passenger Register • මගියාගේ ලියාපදිංචිය</span>
-        <span style="color:#38bdf8;" id="regSavedBadge">UID සූදානම්</span>
+        <span>Google Sign-In • Permanent Passenger UID</span>
+        <span style="color:#38bdf8;" id="regSavedBadge">Sign In අවශ්‍යයි</span>
+      </div>
+      <div class="auth-row">
+        <div class="auth-meta" id="googleAuthStatusText">Google ගිණුමෙන් Sign In වී Permanent UID ලබාගන්න.</div>
+        <button type="button" class="btn-google" id="btnGoogleSignIn">G Sign in with Google</button>
       </div>
       <div class="reg-grid">
         <input type="text" class="loc-input" id="passengerNameInput" placeholder="ඔබේ නම (Name)" />
         <input type="tel" class="loc-input" id="passengerPhoneInput" placeholder="දුරකථන අංකය (07X...)" />
       </div>
-      <button type="button" class="btn-save-reg" id="btnSavePassenger">Register / Save Passenger UID</button>
+      <button type="button" class="btn-save-reg" id="btnSavePassenger">Save Passenger Profile</button>
     </section>
 
     <section class="map-card">
@@ -516,20 +573,17 @@
         van:  { nameSi: "වෑන්",    nameEn: "Van",  firstKm: 200, perKm: 140, minFare: 200 }
       };
 
-      function getOrCreatePassengerUid() {
-        let uid = localStorage.getItem("lp_passenger_uid");
-        if (!uid) {
-          const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
-          uid = `PAS-${rand}`;
-          localStorage.setItem("lp_passenger_uid", uid);
-        }
-        return uid;
-      }
-
       const savedProfile = JSON.parse(localStorage.getItem("lp_passenger_profile") || "{}");
 
+      function buildPermanentPassengerUid(googleUid) {
+        if (!googleUid) return null;
+        return `PAS-${googleUid.slice(0, 10).toUpperCase()}`;
+      }
+
       const state = {
-        passengerUid: getOrCreatePassengerUid(),
+        googleUid: savedProfile.googleUid || null,
+        googleEmail: savedProfile.email || "",
+        passengerUid: savedProfile.uid || null,
         passengerName: savedProfile.name || "",
         passengerPhone: savedProfile.phone || "",
         vehicle: "tuk",
@@ -543,6 +597,8 @@
       };
 
       const headerPassengerUid = document.getElementById("headerPassengerUid");
+      const googleAuthStatusText = document.getElementById("googleAuthStatusText");
+      const btnGoogleSignIn = document.getElementById("btnGoogleSignIn");
       const passengerNameInput = document.getElementById("passengerNameInput");
       const passengerPhoneInput = document.getElementById("passengerPhoneInput");
       const regSavedBadge = document.getElementById("regSavedBadge");
@@ -563,7 +619,6 @@
       const reqSummaryText = document.getElementById("reqSummaryText");
       const toastEl = document.getElementById("toast");
 
-      headerPassengerUid.textContent = state.passengerUid;
       passengerNameInput.value = state.passengerName;
       passengerPhoneInput.value = state.passengerPhone;
 
@@ -574,27 +629,74 @@
         showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2600);
       }
 
+      function renderAuthStatus() {
+        if (state.passengerUid && state.googleUid) {
+          headerPassengerUid.textContent = state.passengerUid;
+          regSavedBadge.textContent = `${state.passengerUid} ✓`;
+          googleAuthStatusText.textContent = `Google: ${state.googleEmail || state.passengerName}`;
+          btnGoogleSignIn.textContent = "Google Signed In ✓";
+          btnGoogleSignIn.classList.add("signed");
+        } else {
+          headerPassengerUid.textContent = "PAS-GUEST";
+          regSavedBadge.textContent = "Sign In කරන්න";
+          googleAuthStatusText.textContent = "ස්ථිර UID ලබාගැනීමට Google ගිණුමෙන් Sign In වන්න.";
+          btnGoogleSignIn.textContent = "G Sign in with Google";
+          btnGoogleSignIn.classList.remove("signed");
+        }
+      }
+
       function savePassengerRegistration(silent = false) {
-        state.passengerName = passengerNameInput.value.trim() || "Registered Passenger";
+        if (!state.passengerUid) {
+          if (!silent) showToast("මුලින්ම Google ගිණුමෙන් Sign In වන්න");
+          return false;
+        }
+        state.passengerName = passengerNameInput.value.trim() || state.passengerName || "Passenger";
         state.passengerPhone = passengerPhoneInput.value.trim();
         localStorage.setItem("lp_passenger_profile", JSON.stringify({
+          googleUid: state.googleUid,
+          email: state.googleEmail,
           uid: state.passengerUid,
           name: state.passengerName,
           phone: state.passengerPhone
         }));
-        regSavedBadge.textContent = `${state.passengerUid} ✓`;
         if (window.passengerFb) {
           window.passengerFb.savePassengerProfile(state.passengerUid, {
+            googleUid: state.googleUid,
+            email: state.googleEmail,
             uid: state.passengerUid,
             name: state.passengerName,
             phone: state.passengerPhone
           });
         }
-        if (!silent) showToast(`ලියාපදිංචි වුණා: ${state.passengerUid}`);
+        renderAuthStatus();
+        if (!silent) showToast(`Profile සුරකින ලදී: ${state.passengerUid}`);
+        return true;
       }
 
+      btnGoogleSignIn.addEventListener("click", async () => {
+        if (!window.passengerFb) {
+          showToast("Firebase සම්බන්ධ වෙමින්...");
+          return;
+        }
+        try {
+          const user = await window.passengerFb.signInGoogle();
+          if (user) {
+            state.googleUid = user.uid;
+            state.googleEmail = user.email || "";
+            state.passengerUid = buildPermanentPassengerUid(user.uid);
+            if (!passengerNameInput.value.trim() && user.displayName) {
+              passengerNameInput.value = user.displayName;
+            }
+            savePassengerRegistration(true);
+            showToast(`Permanent UID සක්‍රීයයි: ${state.passengerUid}`);
+          }
+        } catch (err) {
+          showToast(`Google Sign-In error: ${err.code || err.message}`);
+        }
+      });
+
       document.getElementById("btnSavePassenger").addEventListener("click", () => savePassengerRegistration(false));
-      savePassengerRegistration(true);
+      renderAuthStatus();
 
       function haversineKm(a, b, c, d) {
         const R = 6371, dLat = (c - a) * Math.PI / 180, dLon = (d - b) * Math.PI / 180;
@@ -836,6 +938,10 @@
       }
 
       btnRequestHire.addEventListener("click", async () => {
+        if (!state.passengerUid) {
+          showToast("Request යැවීමට පෙර Google Sign-In කරන්න");
+          return;
+        }
         savePassengerRegistration(true);
         if (!state.pickup || !state.drop || state.totalFare === null || state.matchedDrivers.length === 0) return;
 
@@ -846,6 +952,8 @@
         const payload = {
           requestId: reqId,
           passengerUid: state.passengerUid,
+          passengerGoogleUid: state.googleUid,
+          passengerEmail: state.googleEmail,
           passengerName: state.passengerName,
           passengerPhone: state.passengerPhone,
           vehicle: state.vehicle,
@@ -880,7 +988,7 @@
             reqStatusBadge.textContent = data.status || "PENDING";
             if (data.status === "ACCEPTED") {
               reqStatusBadge.className = "status-badge accepted";
-              reqSummaryText.textContent = `භාරගත් වාහනය: ${data.plateNumber || ""} • Driver: ${data.driverName || "Driver"}`;
+              reqSummaryText.textContent = `භාරගත් වාහනය: ${data.plateNumber || ""} • Driver UID: ${data.driverUid || data.assignedDriverId || ""}`;
             } else if (data.status === "ON_TRIP") {
               reqStatusBadge.className = "status-badge accepted";
               reqSummaryText.textContent = `ගමන යමින් (${data.plateNumber || ""}) • Meter: Rs. ${Number(data.liveFare || payload.totalFare).toFixed(2)}`;
@@ -890,7 +998,6 @@
             }
           });
         } catch (err) {
-          console.error("Send request failed:", err);
           showToast("Request යැවීමට නොහැක - Firebase Rules පරීක්ෂා කරන්න");
         }
       });
@@ -904,9 +1011,20 @@
         showToast("ඉල්ලීම අවලංගු කළා");
       });
 
-      const waitDrivers = setInterval(() => {
+      const waitFb = setInterval(() => {
         if (window.passengerFb) {
-          clearInterval(waitDrivers);
+          clearInterval(waitFb);
+          window.passengerFb.onAuthChange((user) => {
+            if (user) {
+              state.googleUid = user.uid;
+              state.googleEmail = user.email || "";
+              state.passengerUid = buildPermanentPassengerUid(user.uid);
+              if (!passengerNameInput.value.trim() && user.displayName) {
+                passengerNameInput.value = user.displayName;
+              }
+              savePassengerRegistration(true);
+            }
+          });
           window.passengerFb.watchDrivers((drivers) => {
             state.driversMap = drivers || {};
             refreshNearbyDrivers();
