@@ -197,7 +197,18 @@
     }
 
     .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; }
-    #map { width: 100%; height: 255px; z-index: 1; }
+    #map { width: 100%; height: 265px; z-index: 1; }
+    .map-footer-si {
+      padding: 7px 10px;
+      font-size: 11px;
+      color: #cbd5e1;
+      background: #0b1322;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 
     .vehicles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
 
@@ -300,9 +311,10 @@
     }
 
     .status-card.show { display: block; }
-    .status-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .status-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
     .status-badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .status-badge.accepted { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .status-badge.expired { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
 
     .btn-cancel-req {
       margin-top: 8px;
@@ -379,9 +391,9 @@
       sendRequest(reqId, payload) {
         return set(ref(db, `hire_requests/${reqId}`), payload);
       },
-      cancelRequest(reqId) {
+      cancelRequest(reqId, status = "CANCELLED") {
         if (!reqId) return Promise.resolve();
-        return update(ref(db, `hire_requests/${reqId}`), { status: "CANCELLED", updatedAt: Date.now() }).catch(() => {});
+        return update(ref(db, `hire_requests/${reqId}`), { status, updatedAt: Date.now() }).catch(() => {});
       },
       watchRequest(reqId, cb) {
         onValue(ref(db, `hire_requests/${reqId}`), (snap) => {
@@ -409,18 +421,18 @@
           </div>
           <div class="sub-status">
             <span class="dot offline" id="driverStatusDot"></span>
-            <span id="driverStatusText">Online Drivers බලමින්...</span>
+            <span id="driverStatusText">Online රියදුරන් පරීක්ෂා කරමින්...</span>
           </div>
         </div>
       </div>
       <div class="icon-actions">
-        <button type="button" class="btn-icon" id="btnLocateTop" title="GPS Location">📍</button>
+        <button type="button" class="btn-icon" id="btnLocateTop" title="GPS ස්ථානය">📍</button>
       </div>
     </header>
 
     <section class="card">
       <div class="card-label">
-        <span>Gmail • Name • Phone • Permanent UID</span>
+        <span>Gmail • නම • දුරකථන අංකය • UID</span>
         <span style="color:#38bdf8;" id="regSavedBadge">PAS-DEFAULT</span>
       </div>
       <div class="saved-summary" id="savedProfileSummary"></div>
@@ -428,39 +440,43 @@
         <input type="email" class="loc-input" id="passengerEmailInput" placeholder="Gmail (උදා: name@gmail.com)" />
       </div>
       <div class="reg-grid">
-        <input type="text" class="loc-input" id="passengerNameInput" placeholder="නම (Name)" />
+        <input type="text" class="loc-input" id="passengerNameInput" placeholder="නම" />
         <input type="tel" class="loc-input" id="passengerPhoneInput" placeholder="දුරකථන අංකය (07X...)" />
       </div>
-      <button type="button" class="btn-save-reg" id="btnSavePassenger">Save & Clear Inputs</button>
+      <button type="button" class="btn-save-reg" id="btnSavePassenger">සුරකින්න • Save & Clear</button>
     </section>
 
     <section class="map-card">
       <div id="map"></div>
+      <div class="map-footer-si">
+        <span id="mapRoadInfoSi">ප්‍රධාන මාර්ග ඔස්සේ ගමන් මාර්ගය</span>
+        <span id="mapPickupDistSi" style="color:#34d399; font-weight:700;">මගියා සිටින තැන: --</span>
+      </div>
     </section>
 
     <section class="card">
       <div class="card-label">
-        <span>ස්ථාන • GPS / Search (A) & යන තැන (B)</span>
-        <span style="color:#34d399;">පාර ඔස්සේ Route</span>
+        <span>ස්ථාන • GPS / සිටින තැන (A) & යන තැන (B)</span>
+        <span style="color:#34d399;">පාර ඔස්සේ ගමන් මාර්ගය</span>
       </div>
 
       <div class="loc-row">
         <span class="badge-a">A</span>
         <input type="text" class="loc-input" id="pickupInput" placeholder="GPS ඔබන්න හෝ සිටින තැන type කරන්න" />
         <button type="button" class="btn-mini" id="btnUseGps">GPS</button>
-        <button type="button" class="btn-mini" id="btnFindPickup">Find A</button>
+        <button type="button" class="btn-mini" id="btnFindPickup">A සොයන්න</button>
       </div>
 
       <div class="loc-row">
         <span class="badge-b">B</span>
-        <input type="text" class="loc-input" id="dropInput" placeholder="යන්න ඕනෑ තැන type කරන්න (උදා: Kottawa)" />
-        <button type="button" class="btn-mini" id="btnFindDrop">Go B</button>
+        <input type="text" class="loc-input" id="dropInput" placeholder="යන්න ඕනෑ තැන type කරන්න" />
+        <button type="button" class="btn-mini" id="btnFindDrop">B සොයන්න</button>
       </div>
     </section>
 
     <section class="card">
       <div class="card-label">
-        <span>වාහන කාණ්ඩය (සියලුම Online Drivers • අඩුම Rate මුලින්)</span>
+        <span>වාහන කාණ්ඩය (Online වාහන • අඩුම Rate මුලින්)</span>
         <span id="selectedVehicleLabel" style="color:#34d399;">ත්‍රිරෝද (Tuk)</span>
       </div>
       <div class="vehicles" id="vehicleGrid">
@@ -496,37 +512,37 @@
     <section class="summary-box">
       <div class="metrics-grid">
         <div class="metric">
-          <div class="metric-title">පාරේ දුර • Road Distance</div>
+          <div class="metric-title">පාරේ දුර</div>
           <div class="metric-val" id="distDisplay">-- km</div>
         </div>
         <div class="metric">
-          <div class="metric-title">මුළු මුදල • Total Fare</div>
+          <div class="metric-title">මුළු මුදල</div>
           <div class="metric-val fare" id="fareDisplay">Rs. --</div>
         </div>
       </div>
 
       <div class="tariff-line">
         <span id="tariffBreakdown">1st km: Rs. 100 | +Rs. 70/km</span>
-        <span class="cash-tag">💵 Cash Only</span>
+        <span class="cash-tag">💵 මුදලින් පමණි (Cash)</span>
       </div>
 
       <div class="hint-msg" id="calcHint">
-        GPS ඔබන්න හෝ A සහ B ස්ථාන type කර Search කරන්න.
+        GPS ඔබන්න හෝ A සහ B ස්ථාන type කර සොයන්න.
       </div>
     </section>
 
     <button type="button" class="btn-request" id="btnRequestHire" disabled>
-      ONLINE වාහන වලට හයර් යවන්න • REQUEST HIRE
+      ONLINE වාහන වලට හයර් යවන්න
     </button>
 
     <section class="status-card" id="requestStatusCard">
       <div class="status-top">
         <strong id="reqIdText">Request #--</strong>
-        <span class="status-badge" id="reqStatusBadge">SENDING...</span>
+        <span class="status-badge" id="reqStatusBadge">01:30</span>
       </div>
       <div style="font-size:12.5px; color:#cbd5e1;" id="reqSummaryText"></div>
       <button type="button" class="btn-cancel-req" id="btnCancelRequest">
-        ඉල්ලීම අවලංගු කරන්න • Cancel Request
+        ඉල්ලීම අවලංගු කරන්න
       </button>
     </section>
   </div>
@@ -541,6 +557,8 @@
 
   <script>
     (function () {
+      const REQUEST_TTL_SEC = 90; // විනාඩි 1 1/2 (තත්පර 90)
+
       const TARIFFS = {
         tuk:  { nameSi: "ත්‍රිරෝද", nameEn: "Tuk",  firstKm: 100, perKm: 70,  minFare: 100 },
         bike: { nameSi: "බයික්",   nameEn: "Bike", firstKm: 70,  perKm: 55,  minFare: 70  },
@@ -564,6 +582,11 @@
         return `${prefix}-${code}`;
       }
 
+      function fmtMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+      }
+
       const savedProfile = JSON.parse(localStorage.getItem("lp_passenger_profile") || "{}");
 
       const state = {
@@ -577,6 +600,8 @@
         roadDistanceKm: null,
         totalFare: null,
         activeRequestId: null,
+        requestDeadlineMs: null,
+        requestAutoCutTimer: null,
         driversMap: {},
         matchedDrivers: []
       };
@@ -602,6 +627,8 @@
       const reqIdText = document.getElementById("reqIdText");
       const reqStatusBadge = document.getElementById("reqStatusBadge");
       const reqSummaryText = document.getElementById("reqSummaryText");
+      const mapRoadInfoSi = document.getElementById("mapRoadInfoSi");
+      const mapPickupDistSi = document.getElementById("mapPickupDistSi");
       const toastEl = document.getElementById("toast");
 
       function showToast(msg) {
@@ -615,7 +642,7 @@
         headerPassengerUid.textContent = state.passengerUid;
         regSavedBadge.textContent = state.passengerUid;
         if (state.email || state.passengerName || state.passengerPhone) {
-          savedProfileSummary.textContent = `Permanent Saved: ${state.passengerUid} • ${state.passengerName || "-"} • ${state.passengerPhone || "-"} • ${state.email || "-"}`;
+          savedProfileSummary.textContent = `සුරකින ලදි: ${state.passengerUid} • ${state.passengerName || "-"} • ${state.passengerPhone || "-"} • ${state.email || "-"}`;
           savedProfileSummary.classList.add("show");
         } else {
           savedProfileSummary.classList.remove("show");
@@ -656,7 +683,7 @@
         passengerPhoneInput.value = "";
 
         renderSavedProfileState();
-        showToast(`Permanent Save & Clear: ${state.passengerUid}`);
+        showToast(`සුරකින ලදි: ${state.passengerUid}`);
       }
 
       document.getElementById("btnSavePassenger").addEventListener("click", saveAndClearInputs);
@@ -668,10 +695,25 @@
         return R * (2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)));
       }
 
+      // Snap any coordinate to nearest road via OSRM so markers & routes follow roads
+      async function snapToNearestRoad(lat, lng) {
+        try {
+          const url = `https://router.project-osrm.org/nearest/v1/driving/${lng},${lat}?number=1`;
+          const res = await fetch(url);
+          const json = await res.json();
+          if (json.code === "Ok" && json.waypoints && json.waypoints[0] && Array.isArray(json.waypoints[0].location)) {
+            const [sLng, sLat] = json.waypoints[0].location;
+            const roadName = json.waypoints[0].name || "ප්‍රධාන මාර්ගය";
+            return { lat: sLat, lng: sLng, roadName };
+          }
+        } catch (_) {}
+        return { lat, lng, roadName: "ප්‍රධාන මාර්ගය" };
+      }
+
       const map = L.map("map").setView([6.7875, 79.9698], 14);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
-        attribution: "&copy; OpenStreetMap"
+        attribution: "&copy; OpenStreetMap • සිංහල මාර්ග සිතියම"
       }).addTo(map);
 
       let markerA = null, markerB = null, roadRouteLayer = null;
@@ -682,7 +724,8 @@
 
         const parts = trimmed.split(",").map(s => parseFloat(s.trim()));
         if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-          return { lat: parts[0], lng: parts[1], label: trimmed };
+          const snapped = await snapToNearestRoad(parts[0], parts[1]);
+          return { lat: snapped.lat, lng: snapped.lng, label: `${trimmed} (${snapped.roadName})` };
         }
 
         const q = encodeURIComponent(`${trimmed}, Sri Lanka`);
@@ -691,10 +734,12 @@
         });
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
+          const snapped = await snapToNearestRoad(parseFloat(data[0].lat), parseFloat(data[0].lon));
           return {
-            lat: parseFloat(data[0].lat),
-            lng: parseFloat(data[0].lon),
-            label: trimmed
+            lat: snapped.lat,
+            lng: snapped.lng,
+            label: trimmed,
+            roadName: snapped.roadName
           };
         }
         return null;
@@ -714,6 +759,8 @@
             const latLngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
             roadRouteLayer = L.polyline(latLngs, { color: "#10b981", weight: 5 }).addTo(map);
             map.fitBounds(roadRouteLayer.getBounds(), { padding: [24, 24] });
+            const mainRoad = route.legs?.[0]?.summary || "ප්‍රධාන මාර්ගය";
+            mapRoadInfoSi.textContent = `මාර්ගය: ${mainRoad}`;
             return Number((route.distance / 1000).toFixed(2));
           }
         } catch (_) {}
@@ -729,12 +776,17 @@
           state.pickup = pt;
           pickupInput.value = pt.label;
           if (markerA) map.removeLayer(markerA);
-          markerA = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#10b981", fillOpacity: 1, weight: 2 }).addTo(map);
+          markerA = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#10b981", fillOpacity: 1, weight: 2 })
+            .addTo(map)
+            .bindPopup(`<b>මගියා සිටින තැන (A)</b><br>${pt.label}`);
+          mapPickupDistSi.textContent = `මගියා (A): ${pt.lat.toFixed(4)}° N, ${pt.lng.toFixed(4)}° E`;
         } else {
           state.drop = pt;
           dropInput.value = pt.label;
           if (markerB) map.removeLayer(markerB);
-          markerB = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2 }).addTo(map);
+          markerB = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2 })
+            .addTo(map)
+            .bindPopup(`<b>යන තැන (B)</b><br>${pt.label}`);
         }
         updateRouteAndFare();
         refreshNearbyDrivers();
@@ -746,15 +798,16 @@
           return;
         }
         navigator.geolocation.getCurrentPosition(
-          (pos) => {
+          async (pos) => {
             const { latitude, longitude } = pos.coords;
-            map.setView([latitude, longitude], 15);
-            setPoint("A", latitude, longitude, `GPS (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`);
-            showToast("GPS ස්ථානය ලබාගත්තා");
+            const snapped = await snapToNearestRoad(latitude, longitude);
+            map.setView([snapped.lat, snapped.lng], 15);
+            setPoint("A", snapped.lat, snapped.lng, `${snapped.roadName} (${snapped.lat.toFixed(5)}, ${snapped.lng.toFixed(5)})`);
+            showToast("පාරේ GPS ස්ථානය ලබාගත්තා");
           },
           (err) => {
             if (err && err.code === 1) {
-              showToast("GPS denied - Browser Location Allow කරන්න");
+              showToast("GPS අවසරය ලබා දෙන්න");
             } else {
               showToast("GPS ස්ථානය ලබාගත නොහැක");
             }
@@ -773,7 +826,7 @@
           setPoint("A", found.lat, found.lng, found.label);
           showToast(`A ස්ථානය සොයාගත්තා: ${found.label}`);
         } else {
-          showToast("A ස්ථානය සොයාගත නොහැක - නැවත type කරන්න");
+          showToast("A ස්ථානය සොයාගත නොහැක");
         }
       });
 
@@ -784,7 +837,7 @@
           setPoint("B", found.lat, found.lng, found.label);
           showToast(`B ස්ථානය සොයාගත්තා: ${found.label}`);
         } else {
-          showToast("B ස්ථානය සොයාගත නොහැක - නැවත type කරන්න");
+          showToast("B ස්ථානය සොයාගත නොහැක");
         }
       });
 
@@ -822,8 +875,8 @@
           fareDisplay.textContent = "Rs. --";
           btnRequestHire.disabled = true;
           calcHint.textContent = !state.pickup
-            ? "GPS ඔබන්න හෝ A ස්ථානය type කර Find A ඔබන්න."
-            : "යන්න ඕනෑ තැන (B) type කර Go B ඔබන්න.";
+            ? "GPS ඔබන්න හෝ A ස්ථානය type කර සොයන්න."
+            : "යන්න ඕනෑ තැන (B) type කර සොයන්න.";
           return;
         }
 
@@ -838,7 +891,7 @@
         fareDisplay.textContent = `Rs. ${total}`;
         btnRequestHire.disabled = state.matchedDrivers.length === 0;
         calcHint.textContent = state.matchedDrivers.length > 0
-          ? `${state.matchedDrivers.length} වාහනයක් Online ඇත • Cash Only`
+          ? `${state.matchedDrivers.length} වාහනයක් Online ඇත • මුදලින් පමණි`
           : `තෝරාගත් වාහනය online නැත`;
       }
 
@@ -850,8 +903,8 @@
 
         driverStatusDot.classList.toggle("offline", allOnlineDrivers.length === 0);
         driverStatusText.textContent = allOnlineDrivers.length > 0
-          ? `${allOnlineDrivers.length} Driver Online`
-          : "Drivers Online නැත";
+          ? `${allOnlineDrivers.length} රියදුරෙකු Online ඇත`
+          : "Online රියදුරන් නැත";
 
         const matching = allOnlineDrivers
           .filter(d => (d.vehicleType || "tuk").toLowerCase() === state.vehicle)
@@ -899,12 +952,49 @@
         }
       }
 
+      function clearRequestTimer() {
+        if (state.requestAutoCutTimer) {
+          clearInterval(state.requestAutoCutTimer);
+          state.requestAutoCutTimer = null;
+        }
+        state.requestDeadlineMs = null;
+      }
+
+      function startRequestCountdown(reqId) {
+        clearRequestTimer();
+        state.requestDeadlineMs = Date.now() + (REQUEST_TTL_SEC * 1000);
+        reqStatusBadge.className = "status-badge";
+        reqStatusBadge.textContent = fmtMMSS(REQUEST_TTL_SEC);
+
+        state.requestAutoCutTimer = setInterval(() => {
+          if (!state.activeRequestId || state.activeRequestId !== reqId || !state.requestDeadlineMs) {
+            clearRequestTimer();
+            return;
+          }
+          const remSec = Math.ceil((state.requestDeadlineMs - Date.now()) / 1000);
+          if (remSec <= 0) {
+            clearRequestTimer();
+            if (window.passengerFb) {
+              window.passengerFb.cancelRequest(reqId, "EXPIRED");
+            }
+            reqStatusBadge.textContent = "AUTO CUT (01:30)";
+            reqStatusBadge.className = "status-badge expired";
+            reqSummaryText.textContent = "විනාඩි 1 ½ ක් ඇතුළත රියදුරෙකු භාර නොගත් බැවින් ඉල්ලීම ස්වයංක්‍රීයව අවලංගු විය.";
+            state.activeRequestId = null;
+            showToast("විනාඩි 1 ½ කින් ඉල්ලීම auto cut විය");
+          } else {
+            reqStatusBadge.textContent = fmtMMSS(remSec);
+          }
+        }, 1000);
+      }
+
       btnRequestHire.addEventListener("click", async () => {
         if (!state.pickup || !state.drop || state.totalFare === null || state.matchedDrivers.length === 0) return;
 
         const t = getEffectiveTariff();
         const reqId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
         const targetPlates = state.matchedDrivers.map(d => d.plateNumber || d.driverId).filter(Boolean);
+        const now = Date.now();
 
         const payload = {
           requestId: reqId,
@@ -922,7 +1012,8 @@
           totalFare: state.totalFare,
           paymentMethod: "CASH",
           status: "PENDING",
-          createdAt: Date.now()
+          createdAt: now,
+          expiresAt: now + (REQUEST_TTL_SEC * 1000)
         };
 
         if (!window.passengerFb) {
@@ -940,32 +1031,42 @@
           state.activeRequestId = reqId;
           requestStatusCard.classList.add("show");
           reqIdText.textContent = `Request #${reqId} • ${state.passengerUid}`;
-          reqStatusBadge.textContent = "SENT • WAITING DRIVER";
-          reqStatusBadge.className = "status-badge";
           reqSummaryText.textContent = `${targetPlates.join(", ")} වාහන වලට යැව්වා • ${payload.drop.label} • ${payload.distanceKm} km • Rs. ${payload.totalFare}`;
-          showToast(`Request #${reqId} Driver වෙත යැව්වා ✓`);
+          startRequestCountdown(reqId);
+          showToast(`Request #${reqId} යැව්වා (විනාඩි 1 ½)`);
 
           window.passengerFb.watchRequest(reqId, (data) => {
-            reqStatusBadge.textContent = data.status || "PENDING";
             if (data.status === "ACCEPTED") {
+              clearRequestTimer();
+              reqStatusBadge.textContent = "ACCEPTED";
               reqStatusBadge.className = "status-badge accepted";
               reqSummaryText.textContent = `භාරගත් වාහනය: ${data.plateNumber || ""} • Driver UID: ${data.driverUid || data.assignedDriverId || ""}`;
             } else if (data.status === "ON_TRIP") {
+              clearRequestTimer();
+              reqStatusBadge.textContent = "ON_TRIP";
               reqStatusBadge.className = "status-badge accepted";
               reqSummaryText.textContent = `ගමන යමින් (${data.plateNumber || ""}) • Meter: Rs. ${Number(data.liveFare || payload.totalFare).toFixed(2)}`;
             } else if (data.status === "COMPLETED") {
+              clearRequestTimer();
+              reqStatusBadge.textContent = "COMPLETED";
               reqStatusBadge.className = "status-badge accepted";
               reqSummaryText.textContent = `ගමන අවසන් • Final Bill: Rs. ${Number(data.finalFare || payload.totalFare).toFixed(2)}`;
+            } else if (data.status === "EXPIRED") {
+              clearRequestTimer();
+              reqStatusBadge.textContent = "EXPIRED";
+              reqStatusBadge.className = "status-badge expired";
+              reqSummaryText.textContent = "කාලය ඉකුත් වූ බැවින් ඉල්ලීම auto cut විය.";
             }
           });
         } catch (err) {
-          showToast("Request යැවීමට නොහැක - Firebase Rules පරීක්ෂා කරන්න");
+          showToast("Request යැවීමට නොහැක");
         }
       });
 
       document.getElementById("btnCancelRequest").addEventListener("click", () => {
+        clearRequestTimer();
         if (state.activeRequestId && window.passengerFb) {
-          window.passengerFb.cancelRequest(state.activeRequestId);
+          window.passengerFb.cancelRequest(state.activeRequestId, "CANCELLED");
           window.passengerFb.trackEvent("hire_request_cancelled", { request_id: state.activeRequestId });
         }
         state.activeRequestId = null;
