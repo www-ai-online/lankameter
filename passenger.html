@@ -126,13 +126,7 @@
       flex-wrap: wrap;
     }
 
-    .reg-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
+    .reg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
     .loc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .loc-row:last-child { margin-bottom: 0; }
 
@@ -358,7 +352,7 @@
       },
       cancelRequest(reqId) {
         if (!reqId) return Promise.resolve();
-        return update(ref(db, `hire_requests/${reqId}`), { status: 'CANCELLED', updatedAt: Date.now() });
+        return update(ref(db, `hire_requests/${reqId}`), { status: 'CANCELLED', updatedAt: Date.now() }).catch(() => {});
       },
       watchRequest(reqId, cb) {
         onValue(ref(db, `hire_requests/${reqId}`), (snap) => {
@@ -495,7 +489,7 @@
     <section class="status-card" id="requestStatusCard">
       <div class="status-top">
         <strong id="reqIdText">Request #--</strong>
-        <span class="status-badge" id="reqStatusBadge">WAITING DRIVER</span>
+        <span class="status-badge" id="reqStatusBadge">SENDING...</span>
       </div>
       <div style="font-size:12.5px; color:#cbd5e1;" id="reqSummaryText"></div>
       <button type="button" class="btn-cancel-req" id="btnCancelRequest">
@@ -620,7 +614,6 @@
         const trimmed = (query || "").trim();
         if (!trimmed) return null;
 
-        // Direct lat, lng support
         const parts = trimmed.split(",").map(s => parseFloat(s.trim()));
         if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
           return { lat: parts[0], lng: parts[1], label: trimmed };
@@ -797,7 +790,7 @@
           : "5km ඇතුළත Drivers Online නැත";
 
         const matching = within5kmAll
-          .filter(d => d.vehicleType === state.vehicle)
+          .filter(d => (d.vehicleType || "tuk").toLowerCase() === state.vehicle)
           .sort((a, b) => {
             const rateA = (Number(a.firstKmRate) || 9999) + (Number(a.perKmRate) || 9999);
             const rateB = (Number(b.firstKmRate) || 9999) + (Number(b.perKmRate) || 9999);
@@ -842,7 +835,7 @@
         }
       }
 
-      btnRequestHire.addEventListener("click", () => {
+      btnRequestHire.addEventListener("click", async () => {
         savePassengerRegistration(true);
         if (!state.pickup || !state.drop || state.totalFare === null || state.matchedDrivers.length === 0) return;
 
@@ -868,33 +861,38 @@
           createdAt: Date.now()
         };
 
-        const waitFb = setInterval(() => {
-          if (window.passengerFb) {
-            clearInterval(waitFb);
-            state.activeRequestId = reqId;
-            window.passengerFb.sendRequest(reqId, payload);
-            requestStatusCard.classList.add("show");
-            reqIdText.textContent = `Request #${reqId} • ${state.passengerUid}`;
-            reqStatusBadge.textContent = "WAITING DRIVER";
-            reqStatusBadge.className = "status-badge";
-            reqSummaryText.textContent = `${targetPlates.join(", ")} වාහන වලට යැව්වා • ${payload.drop.label} • ${payload.distanceKm} km • Rs. ${payload.totalFare}`;
-            showToast("5km ඇතුළත වාහන වලට Request යැව්වා");
+        if (!window.passengerFb) {
+          showToast("Firebase සම්බන්ධ වෙමින් - නැවත ඔබන්න");
+          return;
+        }
 
-            window.passengerFb.watchRequest(reqId, (data) => {
-              reqStatusBadge.textContent = data.status || "PENDING";
-              if (data.status === "ACCEPTED") {
-                reqStatusBadge.className = "status-badge accepted";
-                reqSummaryText.textContent = `භාරගත් වාහනය: ${data.plateNumber || ""} • Driver: ${data.driverName || "Driver"}`;
-              } else if (data.status === "ON_TRIP") {
-                reqStatusBadge.className = "status-badge accepted";
-                reqSummaryText.textContent = `ගමන යමින් (${data.plateNumber || ""}) • Meter: Rs. ${Number(data.liveFare || payload.totalFare).toFixed(2)}`;
-              } else if (data.status === "COMPLETED") {
-                reqStatusBadge.className = "status-badge accepted";
-                reqSummaryText.textContent = `ගමන අවසන් • Final Bill: Rs. ${Number(data.finalFare || payload.totalFare).toFixed(2)}`;
-              }
-            });
-          }
-        }, 200);
+        try {
+          await window.passengerFb.sendRequest(reqId, payload);
+          state.activeRequestId = reqId;
+          requestStatusCard.classList.add("show");
+          reqIdText.textContent = `Request #${reqId} • ${state.passengerUid}`;
+          reqStatusBadge.textContent = "SENT • WAITING DRIVER";
+          reqStatusBadge.className = "status-badge";
+          reqSummaryText.textContent = `${targetPlates.join(", ")} වාහන වලට යැව්වා • ${payload.drop.label} • ${payload.distanceKm} km • Rs. ${payload.totalFare}`;
+          showToast(`Request #${reqId} Driver වෙත යැව්වා ✓`);
+
+          window.passengerFb.watchRequest(reqId, (data) => {
+            reqStatusBadge.textContent = data.status || "PENDING";
+            if (data.status === "ACCEPTED") {
+              reqStatusBadge.className = "status-badge accepted";
+              reqSummaryText.textContent = `භාරගත් වාහනය: ${data.plateNumber || ""} • Driver: ${data.driverName || "Driver"}`;
+            } else if (data.status === "ON_TRIP") {
+              reqStatusBadge.className = "status-badge accepted";
+              reqSummaryText.textContent = `ගමන යමින් (${data.plateNumber || ""}) • Meter: Rs. ${Number(data.liveFare || payload.totalFare).toFixed(2)}`;
+            } else if (data.status === "COMPLETED") {
+              reqStatusBadge.className = "status-badge accepted";
+              reqSummaryText.textContent = `ගමන අවසන් • Final Bill: Rs. ${Number(data.finalFare || payload.totalFare).toFixed(2)}`;
+            }
+          });
+        } catch (err) {
+          console.error("Send request failed:", err);
+          showToast("Request යැවීමට නොහැක - Firebase Rules පරීක්ෂා කරන්න");
+        }
       });
 
       document.getElementById("btnCancelRequest").addEventListener("click", () => {
@@ -914,7 +912,7 @@
             refreshNearbyDrivers();
           });
         }
-      }, 200);
+      }, 150);
 
       fetchGpsLocation();
     })();
