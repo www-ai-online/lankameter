@@ -37,6 +37,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, set, onValue, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
@@ -50,13 +51,34 @@
 
     const fbApp = initializeApp(firebaseConfig);
     const db = getDatabase(fbApp);
+    const auth = getAuth(fbApp);
+    const provider = new GoogleAuthProvider();
+
+    getRedirectResult(auth).catch(() => {});
 
     window.fbSync = {
+      async signInGoogle() {
+        try {
+          const res = await signInWithPopup(auth, provider);
+          return res.user;
+        } catch (err) {
+          if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+            await signInWithRedirect(auth, provider);
+            return null;
+          }
+          throw err;
+        }
+      },
+      onAuthChange(cb) {
+        onAuthStateChanged(auth, (user) => cb(user || null));
+      },
+      saveDriverProfile(driverUid, profile) {
+        if (!driverUid) return;
+        set(ref(db, `driver_profiles/${driverUid}`), { ...profile, updatedAt: Date.now() }).catch(() => {});
+      },
       pushDriverState(driverId, data) {
         const safeId = (driverId || 'DRIVER-01').replace(/[.#$/[\]]/g, '_');
-        return set(ref(db, `drivers/${safeId}`), { ...data, updatedAt: Date.now() }).catch((err) => {
-          console.error('Driver push error:', err);
-        });
+        return set(ref(db, `drivers/${safeId}`), { ...data, updatedAt: Date.now() }).catch(() => {});
       },
       claimHireRequest(requestId, driverMeta) {
         if (!requestId) return Promise.resolve(false);
@@ -68,6 +90,7 @@
             status: 'ACCEPTED',
             assignedDriverId: driverMeta.driverId,
             assignedPlate: driverMeta.plateNumber,
+            driverUid: driverMeta.driverUid || '',
             driverName: driverMeta.driverName,
             plateNumber: driverMeta.plateNumber,
             vehicleLabel: driverMeta.vehicleLabel,
@@ -87,8 +110,6 @@
       listenRequests(callback) {
         onValue(ref(db, 'hire_requests'), (snap) => {
           callback(snap.val() || {});
-        }, (err) => {
-          console.error('Listen requests error:', err);
         });
       }
     };
@@ -107,9 +128,10 @@
     <div class="flex items-center gap-2 min-w-0">
       <div id="headerVehicleBadge" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shrink-0"></div>
       <div class="min-w-0">
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1.5 flex-wrap">
           <h1 class="font-extrabold text-xs sm:text-sm tracking-tight text-white truncate">LankaMeter</h1>
           <span id="driverPlateBadge" class="font-mono text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 truncate">WP-ABH-4521</span>
+          <span id="driverUidBadge" class="font-mono text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 truncate">DRV-GUEST</span>
         </div>
         <p id="headerVehicleName" class="text-[10px] text-slate-400 font-medium leading-tight truncate">ත්‍රිරෝද • Tuk</p>
       </div>
@@ -274,10 +296,21 @@
   <div id="settingsModal" class="hidden fixed inset-0 z-[1000] bg-black/80 flex items-center justify-center p-4">
     <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex items-center justify-between">
-        <h2 class="font-extrabold text-sm text-white">වාහන ලියාපදිංචිය සහ ගාස්තු</h2>
+        <h2 class="font-extrabold text-sm text-white">Google UID, වාහන ලියාපදිංචිය සහ ගාස්තු</h2>
         <button type="button" onclick="app.closeSettingsModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="p-4 overflow-y-auto space-y-3">
+        <div class="bg-cockpit-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <div class="text-[10px] text-slate-400">Permanent Driver UID</div>
+            <div id="modalDriverUidText" class="font-mono text-xs font-extrabold text-emerald-400">DRV-GUEST</div>
+            <div id="modalDriverGoogleEmail" class="text-[10px] text-slate-400">Google Sign-In කර නැත</div>
+          </div>
+          <button type="button" onclick="app.signInGoogleDriver()" class="px-3 py-1.5 rounded-lg bg-white text-slate-950 font-extrabold text-xs cursor-pointer">
+            G Sign in with Google
+          </button>
+        </div>
+
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="vehicleSelectorGrid"></div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
@@ -389,7 +422,8 @@
         this.settings = {
           isOnline: true, vehicleType: 'tuk', baseFare: 100, perKmRate: 70,
           waitingPerMin: 10, graceSeconds: 60,
-          driverId: 'WP-ABH-4521', vehicleModel: '', driverName: 'LankaMeter Driver'
+          driverId: 'WP-ABH-4521', vehicleModel: '', driverName: 'LankaMeter Driver',
+          driverUid: null, googleUid: null, googleEmail: ''
         };
         this.trip = {
           active: false, tripId: null, requestId: null, startTime: null, endTime: null,
@@ -470,8 +504,47 @@
         setInterval(() => this.onSecondTick(), 1000);
       }
 
+      buildPermanentDriverUid(googleUid) {
+        if (!googleUid) return null;
+        return `DRV-${googleUid.slice(0, 10).toUpperCase()}`;
+      }
+
+      async signInGoogleDriver() {
+        if (!window.fbSync) return;
+        try {
+          const user = await window.fbSync.signInGoogle();
+          if (user) {
+            this.applyGoogleDriverUser(user);
+            this.showToast(`Driver UID සක්‍රීයයි: ${this.engine.settings.driverUid}`);
+          }
+        } catch (err) {
+          this.showToast(`Google Sign-In error: ${err.code || err.message}`, 'fa-circle-exclamation text-rose-400');
+        }
+      }
+
+      applyGoogleDriverUser(user) {
+        if (!user) return;
+        this.engine.settings.googleUid = user.uid;
+        this.engine.settings.googleEmail = user.email || '';
+        this.engine.settings.driverUid = this.buildPermanentDriverUid(user.uid);
+        if (user.displayName && (!this.engine.settings.driverName || this.engine.settings.driverName === 'LankaMeter Driver')) {
+          this.engine.settings.driverName = user.displayName;
+        }
+        this.engine.saveStorage();
+        this.syncSettingsInputs();
+        this.updateHeaderAndTariffUI();
+        this.pushDriverLiveUpdate();
+      }
+
       initFirebaseLiveSync() {
         if (!window.fbSync) return;
+
+        window.fbSync.onAuthChange((user) => {
+          if (user) {
+            this.applyGoogleDriverUser(user);
+          }
+        });
+
         this.pushDriverLiveUpdate();
 
         window.fbSync.listenRequests((allReqs) => {
@@ -543,8 +616,12 @@
       pushDriverLiveUpdate() {
         if (!window.fbSync) return;
         const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuk;
-        window.fbSync.pushDriverState(this.engine.settings.driverId, {
+        const dUid = this.engine.settings.driverUid || 'DRV-GUEST';
+        const payload = {
           online: Boolean(this.engine.settings.isOnline),
+          driverUid: dUid,
+          googleUid: this.engine.settings.googleUid || null,
+          googleEmail: this.engine.settings.googleEmail || '',
           driverId: this.engine.settings.driverId,
           driverName: this.engine.settings.driverName,
           vehicleType: v.id,
@@ -557,7 +634,11 @@
           stage: this.workflowStage,
           tripActive: this.engine.trip.active,
           currentFare: Number(this.engine.calcTotalFare().toFixed(2))
-        });
+        };
+        window.fbSync.pushDriverState(this.engine.settings.driverId, payload);
+        if (this.engine.settings.driverUid) {
+          window.fbSync.saveDriverProfile(this.engine.settings.driverUid, payload);
+        }
       }
 
       cycleRoadDetailZoom() {
@@ -642,6 +723,7 @@
         const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuk;
         const driverMeta = {
           driverId: this.engine.settings.driverId,
+          driverUid: this.engine.settings.driverUid || 'DRV-GUEST',
           driverName: this.engine.settings.driverName,
           plateNumber: this.engine.settings.driverId,
           vehicleLabel: `${v.siName} (${v.enName})`,
@@ -901,6 +983,8 @@
           tripId: this.engine.trip.tripId, dateKey: this.engine.getLocalDateKey(),
           startTime: this.engine.trip.startTime, endTime: new Date().toISOString(),
           vehicleLabel: `${v.siName} (${v.enName}) • ${this.engine.settings.driverId}`,
+          driverUid: this.engine.settings.driverUid || 'DRV-GUEST',
+          passengerUid: this.assignedRequest?.passengerUid || '',
           distanceKm: Number(this.engine.trip.distanceKm.toFixed(2)),
           chargeableWaitingSec: this.engine.trip.chargeableWaitingSec,
           distanceFare: Number(distFare.toFixed(2)), waitingFare: Number(waitFare.toFixed(2)),
@@ -989,6 +1073,9 @@
         document.getElementById('headerVehicleBadge').innerHTML = v.svgIcon;
         document.getElementById('headerVehicleName').textContent = `${v.siName} • ${v.enName}`;
         document.getElementById('driverPlateBadge').textContent = this.engine.settings.driverId;
+        document.getElementById('driverUidBadge').textContent = this.engine.settings.driverUid || 'DRV-GUEST';
+        document.getElementById('modalDriverUidText').textContent = this.engine.settings.driverUid || 'DRV-GUEST';
+        document.getElementById('modalDriverGoogleEmail').textContent = this.engine.settings.googleEmail || 'Google Sign-In කර නැත';
         document.getElementById('activeTariffSummary').textContent = `1st km: Rs.${this.engine.settings.baseFare} | +Rs.${this.engine.settings.perKmRate}/km`;
         const on = Boolean(this.engine.settings.isOnline);
         document.getElementById('liveStatusText').textContent = on ? 'ONLINE' : 'OFFLINE';
