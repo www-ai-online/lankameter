@@ -1,143 +1,792 @@
 <!DOCTYPE html>
-<html lang="si" class="dark">
+<html lang="si">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LankaMeter Passenger | Live Hire</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@700;800&family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LankaPassenger • Cash Ride Booking</title>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  <!-- Free OpenStreetMap / Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
-      authDomain: "lankameter-live.firebaseapp.com",
-      databaseURL: "https://lankameter-live-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "lankameter-live",
-      storageBucket: "lankameter-live.firebasestorage.app",
-      messagingSenderId: "476929876037",
-      appId: "1:476929876037:web:e60df90c12255a449a832c"
-    };
+  <style>
+    :root {
+      --bg: #070d19;
+      --surface: #0e1729;
+      --card: #131f36;
+      --card-2: #182744;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
 
-    const fbApp = initializeApp(firebaseConfig);
-    const db = getDatabase(fbApp);
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-    window.sendHireToFirebase = function(reqId, payload) {
-      return set(ref(db, `hire_requests/${reqId}`), payload);
-    };
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Sinhala", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
 
-    window.watchHireStatus = function(reqId, cb) {
-      onValue(ref(db, `hire_requests/${reqId}`), (snap) => {
-        if (snap.exists()) cb(snap.val());
-      });
-    };
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 12px 12px 32px;
+    }
 
-    window.watchOnlineDrivers = function(cb) {
-      onValue(ref(db, 'drivers'), (snap) => {
-        cb(snap.val() || {});
-      });
-    };
-  </script>
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-cash {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .sub-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      display: inline-block;
+    }
+
+    .icon-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 15px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .btn-icon:active {
+      transform: scale(0.96);
+    }
+
+    .map-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    #map {
+      width: 100%;
+      height: 270px;
+      z-index: 1;
+    }
+
+    .map-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .pin-mode-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .chip-btn.active-a {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+    }
+
+    .chip-btn.active-b {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+    }
+
+    .btn-clear {
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      padding: 5px 9px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .card-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .loc-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .loc-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .badge-a, .badge-b {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .badge-a {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+
+    .badge-b {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+
+    .loc-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 10px;
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .loc-input:focus {
+      border-color: var(--emerald);
+    }
+
+    .btn-mini {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-mini:active {
+      transform: scale(0.97);
+    }
+
+    .vehicles {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+    }
+
+    .veh-btn {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 6px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: 0.15s ease;
+    }
+
+    .veh-btn.selected {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.14);
+    }
+
+    .veh-emoji {
+      font-size: 20px;
+    }
+
+    .veh-si {
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .veh-en {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .summary-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .metric-title {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .metric-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .metric-val.fare {
+      color: #34d399;
+    }
+
+    .tariff-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 8px 10px;
+      flex-wrap: wrap;
+    }
+
+    .cash-tag {
+      color: #34d399;
+      font-weight: 700;
+    }
+
+    .hint-msg {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      padding: 6px 4px 2px;
+    }
+
+    .btn-request {
+      width: 100%;
+      border: none;
+      border-radius: 15px;
+      padding: 14px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      background: var(--emerald);
+      color: #04130d;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .btn-request:disabled {
+      background: #1e293b;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    .btn-request:not(:disabled):active {
+      background: var(--emerald-dark);
+      transform: scale(0.99);
+    }
+
+    .status-card {
+      margin-top: 10px;
+      background: var(--card);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 16px;
+      padding: 12px;
+      display: none;
+    }
+
+    .status-card.show {
+      display: block;
+    }
+
+    .status-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .status-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+    }
+
+    .status-badge.accepted {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+    }
+
+    .btn-cancel-req {
+      margin-top: 8px;
+      width: 100%;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      border-radius: 11px;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    .btn-save {
+      width: 100%;
+      background: var(--emerald);
+      color: #04130d;
+      border: none;
+      border-radius: 12px;
+      padding: 11px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: 0.2s ease;
+      z-index: 2000;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 p-4 flex flex-col items-center">
-  <div class="w-full max-w-md space-y-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
-      <div>
-        <h1 class="font-extrabold text-base text-white">LankaMeter Passenger</h1>
-        <p id="onlineDriversCount" class="text-xs text-emerald-400 font-semibold">Online Drivers: Checking...</p>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <div class="brand-icon">🚕</div>
+        <div>
+          <div class="brand-title">
+            <span>LankaPassenger</span>
+            <span class="pill-cash">CASH ONLY</span>
+          </div>
+          <div class="sub-status">
+            <span class="dot"></span>
+            <span id="syncStatusText">Road Routing • Free Map</span>
+          </div>
+        </div>
       </div>
-      <span class="font-mono text-[10px] px-2 py-1 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">LIVE</span>
-    </div>
+      <div class="icon-actions">
+        <button class="btn-icon" id="btnLocateTop" title="My Location">📍</button>
+        <button class="btn-icon" id="btnOpenSettings" title="Tariff & Sync Settings">⚙️</button>
+      </div>
+    </header>
 
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">ගමන් දුර (km)</label>
-        <input type="number" id="tripKmInput" value="3.5" step="0.5" min="0.5" oninput="calcEst()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 font-mono font-bold text-white" />
+    <section class="map-card">
+      <div id="map"></div>
+      <div class="map-bar">
+        <div class="pin-mode-group">
+          <button class="chip-btn active-a" id="modePickup">A • ගන්නා තැන</button>
+          <button class="chip-btn" id="modeDrop">B • යන තැන</button>
+        </div>
+        <button class="btn-clear" id="btnClearPoints">Clear</button>
       </div>
-      <div class="flex justify-between items-center bg-slate-950 p-3 rounded-xl border border-slate-800">
-        <span class="text-xs text-slate-400">ඇස්තමේන්තු ගාස්තුව:</span>
-        <span id="estFareText" class="font-mono font-extrabold text-xl text-emerald-400">Rs. 300</span>
+    </section>
+
+    <section class="card">
+      <div class="card-label">
+        <span>1. ස්ථාන සඳහන් කරන්න • Locations</span>
+        <span id="activeTapHint" style="color:#6ee7b7;">Map click: Pickup (A)</span>
       </div>
-      <button type="button" id="btnRequestHire" onclick="requestHire()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm cursor-pointer">
-        හයර් එකක් ඉල්ලන්න • Request Hire
+
+      <div class="loc-row">
+        <span class="badge-a">A</span>
+        <input
+          type="text"
+          class="loc-input"
+          id="pickupInput"
+          placeholder="සිටින තැන (lat, lng හෝ නම) • Current location"
+        />
+        <button class="btn-mini" id="btnUseGps">GPS</button>
+      </div>
+
+      <div class="loc-row">
+        <span class="badge-b">B</span>
+        <input
+          type="text"
+          class="loc-input"
+          id="dropInput"
+          placeholder="යන්න ඕනෑ තැන (lat, lng හෝ Map එකෙන් තෝරන්න)"
+        />
+        <button class="btn-mini" id="btnSetDropFromInput">Set B</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-label">
+        <span>2. වාහනය තෝරන්න • Select Vehicle</span>
+        <span id="selectedVehicleLabel" style="color:#34d399;">බයික් (Bike)</span>
+      </div>
+      <div class="vehicles" id="vehicleGrid">
+        <button type="button" class="veh-btn" data-veh="tuk">
+          <span class="veh-emoji">🛺</span>
+          <span class="veh-si">ත්‍රිරෝද</span>
+          <span class="veh-en">Tuk</span>
+        </button>
+        <button type="button" class="veh-btn selected" data-veh="bike">
+          <span class="veh-emoji">🏍️</span>
+          <span class="veh-si">බයික්</span>
+          <span class="veh-en">Bike</span>
+        </button>
+        <button type="button" class="veh-btn" data-veh="car">
+          <span class="veh-emoji">🚗</span>
+          <span class="veh-si">කාර්</span>
+          <span class="veh-en">Car</span>
+        </button>
+        <button type="button" class="veh-btn" data-veh="van">
+          <span class="veh-emoji">🚐</span>
+          <span class="veh-si">වෑන්</span>
+          <span class="veh-en">Van</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="summary-box">
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-title">දුර • Road Distance</div>
+          <div class="metric-val" id="distDisplay">-- km</div>
+        </div>
+        <div class="metric">
+          <div class="metric-title">මුළු මුදල • Total Fare</div>
+          <div class="metric-val fare" id="fareDisplay">Rs. --</div>
+        </div>
+      </div>
+
+      <div class="tariff-line">
+        <span id="tariffBreakdown">1st km: Rs. 70 | +Rs. 55/km</span>
+        <span class="cash-tag">💵 Cash Only (මුදලින් පමණි)</span>
+      </div>
+
+      <div class="hint-msg" id="calcHint">
+        සිටින තැන (A) සහ යන්න ඕනෑ තැන (B) සඳහන් කළ විට මාර්ගයේ දුර සහ මුළු මුදල පෙන්වයි.
+      </div>
+    </section>
+
+    <button type="button" class="btn-request" id="btnRequestHire" disabled>
+      හයර් ඉල්ලන්න • REQUEST HIRE (CASH)
+    </button>
+
+    <section class="status-card" id="requestStatusCard">
+      <div class="status-top">
+        <strong id="reqIdText">Request #--</strong>
+        <span class="status-badge" id="reqStatusBadge">WAITING DRIVER</span>
+      </div>
+      <div style="font-size:12.5px; color:#cbd5e1;" id="reqSummaryText"></div>
+      <button type="button" class="btn-cancel-req" id="btnCancelRequest">
+        ඉල්ලීම අවලංගු කරන්න • Cancel Request
       </button>
-    </div>
+    </section>
+  </div>
 
-    <div id="statusBox" class="hidden bg-slate-900 border border-sky-500/40 rounded-2xl p-4 space-y-2">
-      <div class="flex justify-between items-center">
-        <span id="reqIdBadge" class="font-mono text-xs text-slate-400">#REQ-0000</span>
-        <span id="hireStatusBadge" class="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">PENDING</span>
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">ගාස්තු සහ සම්බන්ධතා • Settings</div>
+        <button class="btn-icon" id="btnCloseSettings">✕</button>
       </div>
-      <p id="driverInfoText" class="text-xs text-slate-200 font-semibold">Driver සොයමින්...</p>
-      <p id="liveMeterText" class="font-mono text-sm text-emerald-400 font-bold"></p>
+
+      <div class="card-label">
+        <span>Tariff Rates (LKR) • තෝරාගත් වාහනය</span>
+        <button type="button" class="btn-mini" id="btnResetTariff">Reset</button>
+      </div>
+
+      <div class="field-grid">
+        <div class="field">
+          <label>1st km (Rs.)</label>
+          <input type="number" id="setFirstKm" min="0" step="1" />
+        </div>
+        <div class="field">
+          <label>Per km (Rs.)</label>
+          <input type="number" id="setPerKm" min="0" step="1" />
+        </div>
+        <div class="field">
+          <label>Min Fare (Rs.)</label>
+          <input type="number" id="setMinFare" min="0" step="1" />
+        </div>
+      </div>
+
+      <div class="card-label" style="margin-top:8px;">
+        <span>LankaMeter Driver Sync (lankameter_sync_v1)</span>
+      </div>
+      <div style="font-size:11.5px; color:var(--muted); margin-bottom:10px;">
+        Driver app එක (`index.html` / `amila.html`) සහ Passenger app එක (`passenger.html`) එකම browser එකේ open කර තැබූ විට `localStorage` සහ `BroadcastChannel` හරහා live සම්බන්ධ වේ.
+      </div>
+
+      <button type="button" class="btn-save" id="btnSaveSettings">සුරකින්න • Save</button>
     </div>
   </div>
 
+  <div class="toast" id="toast"></div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
   <script>
-    let currentCoords = [6.7875, 79.9698];
-    if ('geolocation' in navigator) {
-      navigator.geolocation.getCurrentPosition(p => { currentCoords = [p.coords.latitude, p.coords.longitude]; }, () => {}, { enableHighAccuracy: true });
-    }
+    (function () {
+      const SYNC_KEY = "lankameter_sync_v1";
+      const STORAGE_KEY = "lankapassenger_state_v1";
 
-    function calcEst() {
-      const km = Math.max(0.5, parseFloat(document.getElementById('tripKmInput').value) || 1);
-      const fare = km <= 1 ? 100 : Math.round(100 + ((km - 1) * 80));
-      document.getElementById('estFareText').textContent = `Rs. ${fare}`;
-      return { km, fare };
-    }
-
-    function requestHire() {
-      const { km, fare } = calcEst();
-      const reqId = 'REQ-' + Math.floor(1000 + Math.random() * 9000);
-      const payload = {
-        requestId: reqId,
-        vehicleLabel: 'ත්‍රිරෝද රථය (Three-Wheeler)',
-        pickup: { lat: currentCoords[0], lng: currentCoords[1], label: 'Passenger Location (A)' },
-        drop: { lat: currentCoords[0] + 0.01, lng: currentCoords[1] + 0.008, label: 'Drop-off (B)' },
-        distanceKm: km,
-        totalFare: fare,
-        status: 'PENDING',
-        createdAt: Date.now()
+      const DEFAULT_TARIFFS = {
+        tuk:  { nameSi: "ත්‍රිරෝද", nameEn: "Tuk",  firstKm: 100, perKm: 70,  minFare: 100 },
+        bike: { nameSi: "බයික්",   nameEn: "Bike", firstKm: 70,  perKm: 55,  minFare: 70  },
+        car:  { nameSi: "කාර්",    nameEn: "Car",  firstKm: 150, perKm: 110, minFare: 150 },
+        van:  { nameSi: "වෑන්",    nameEn: "Van",  firstKm: 200, perKm: 140, minFare: 200 }
       };
 
-      const waitFb = setInterval(() => {
-        if (window.sendHireToFirebase && window.watchHireStatus) {
-          clearInterval(waitFb);
-          window.sendHireToFirebase(reqId, payload);
-          document.getElementById('statusBox').classList.remove('hidden');
-          document.getElementById('reqIdBadge').textContent = `#${reqId}`;
-          document.getElementById('hireStatusBadge').textContent = 'PENDING';
-          document.getElementById('driverInfoText').textContent = 'Driver කෙනෙකු Accept කරන තෙක් රැඳී සිටින්න...';
+      const state = {
+        vehicle: "bike",
+        tariffs: JSON.parse(JSON.stringify(DEFAULT_TARIFFS)),
+        tapMode: "A",
+        pickup: null,
+        drop: null,
+        distanceKm: null,
+        routeCoords: null,
+        routeSource: null,
+        totalFare: null,
+        activeRequest: null,
+        routeSeq: 0
+      };
 
-          window.watchHireStatus(reqId, (data) => {
-            document.getElementById('hireStatusBadge').textContent = data.status || 'PENDING';
-            if (data.status === 'ACCEPTED') {
-              document.getElementById('driverInfoText').textContent = `Driver: ${data.driverName || 'Driver'} • ${data.plateNumber || ''}`;
-            } else if (data.status === 'ON_TRIP') {
-              document.getElementById('driverInfoText').textContent = `ගමන ආරම්භ වුණා (${data.plateNumber || ''})`;
-              document.getElementById('liveMeterText').textContent = `Live Meter: Rs. ${Number(data.liveFare || fare).toFixed(2)} (${Number(data.liveDistanceKm || 0).toFixed(2)} km)`;
-            } else if (data.status === 'COMPLETED') {
-              document.getElementById('liveMeterText').textContent = `Final Bill: Rs. ${Number(data.finalFare || fare).toFixed(2)}`;
-            }
-          });
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (saved) {
+          if (saved.vehicle && DEFAULT_TARIFFS[saved.vehicle]) state.vehicle = saved.vehicle;
+          if (saved.tariffs) state.tariffs = { ...DEFAULT_TARIFFS, ...saved.tariffs };
+          if (saved.activeRequest) state.activeRequest = saved.activeRequest;
         }
-      }, 200);
-    }
+      } catch (_) {}
 
-    const waitDrivers = setInterval(() => {
-      if (window.watchOnlineDrivers) {
-        clearInterval(waitDrivers);
-        window.watchOnlineDrivers((drivers) => {
-          const onlineCount = Object.values(drivers).filter(d => d && d.online).length;
-          document.getElementById('onlineDriversCount').textContent = `Online Drivers: ${onlineCount}`;
-        });
-      }
-    }, 200);
+      const pickupInput = document.getElementById("pickupInput");
+      const dropInput = document.getElementById("dropInput");
+      const modePickupBtn = document.getElementById("modePickup");
+      const modeDropBtn = document.getElementById("modeDrop");
+      const activeTapHint = document.getElementById("activeTapHint");
+      const selectedVehicleLabel = document.getElementById("selectedVehicleLabel");
+      const distDisplay = document.getElementById("distDisplay");
+      const fareDisplay = document.getElementById("fareDisplay");
+      const tariffBreakdown = document.getElementById("tariffBreakdown");
+      const calcHint = document.getElementById("calcHint");
+      const btnRequestHire = document.getElementById("btnRequestHire");
+      const requestStatusCard = document.getElementById("requestStatusCard");
+      const reqIdText = document.getElementById("reqIdText");
+      const reqStatusBadge = document.getElementById("reqStatusBadge");
+      const reqSummaryText = document.getElementById("reqSummaryText");
+      const toastEl = document.getElementById("toast");
 
-    calcEst();
-  </script>
-</body>
-</html>
+      function 
