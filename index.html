@@ -141,6 +141,9 @@
 </head>
 <body class="min-h-screen flex flex-col bg-cockpit-950 text-slate-100 select-none overflow-y-auto">
 
+  <!-- Permanent Embedded Ringtone Audio Element -->
+  <audio id="hireRingAudio" preload="auto" loop></audio>
+
   <header class="bg-cockpit-900/95 backdrop-blur-md border-b border-slate-800 px-2.5 py-2 sm:px-4 flex items-center justify-between gap-1.5 z-30 sticky top-0">
     <div class="flex items-center gap-2 min-w-0">
       <div id="headerVehicleBadge" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shrink-0"></div>
@@ -155,6 +158,10 @@
     </div>
 
     <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" id="btnSoundTest" onclick="app.testAndUnlockRingtone()" title="Ringtone Test" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cockpit-800 hover:bg-cockpit-700 border border-amber-500/40 flex items-center justify-center text-amber-300 cursor-pointer">
+        <i id="soundIcon" class="fa-solid fa-volume-high text-xs"></i>
+      </button>
+
       <button type="button" id="btnLiveOnlineToggle" onclick="app.toggleLiveOnlineStatus()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold transition cursor-pointer">
         <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
         <span id="liveStatusText">ONLINE</span>
@@ -480,6 +487,59 @@
   <script>
     const REQUEST_TTL_SEC = 90; // විනාඩි 1 1/2 (තත්පර 90)
 
+    // Generates a self-contained Base64 WAV ringtone inside the app (no external audio file needed)
+    function createEmbeddedRingtoneDataUri() {
+      const sampleRate = 8000;
+      const durationSec = 1.2;
+      const numSamples = Math.floor(sampleRate * durationSec);
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+
+      const writeStr = (off, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // Mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        let freq = 0;
+        let env = 0;
+        if (t < 0.22) {
+          freq = 880;
+          env = Math.sin((t / 0.22) * Math.PI);
+        } else if (t >= 0.25 && t < 0.48) {
+          freq = 1174.66;
+          env = Math.sin(((t - 0.25) / 0.23) * Math.PI);
+        } else if (t >= 0.58 && t < 0.80) {
+          freq = 880;
+          env = Math.sin(((t - 0.58) / 0.22) * Math.PI);
+        } else if (t >= 0.83 && t < 1.12) {
+          freq = 1318.51;
+          env = Math.sin(((t - 0.83) / 0.29) * Math.PI);
+        }
+        const sample = freq > 0 ? Math.sin(2 * Math.PI * freq * t) * env * 0.85 : 0;
+        view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, sample * 32767)), true);
+      }
+
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+      return 'data:audio/wav;base64,' + btoa(binary);
+    }
+
     const VEHICLE_TYPES = {
       tuk: { id: 'tuk', siName: 'ත්‍රිරෝද', enName: 'Tuk', defaultBaseFare: 100, defaultPerKm: 70, defaultWaitingPerMin: 10, svgIcon: `<svg viewBox="0 0 64 64" width="38" height="38"><rect x="17" y="24" width="30" height="28" rx="7" fill="#f59e0b"/><circle cx="32" cy="38" r="7" fill="#78350f"/></svg>` },
       bike: { id: 'bike', siName: 'බයික්', enName: 'Bike', defaultBaseFare: 70, defaultPerKm: 55, defaultWaitingPerMin: 6, svgIcon: `<svg viewBox="0 0 64 64" width="38" height="38"><rect x="26" y="14" width="12" height="36" rx="6" fill="#0284c7"/></svg>` },
@@ -578,8 +638,8 @@
         this.pickupMarker = null;
         this.dropMarker = null;
         this.routePolyline = null;
-        this.audioCtx = null;
-        this.ringtoneTimer = null;
+        this.ringAudio = null;
+        this.audioUnlocked = false;
         this.init();
       }
 
@@ -592,17 +652,15 @@
         this.initLeafletMap();
         this.setupLocationTracking();
         this.locateExactPosition(true);
-        this.setupAudioUnlock();
+        this.initPermanentAudio();
 
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden) {
-            this.unlockAudioContext();
             this.pushDriverLiveUpdate();
             this.forceRefreshRequests();
           }
         });
         window.addEventListener('focus', () => {
-          this.unlockAudioContext();
           this.pushDriverLiveUpdate();
           this.forceRefreshRequests();
         });
@@ -610,77 +668,69 @@
         setInterval(() => this.onSecondTick(), 1000);
       }
 
-      setupAudioUnlock() {
-        const unlock = () => this.unlockAudioContext();
-        document.addEventListener('pointerdown', unlock, { passive: true });
-        document.addEventListener('touchstart', unlock, { passive: true });
-        document.addEventListener('keydown', unlock, { passive: true });
+      initPermanentAudio() {
+        this.ringAudio = document.getElementById('hireRingAudio');
+        if (this.ringAudio) {
+          this.ringAudio.src = createEmbeddedRingtoneDataUri();
+          this.ringAudio.volume = 1.0;
+          this.ringAudio.loop = true;
+          this.ringAudio.load();
+        }
+
+        const unlockOnce = () => {
+          if (!this.ringAudio) return;
+          this.ringAudio.play().then(() => {
+            if (!this.pendingHireRequest) {
+              this.ringAudio.pause();
+              this.ringAudio.currentTime = 0;
+            }
+            this.audioUnlocked = true;
+          }).catch(() => {});
+        };
+
+        document.addEventListener('pointerdown', unlockOnce, { passive: true });
+        document.addEventListener('touchstart', unlockOnce, { passive: true });
       }
 
-      unlockAudioContext() {
-        try {
-          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContextClass) return;
-          if (!this.audioCtx) {
-            this.audioCtx = new AudioContextClass();
-          }
-          if (this.audioCtx.state === 'suspended') {
-            this.audioCtx.resume().catch(() => {});
-          }
-        } catch (_) {}
-      }
-
-      playRingtonePulse() {
-        this.unlockAudioContext();
-        if (!this.audioCtx) return;
-        try {
-          const now = this.audioCtx.currentTime;
-          // Melodic two-note hire ringtone chime (G5 -> C6)
-          const notes = [
-            { freq: 783.99, start: 0.00, dur: 0.16 },
-            { freq: 1046.50, start: 0.18, dur: 0.22 },
-            { freq: 783.99, start: 0.45, dur: 0.16 },
-            { freq: 1046.50, start: 0.63, dur: 0.28 }
-          ];
-          notes.forEach((n) => {
-            const osc = this.audioCtx.createOscillator();
-            const gain = this.audioCtx.createGain();
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(n.freq, now + n.start);
-
-            gain.gain.setValueAtTime(0.0001, now + n.start);
-            gain.gain.exponentialRampToValueAtTime(0.35, now + n.start + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
-
-            osc.connect(gain);
-            gain.connect(this.audioCtx.destination);
-            osc.start(now + n.start);
-            osc.stop(now + n.start + n.dur + 0.02);
-          });
-          if ('vibrate' in navigator) {
-            navigator.vibrate([180, 100, 220]);
-          }
-        } catch (_) {}
+      testAndUnlockRingtone() {
+        if (!this.ringAudio) this.initPermanentAudio();
+        this.ringAudio.currentTime = 0;
+        this.ringAudio.play().then(() => {
+          this.audioUnlocked = true;
+          this.showToast('Ringtone ශබ්දය සක්‍රීයයි ✓');
+          setTimeout(() => {
+            if (!this.pendingHireRequest && this.ringAudio) {
+              this.ringAudio.pause();
+              this.ringAudio.currentTime = 0;
+            }
+          }, 1500);
+        }).catch(() => {
+          this.showToast('Phone volume වැඩි කර නැවත ඔබන්න', 'fa-volume-xmark text-rose-400');
+        });
       }
 
       startHireRingtone() {
-        this.stopHireRingtone();
-        this.playRingtonePulse();
-        this.ringtoneTimer = setInterval(() => {
-          if (!this.pendingHireRequest) {
-            this.stopHireRingtone();
-            return;
+        if (!this.ringAudio) this.initPermanentAudio();
+        try {
+          this.ringAudio.currentTime = 0;
+          this.ringAudio.volume = 1.0;
+          this.ringAudio.loop = true;
+          const p = this.ringAudio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {});
           }
-          this.playRingtonePulse();
-        }, 2200);
+          if ('vibrate' in navigator) {
+            navigator.vibrate([300, 150, 300, 150, 400]);
+          }
+        } catch (_) {}
       }
 
       stopHireRingtone() {
-        if (this.ringtoneTimer) {
-          clearInterval(this.ringtoneTimer);
-          this.ringtoneTimer = null;
-        }
         try {
+          if (this.ringAudio) {
+            this.ringAudio.pause();
+            this.ringAudio.currentTime = 0;
+          }
           if ('vibrate' in navigator) navigator.vibrate(0);
         } catch (_) {}
       }
@@ -805,7 +855,6 @@
       }
 
       toggleLiveOnlineStatus() {
-        this.unlockAudioContext();
         if (this.engine.trip.active || this.workflowStage === 'EN_ROUTE_PICKUP') return;
         this.engine.settings.isOnline = !this.engine.settings.isOnline;
         this.engine.saveStorage();
@@ -877,7 +926,6 @@
       }
 
       openRequestsModal() {
-        this.unlockAudioContext();
         const body = document.getElementById('requestsQueueBody');
         const pending = this.requestsQueue.filter(r => r.status === 'PENDING' && this.getRemainingSec(r) > 0);
         body.innerHTML = pending.length ? pending.map(r => `
@@ -1330,7 +1378,7 @@
         document.getElementById('inputGraceSeconds').value = this.engine.settings.graceSeconds;
       }
 
-      openSettingsModal() { this.unlockAudioContext(); this.syncSettingsInputs(); this.renderVehicleSelector(); document.getElementById('settingsModal').classList.remove('hidden'); }
+      openSettingsModal() { this.syncSettingsInputs(); this.renderVehicleSelector(); document.getElementById('settingsModal').classList.remove('hidden'); }
       closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
 
       saveSettingsFromModal() {
@@ -1367,7 +1415,6 @@
       }
 
       openHistoryModal() {
-        this.unlockAudioContext();
         this.updateDailyUI();
         document.getElementById('historyListContainer').innerHTML = this.engine.history.length ? this.engine.history.map(t => `
           <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 flex justify-between items-center">
