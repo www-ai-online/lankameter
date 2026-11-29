@@ -25,6 +25,7 @@
       --emerald-dark: #059669;
       --amber: #f59e0b;
       --red: #ef4444;
+      --sky: #38bdf8;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -82,8 +83,6 @@
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; }
     .dot.offline { background: var(--red); }
 
-    .icon-actions { display: flex; gap: 6px; }
-
     .btn-icon {
       width: 36px;
       height: 36px;
@@ -98,7 +97,7 @@
     }
 
     .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; }
-    #map { width: 100%; height: 250px; z-index: 1; }
+    #map { width: 100%; height: 245px; z-index: 1; }
 
     .map-bar {
       display: flex;
@@ -182,6 +181,12 @@
       outline: none;
     }
 
+    .loc-input[readonly] {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.06);
+      cursor: not-allowed;
+    }
+
     .btn-mini {
       background: var(--card-2);
       border: 1px solid var(--border);
@@ -215,12 +220,18 @@
     .veh-si { font-size: 11.5px; font-weight: 700; }
     .veh-en { font-size: 10px; color: var(--muted); }
 
-    .veh-availability {
+    .nearby-list {
       margin-top: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nearby-item {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 9px 11px;
+      border-radius: 11px;
+      padding: 8px 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -228,9 +239,34 @@
       font-size: 12px;
     }
 
-    .avail-online { color: #34d399; font-weight: 800; }
-    .avail-offline { color: #f87171; font-weight: 800; }
-    .avail-dist { font-family: monospace; font-weight: 800; color: #38bdf8; }
+    .nearby-item.best {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .plate-tag {
+      font-family: monospace;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--sky);
+    }
+
+    .rate-tag {
+      font-family: monospace;
+      font-size: 11px;
+      color: #fbbf24;
+      font-weight: 700;
+    }
+
+    .dist-tag {
+      font-family: monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #34d399;
+    }
 
     .summary-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
     .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
@@ -369,12 +405,12 @@
           </div>
           <div class="sub-status">
             <span class="dot offline" id="driverStatusDot"></span>
-            <span id="driverStatusText">Drivers checking...</span>
+            <span id="driverStatusText">5km ඇතුළත Drivers බලමින්...</span>
           </div>
         </div>
       </div>
       <div class="icon-actions">
-        <button type="button" class="btn-icon" id="btnLocateTop" title="My Location">📍</button>
+        <button type="button" class="btn-icon" id="btnLocateTop" title="GPS Location">📍</button>
       </div>
     </header>
 
@@ -382,22 +418,22 @@
       <div id="map"></div>
       <div class="map-bar">
         <div class="pin-mode-group">
-          <button type="button" class="chip-btn active-a" id="modePickup">A • ගන්නා තැන</button>
-          <button type="button" class="chip-btn" id="modeDrop">B • යන තැන</button>
+          <button type="button" class="chip-btn" id="modePickup">A • GPS තැන</button>
+          <button type="button" class="chip-btn active-b" id="modeDrop">B • යන තැන</button>
         </div>
-        <button type="button" class="btn-clear" id="btnClearPoints">Clear</button>
+        <button type="button" class="btn-clear" id="btnClearPoints">Clear B</button>
       </div>
     </section>
 
     <section class="card">
       <div class="card-label">
-        <span>1. ස්ථාන සඳහන් කරන්න • Locations</span>
-        <span id="activeTapHint" style="color:#6ee7b7;">Map click: Pickup (A)</span>
+        <span>1. ස්ථාන • GPS & Drop (B)</span>
+        <span id="activeTapHint" style="color:#fcd34d;">Map click: Drop (B)</span>
       </div>
 
       <div class="loc-row">
         <span class="badge-a">A</span>
-        <input type="text" class="loc-input" id="pickupInput" placeholder="සිටින තැන (lat, lng)" />
+        <input type="text" class="loc-input" id="pickupInput" readonly placeholder="GPS වලින් ස්ථානය ලබා ගනිමින්..." />
         <button type="button" class="btn-mini" id="btnUseGps">GPS</button>
       </div>
 
@@ -410,16 +446,16 @@
 
     <section class="card">
       <div class="card-label">
-        <span>2. වාහනය තෝරන්න • Select Vehicle</span>
-        <span id="selectedVehicleLabel" style="color:#34d399;">බයික් (Bike)</span>
+        <span>2. වාහන කාණ්ඩය (5km ඇතුළත • අඩුම Rate මුලින්)</span>
+        <span id="selectedVehicleLabel" style="color:#34d399;">ත්‍රිරෝද (Tuk)</span>
       </div>
       <div class="vehicles" id="vehicleGrid">
-        <button type="button" class="veh-btn" data-veh="tuk">
+        <button type="button" class="veh-btn selected" data-veh="tuk">
           <span class="veh-emoji">🛺</span>
           <span class="veh-si">ත්‍රිරෝද</span>
           <span class="veh-en">Tuk</span>
         </button>
-        <button type="button" class="veh-btn selected" data-veh="bike">
+        <button type="button" class="veh-btn" data-veh="bike">
           <span class="veh-emoji">🏍️</span>
           <span class="veh-si">බයික්</span>
           <span class="veh-en">Bike</span>
@@ -436,19 +472,17 @@
         </button>
       </div>
 
-      <div class="veh-availability" id="vehicleAvailabilityBar">
-        <div>
-          <span id="vehOnlineBadge" class="avail-offline">Offline</span>
-          <span id="vehDriverInfo" style="color:#94a3b8; font-size:11px; margin-left:6px;">තෝරාගත් වාහනය නැත</span>
+      <div class="nearby-list" id="nearbyDriversList">
+        <div class="nearby-item">
+          <span style="color:#94a3b8;">5 km ඇතුළත වාහන පරීක්ෂා කරමින්...</span>
         </div>
-        <div class="avail-dist" id="vehDistanceText">දුර: -- km</div>
       </div>
     </section>
 
     <section class="summary-box">
       <div class="metrics-grid">
         <div class="metric">
-          <div class="metric-title">දුර • Distance</div>
+          <div class="metric-title">ගමන් දුර • Trip Distance</div>
           <div class="metric-val" id="distDisplay">-- km</div>
         </div>
         <div class="metric">
@@ -458,17 +492,17 @@
       </div>
 
       <div class="tariff-line">
-        <span id="tariffBreakdown">1st km: Rs. 70 | +Rs. 55/km</span>
-        <span class="cash-tag">💵 Cash Only (මුදලින් පමණි)</span>
+        <span id="tariffBreakdown">1st km: Rs. 100 | +Rs. 70/km</span>
+        <span class="cash-tag">💵 Cash Only</span>
       </div>
 
       <div class="hint-msg" id="calcHint">
-        සිටින තැන (A) සහ යන්න ඕනෑ තැන (B) සඳහන් කළ විට දුර සහ මුළු මුදල පෙන්වයි.
+        GPS වලින් ඔබේ තැන (A) ලබාගෙන යන තැන (B) තෝරන්න.
       </div>
     </section>
 
     <button type="button" class="btn-request" id="btnRequestHire" disabled>
-      හයර් ඉල්ලන්න • REQUEST HIRE (CASH)
+      5KM ඇතුළත වාහන වලට හයර් යවන්න • REQUEST HIRE
     </button>
 
     <section class="status-card" id="requestStatusCard">
@@ -493,6 +527,7 @@
 
   <script>
     (function () {
+      const MAX_RADIUS_KM = 5.0;
       const TARIFFS = {
         tuk:  { nameSi: "ත්‍රිරෝද", nameEn: "Tuk",  firstKm: 100, perKm: 70,  minFare: 100 },
         bike: { nameSi: "බයික්",   nameEn: "Bike", firstKm: 70,  perKm: 55,  minFare: 70  },
@@ -501,14 +536,15 @@
       };
 
       const state = {
-        vehicle: "bike",
-        tapMode: "A",
+        vehicle: "tuk",
+        tapMode: "B",
         pickup: null,
         drop: null,
         distanceKm: null,
         totalFare: null,
         activeRequestId: null,
-        driversMap: {}
+        driversMap: {},
+        matchedDrivers: []
       };
 
       const pickupInput = document.getElementById("pickupInput");
@@ -517,9 +553,7 @@
       const modeDropBtn = document.getElementById("modeDrop");
       const activeTapHint = document.getElementById("activeTapHint");
       const selectedVehicleLabel = document.getElementById("selectedVehicleLabel");
-      const vehOnlineBadge = document.getElementById("vehOnlineBadge");
-      const vehDriverInfo = document.getElementById("vehDriverInfo");
-      const vehDistanceText = document.getElementById("vehDistanceText");
+      const nearbyDriversList = document.getElementById("nearbyDriversList");
       const driverStatusDot = document.getElementById("driverStatusDot");
       const driverStatusText = document.getElementById("driverStatusText");
       const distDisplay = document.getElementById("distDisplay");
@@ -537,7 +571,7 @@
         toastEl.textContent = msg;
         toastEl.classList.add("show");
         clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2400);
+        showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2600);
       }
 
       function haversineKm(a, b, c, d) {
@@ -569,7 +603,7 @@
         const pt = { lat: Number(lat), lng: Number(lng) };
         if (type === "A") {
           state.pickup = pt;
-          pickupInput.value = `${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}`;
+          pickupInput.value = `${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)} (GPS)`;
           if (markerA) map.removeLayer(markerA);
           markerA = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#10b981", fillOpacity: 1, weight: 2 }).addTo(map);
         } else {
@@ -579,29 +613,38 @@
           markerB = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2 }).addTo(map);
         }
         recalcTrip();
-        refreshVehicleAvailabilityUI();
+        refreshNearbyDrivers();
       }
 
       map.on("click", (e) => {
         updatePoint(state.tapMode, e.latlng.lat, e.latlng.lng);
       });
 
-      function useGps() {
-        if (!navigator.geolocation) { showToast("GPS unsupported"); return; }
+      function fetchGpsLocation() {
+        if (!navigator.geolocation) {
+          showToast("මෙම browser එකේ GPS සහය නොමැත");
+          return;
+        }
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             const { latitude, longitude } = pos.coords;
             map.setView([latitude, longitude], 15);
             updatePoint("A", latitude, longitude);
-            showToast("GPS Location Set (A)");
+            showToast("GPS Location ලබාගත්තා");
           },
-          () => showToast("GPS permission denied"),
-          { enableHighAccuracy: true, timeout: 8000 }
+          (err) => {
+            if (err && err.code === 1) {
+              showToast("GPS permission denied - Browser Settings වලින් Location Allow කරන්න");
+            } else {
+              showToast("GPS signal ලබාගත නොහැක - නැවත උත්සාහ කරන්න");
+            }
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       }
 
-      document.getElementById("btnUseGps").addEventListener("click", useGps);
-      document.getElementById("btnLocateTop").addEventListener("click", useGps);
+      document.getElementById("btnUseGps").addEventListener("click", fetchGpsLocation);
+      document.getElementById("btnLocateTop").addEventListener("click", fetchGpsLocation);
 
       document.getElementById("btnSetDropFromInput").addEventListener("click", () => {
         const parts = dropInput.value.split(",").map(s => parseFloat(s.trim()));
@@ -609,18 +652,15 @@
           updatePoint("B", parts[0], parts[1]);
           map.setView([parts[0], parts[1]], 15);
         } else {
-          showToast("lat, lng ලෙස ඇතුළත් කරන්න");
+          showToast("lat, lng ලෙස ඇතුළත් කරන්න හෝ Map එකෙන් click කරන්න");
         }
       });
 
       document.getElementById("btnClearPoints").addEventListener("click", () => {
-        state.pickup = null;
         state.drop = null;
         state.distanceKm = null;
         state.totalFare = null;
-        pickupInput.value = "";
         dropInput.value = "";
-        if (markerA) { map.removeLayer(markerA); markerA = null; }
         if (markerB) { map.removeLayer(markerB); markerB = null; }
         if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
         recalcTrip();
@@ -633,21 +673,38 @@
           state.vehicle = btn.dataset.veh;
           const t = TARIFFS[state.vehicle];
           selectedVehicleLabel.textContent = `${t.nameSi} (${t.nameEn})`;
-          tariffBreakdown.textContent = `1st km: Rs. ${t.firstKm} | +Rs. ${t.perKm}/km`;
           recalcTrip();
-          refreshVehicleAvailabilityUI();
+          refreshNearbyDrivers();
         });
       });
 
+      function getEffectiveTariff() {
+        const base = TARIFFS[state.vehicle];
+        if (state.matchedDrivers.length > 0) {
+          const lowest = state.matchedDrivers[0];
+          return {
+            ...base,
+            firstKm: Number(lowest.firstKmRate) || base.firstKm,
+            perKm: Number(lowest.perKmRate) || base.perKm
+          };
+        }
+        return base;
+      }
+
       function recalcTrip() {
-        const t = TARIFFS[state.vehicle];
+        const t = getEffectiveTariff();
+        tariffBreakdown.textContent = `1st km: Rs. ${t.firstKm} | +Rs. ${t.perKm}/km`;
+
         if (!state.pickup || !state.drop) {
           distDisplay.textContent = "-- km";
           fareDisplay.textContent = "Rs. --";
           btnRequestHire.disabled = true;
-          calcHint.textContent = "සිටින තැන (A) සහ යන්න ඕනෑ තැන (B) සඳහන් කළ විට දුර සහ මුළු මුදල පෙන්වයි.";
+          calcHint.textContent = !state.pickup
+            ? "GPS බොත්තම ඔබා ඔබ සිටින තැන (A) ලබාගන්න."
+            : "යන්න ඕනෑ තැන (B) Map එකෙන් හෝ lat, lng ලෙස තෝරන්න.";
           return;
         }
+
         const straight = haversineKm(state.pickup.lat, state.pickup.lng, state.drop.lat, state.drop.lng);
         const roadKm = Math.max(0.2, Number((straight * 1.25).toFixed(2)));
         const rawFare = roadKm <= 1 ? t.firstKm : t.firstKm + ((roadKm - 1) * t.perKm);
@@ -661,55 +718,75 @@
 
         distDisplay.textContent = `${roadKm.toFixed(2)} km`;
         fareDisplay.textContent = `Rs. ${total}`;
-        btnRequestHire.disabled = false;
-        calcHint.textContent = `${t.nameSi} (${t.nameEn}) • Cash Only`;
+        btnRequestHire.disabled = state.matchedDrivers.length === 0;
+        calcHint.textContent = state.matchedDrivers.length > 0
+          ? `${state.matchedDrivers.length} වාහනයක් 5km ඇතුළත ඇත • Cash Only`
+          : `5km ඇතුළත තෝරාගත් වාහනය online නැත`;
       }
 
-      function refreshVehicleAvailabilityUI() {
-        const allDrivers = Object.values(state.driversMap || {});
-        const anyOnline = allDrivers.filter(d => d && d.online);
-        driverStatusDot.classList.toggle("offline", anyOnline.length === 0);
-        driverStatusText.textContent = anyOnline.length > 0 ? `${anyOnline.length} Driver Online` : "Drivers Offline";
+      function refreshNearbyDrivers() {
+        const refPt = state.pickup || map.getCenter();
+        const allDrivers = Object.values(state.driversMap || {}).filter(d => d && d.online && typeof d.lat === "number" && typeof d.lng === "number");
 
-        const matchingOnline = anyOnline.filter(d => d.vehicleType === state.vehicle);
-        const t = TARIFFS[state.vehicle];
+        const within5kmAll = allDrivers
+          .map(d => ({ ...d, distKm: haversineKm(refPt.lat, refPt.lng, d.lat, d.lng) }))
+          .filter(d => d.distKm <= MAX_RADIUS_KM);
 
-        if (matchingOnline.length === 0) {
-          vehOnlineBadge.textContent = "Offline";
-          vehOnlineBadge.className = "avail-offline";
-          vehDriverInfo.textContent = `${t.nameEn} driver online නැත`;
-          vehDistanceText.textContent = "දුර: -- km";
-          return;
+        driverStatusDot.classList.toggle("offline", within5kmAll.length === 0);
+        driverStatusText.textContent = within5kmAll.length > 0
+          ? `5km ඇතුළත ${within5kmAll.length} Driver Online`
+          : "5km ඇතුළත Drivers Online නැත";
+
+        const matching = within5kmAll
+          .filter(d => d.vehicleType === state.vehicle)
+          .sort((a, b) => {
+            const rateA = (Number(a.firstKmRate) || 9999) + (Number(a.perKmRate) || 9999);
+            const rateB = (Number(b.firstKmRate) || 9999) + (Number(b.perKmRate) || 9999);
+            if (rateA !== rateB) return rateA - rateB;
+            return a.distKm - b.distKm;
+          });
+
+        state.matchedDrivers = matching;
+
+        if (matching.length === 0) {
+          nearbyDriversList.innerHTML = `
+            <div class="nearby-item">
+              <span style="color:#f87171; font-weight:700;">Offline • 5km ඇතුළත ${TARIFFS[state.vehicle].nameSi} නැත</span>
+              <span class="dist-tag">දුර: -- km</span>
+            </div>
+          `;
+        } else {
+          nearbyDriversList.innerHTML = matching.map((d, idx) => {
+            const fKm = Number(d.firstKmRate) || TARIFFS[state.vehicle].firstKm;
+            const pKm = Number(d.perKmRate) || TARIFFS[state.vehicle].perKm;
+            return `
+              <div class="nearby-item ${idx === 0 ? "best" : ""}">
+                <div>
+                  <span class="plate-tag">${d.plateNumber || d.driverId || "VEHICLE"}</span>
+                  <span style="font-size:11px; color:#34d399; font-weight:700; margin-left:6px;">Online</span>
+                  <div class="rate-tag" style="margin-top:2px;">1st: Rs.${fKm} | +Rs.${pKm}/km ${idx === 0 ? "• අඩුම Rate" : ""}</div>
+                </div>
+                <div class="dist-tag">${d.distKm.toFixed(2)} km</div>
+              </div>
+            `;
+          }).join("");
         }
 
-        const refPt = state.pickup || map.getCenter();
-        let bestDist = null;
-        let bestDriver = matchingOnline[0];
-
-        matchingOnline.forEach((d) => {
-          if (typeof d.lat === "number" && typeof d.lng === "number") {
-            const km = Number((haversineKm(refPt.lat, refPt.lng, d.lat, d.lng) * 1.25).toFixed(2));
-            if (bestDist === null || km < bestDist) {
-              bestDist = km;
-              bestDriver = d;
-            }
-          }
-        });
-
-        vehOnlineBadge.textContent = "Online";
-        vehOnlineBadge.className = "avail-online";
-        vehDriverInfo.textContent = `${bestDriver.plateNumber || t.nameEn} (${matchingOnline.length})`;
-        vehDistanceText.textContent = bestDist !== null ? `දුර: ${bestDist.toFixed(2)} km` : "දුර: -- km";
+        recalcTrip();
       }
 
       btnRequestHire.addEventListener("click", () => {
-        if (!state.pickup || !state.drop || state.totalFare === null) return;
-        const t = TARIFFS[state.vehicle];
+        if (!state.pickup || !state.drop || state.totalFare === null || state.matchedDrivers.length === 0) return;
+        const t = getEffectiveTariff();
         const reqId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
+        const targetPlates = state.matchedDrivers.map(d => d.plateNumber || d.driverId).filter(Boolean);
+
         const payload = {
           requestId: reqId,
           vehicle: state.vehicle,
           vehicleLabel: `${t.nameSi} (${t.nameEn})`,
+          targetVehicles: [state.vehicle],
+          targetPlates,
           pickup: { lat: state.pickup.lat, lng: state.pickup.lng, label: pickupInput.value || "Pickup (A)" },
           drop: { lat: state.drop.lat, lng: state.drop.lng, label: dropInput.value || "Drop (B)" },
           distanceKm: state.distanceKm,
@@ -728,17 +805,17 @@
             reqIdText.textContent = `Request #${reqId}`;
             reqStatusBadge.textContent = "WAITING DRIVER";
             reqStatusBadge.className = "status-badge";
-            reqSummaryText.textContent = `${payload.vehicleLabel} • ${payload.distanceKm} km • Rs. ${payload.totalFare} (Cash)`;
-            showToast("Hire Request යවන ලදී");
+            reqSummaryText.textContent = `${targetPlates.join(", ")} වාහන වලට යැව්වා • ${payload.distanceKm} km • Rs. ${payload.totalFare}`;
+            showToast("5km ඇතුළත වාහන වලට Request යැව්වා");
 
             window.passengerFb.watchRequest(reqId, (data) => {
               reqStatusBadge.textContent = data.status || "PENDING";
               if (data.status === "ACCEPTED") {
                 reqStatusBadge.className = "status-badge accepted";
-                reqSummaryText.textContent = `Driver Accept කළා: ${data.driverName || "Driver"} (${data.plateNumber || ""})`;
+                reqSummaryText.textContent = `භාරගත් වාහනය: ${data.plateNumber || ""} • Driver: ${data.driverName || "Driver"}`;
               } else if (data.status === "ON_TRIP") {
                 reqStatusBadge.className = "status-badge accepted";
-                reqSummaryText.textContent = `ගමන ආරම්භ වුණා • Meter: Rs. ${Number(data.liveFare || payload.totalFare).toFixed(2)} (${Number(data.liveDistanceKm || 0).toFixed(2)} km)`;
+                reqSummaryText.textContent = `ගමන යමින් (${data.plateNumber || ""}) • Meter: Rs. ${Number(data.liveFare || payload.totalFare).toFixed(2)} (${Number(data.liveDistanceKm || 0).toFixed(2)} km)`;
               } else if (data.status === "COMPLETED") {
                 reqStatusBadge.className = "status-badge accepted";
                 reqSummaryText.textContent = `ගමන අවසන් • Final Bill: Rs. ${Number(data.finalFare || payload.totalFare).toFixed(2)}`;
@@ -762,12 +839,12 @@
           clearInterval(waitDrivers);
           window.passengerFb.watchDrivers((drivers) => {
             state.driversMap = drivers || {};
-            refreshVehicleAvailabilityUI();
+            refreshNearbyDrivers();
           });
         }
       }, 200);
 
-      useGps();
+      fetchGpsLocation();
     })();
   </script>
 </body>
