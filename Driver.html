@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="si" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LankaMeter Driver Pro | Live Firebase</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans Sinhala"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            cockpit: { 950: '#070b12', 900: '#0d131f', 800: '#151e2e', 700: '#1f2c42' }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Inter', 'Noto Sans Sinhala', sans-serif; background-color: #070b12; color: #f8fafc; margin: 0; padding: 0; overflow-x: hidden; }
+    .led-emerald { text-shadow: 0 0 16px rgba(16, 185, 129, 0.42); }
+    #map { width: 100%; height: 100%; min-height: 320px; background: #e5e3df; position: relative; z-index: 1; overflow: hidden; }
+  </style>
+
+  <!-- Firebase Realtime Database Live Sync -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
+      authDomain: "lankameter-live.firebaseapp.com",
+      databaseURL: "https://lankameter-live-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "lankameter-live",
+      storageBucket: "lankameter-live.firebasestorage.app",
+      messagingSenderId: "476929876037",
+      appId: "1:476929876037:web:e60df90c12255a449a832c"
+    };
+
+    const fbApp = initializeApp(firebaseConfig);
+    const db = getDatabase(fbApp);
+
+    window.fbSync = {
+      pushDriverState(driverId, data) {
+        const safeId = (driverId || 'DRIVER-01').replace(/[.#$/[\]]/g, '_');
+        set(ref(db, `drivers/${safeId}`), { ...data, updatedAt: Date.now() }).catch(() => {});
+      },
+      updateHireRequest(requestId, data) {
+        if (!requestId) return;
+        update(ref(db, `hire_requests/${requestId}`), { ...data, updatedAt: Date.now() }).catch(() => {});
+      },
+      saveCompletedTrip(trip) {
+        set(ref(db, `completed_trips/${trip.tripId}`), trip).catch(() => {});
+      },
+      listenRequests(callback) {
+        onValue(ref(db, 'hire_requests'), (snap) => {
+          callback(snap.val() || {});
+        });
+      }
+    };
+
+    const startListener = setInterval(() => {
+      if (window.app && window.fbSync) {
+        clearInterval(startListener);
+        window.app.initFirebaseLiveSync();
+      }
+    }, 200);
+  </script>
+</head>
+<body class="min-h-screen flex flex-col bg-cockpit-950 text-slate-100 select-none overflow-y-auto">
+
+  <header class="bg-cockpit-900/95 backdrop-blur-md border-b border-slate-800 px-2.5 py-2 sm:px-4 flex items-center justify-between gap-1.5 z-30 sticky top-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <div id="headerVehicleBadge" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center shrink-0"></div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <h1 class="font-extrabold text-xs sm:text-sm tracking-tight text-white truncate">LankaMeter</h1>
+          <span id="driverPlateBadge" class="font-mono text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 truncate">WP-ABH-4521</span>
+          <span id="fbCloudBadge" class="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">FIREBASE LIVE</span>
+        </div>
+        <p id="headerVehicleName" class="text-[10px] text-slate-400 font-medium leading-tight truncate">ත්‍රිරෝද රථය • Three-Wheeler</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" id="btnLiveOnlineToggle" onclick="app.toggleLiveOnlineStatus()" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold transition cursor-pointer">
+        <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="liveStatusText">ONLINE</span>
+      </button>
+
+      <button type="button" onclick="app.openRequestsModal()" class="relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cockpit-800 hover:bg-cockpit-700 border border-slate-700 flex items-center justify-center text-fuchsia-300 cursor-pointer">
+        <i class="fa-solid fa-bell text-xs"></i>
+        <span id="requestsCountBadge" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white font-mono text-[9px] font-extrabold flex items-center justify-center">0</span>
+      </button>
+
+      <button type="button" onclick="app.openHistoryModal()" class="text-right bg-cockpit-800 hover:bg-cockpit-700 border border-slate-700/80 rounded-xl px-2 py-1 cursor-pointer">
+        <div class="flex items-center justify-end gap-1 text-[9px] text-slate-400 font-semibold">
+          <span>අද ආදායම</span>
+          <span id="todayTripsBadge" class="bg-emerald-500/20 text-emerald-300 px-1 rounded font-mono">0</span>
+        </div>
+        <div class="font-mono font-extrabold text-[11px] sm:text-xs text-emerald-400 leading-tight">
+          Rs. <span id="todayEarningsDisplay">0.00</span>
+        </div>
+      </button>
+
+      <button type="button" onclick="app.openSettingsModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cockpit-800 hover:bg-cockpit-700 border border-slate-700 flex items-center justify-center text-amber-400 cursor-pointer">
+        <i class="fa-solid fa-sliders text-xs sm:text-sm"></i>
+      </button>
+    </div>
+  </header>
+
+  <div id="passengerRequestCard" class="hidden bg-gradient-to-r from-fuchsia-950/95 via-cockpit-900 to-indigo-950/95 border-b border-fuchsia-500/40 px-3 sm:px-4 py-2 z-30">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 flex items-center justify-center text-fuchsia-300 shrink-0">
+          <i class="fa-solid fa-user-check text-xs"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[11px] font-extrabold text-fuchsia-300 uppercase tracking-wide">නව හයර් ඉල්ලුමක් • Hire Request</span>
+            <span id="reqToPickupDistBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">මගියාට දුර: -- km</span>
+            <span id="reqAreaDemandBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">Area Demand: 0 Hires</span>
+          </div>
+          <p class="text-[11px] text-slate-200 mt-0.5">
+            Pickup: <span id="reqPickupLabel" class="font-semibold text-white">Pickup (A)</span> • Trip: <span id="reqTripDistLabel" class="font-mono text-sky-300">-- km</span> • Est: <span id="reqEstFare" class="font-mono font-bold text-emerald-400">Rs. 0</span>
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 self-end sm:self-center">
+        <button type="button" onclick="app.showDemandHeatmap(true)" class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] font-bold cursor-pointer">Heatmap</button>
+        <button type="button" onclick="app.acceptPassengerRequest()" class="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 text-[11px] font-extrabold cursor-pointer">Accept</button>
+        <button type="button" onclick="app.dismissPassengerRequest()" class="px-2.5 py-1 rounded-lg bg-cockpit-800 border border-slate-700 text-slate-300 text-[11px] font-bold cursor-pointer">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="flex-1 flex flex-col max-w-5xl w-full mx-auto">
+    <section id="mapSection" class="relative w-full h-[56vh] min-h-[320px] border-b border-slate-800 flex flex-col shrink-0">
+      <div id="map" class="flex-1"></div>
+
+      <div class="absolute top-2 left-2.5 z-[400] flex flex-wrap items-center gap-1.5 max-w-[92%]">
+        <div class="bg-slate-950/90 backdrop-blur-md border border-slate-700/80 rounded-lg px-2 py-1 shadow-lg flex items-center gap-2 text-[10px] font-semibold text-slate-200">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Start (A)</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>End (B)</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded bg-slate-900 border border-white/60"></span>Route</span>
+        </div>
+        <button type="button" onclick="app.toggleAutoFollowCamera()" id="btnCameraFollow" class="bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 backdrop-blur-md rounded-lg px-2 py-1 shadow-lg flex items-center gap-1 text-[10px] font-extrabold cursor-pointer">
+          <i class="fa-solid fa-compass text-[10px]"></i>
+          <span id="cameraFollowLabel">FOLLOW: ON</span>
+        </button>
+        <div id="mapPickupDistChip" class="hidden bg-sky-500 text-slate-950 font-mono font-extrabold text-[10px] px-2 py-1 rounded-lg shadow-lg">මගියාට දුර: -- km</div>
+        <button type="button" onclick="app.toggleDemandHeatmap()" id="mapHeatmapToggleBtn" class="bg-slate-950/90 backdrop-blur-md border border-amber-500/40 rounded-lg px-2 py-1 shadow-lg flex items-center gap-1 text-[10px] font-bold text-amber-300 cursor-pointer">
+          <i class="fa-solid fa-fire text-amber-400"></i>
+          <span id="heatmapToggleLabel">Heatmap: OFF</span>
+        </button>
+        <div id="driverHoldMapBadge" class="hidden bg-amber-500 text-cockpit-950 font-extrabold text-[10px] px-2 py-1 rounded-lg shadow-lg">WAITING PAUSED</div>
+      </div>
+
+      <div id="demandHeatmapPanel" class="hidden absolute top-14 right-2.5 z-[400] w-56 bg-cockpit-900/95 border border-amber-500/40 rounded-xl p-2.5 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+          <span class="text-[11px] font-extrabold text-white"><i class="fa-solid fa-fire text-rose-500 mr-1"></i>හයර් ඉල්ලුම් Heatmap</span>
+          <button type="button" onclick="app.toggleDemandHeatmap(false)" class="text-slate-400 hover:text-white text-xs cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span class="text-[10px] text-slate-400">අවට ඉල්ලුම්:</span>
+          <span id="areaDemandCountDisplay" class="font-mono font-extrabold text-sm text-rose-400">0 Hires</span>
+        </div>
+        <div id="demandZoneSummary" class="text-[10px] text-amber-200/90 mt-0.5 truncate">Nearby demand zones ready</div>
+      </div>
+
+      <div class="absolute bottom-2.5 left-2.5 z-[400] bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-1 shadow-lg max-w-[74%]">
+        <div class="text-[9px] text-slate-400 font-semibold flex items-center gap-1">
+          <i class="fa-solid fa-crosshairs text-cyan-400"></i>
+          <span>GPS</span>
+          <span id="gpsAccuracyBadge" class="font-mono text-[9px] bg-cyan-500/15 text-cyan-300 px-1 rounded">±--m</span>
+        </div>
+        <div id="coordsDisplay" class="font-mono text-[10px] text-slate-200 leading-tight truncate">Locating GPS...</div>
+      </div>
+
+      <div class="absolute bottom-2.5 right-2.5 z-[400] flex flex-col gap-1.5">
+        <button type="button" onclick="app.cycleRoadDetailZoom()" class="w-9 h-9 rounded-full bg-slate-950/90 border border-slate-600/80 text-cyan-300 shadow-lg flex items-center justify-center cursor-pointer"><i class="fa-solid fa-magnifying-glass-plus text-xs"></i></button>
+        <button type="button" onclick="app.toggleMapType()" class="w-9 h-9 rounded-full bg-slate-950/90 border border-slate-600/80 text-slate-200 shadow-lg flex items-center justify-center cursor-pointer"><i class="fa-solid fa-layer-group text-amber-300 text-xs"></i></button>
+        <button type="button" onclick="app.locateExactPosition(true)" class="w-10 h-10 rounded-full bg-slate-950/95 border-2 border-cyan-400/80 text-cyan-300 shadow-xl flex items-center justify-center cursor-pointer"><i class="fa-solid fa-location-crosshairs text-sm"></i></button>
+      </div>
+    </section>
+
+    <section id="meterPanel" class="w-full bg-cockpit-900 p-3 sm:p-4 flex flex-col gap-2.5 z-20">
+      <div class="flex items-center justify-between bg-cockpit-950/90 border border-slate-800/90 rounded-xl px-3 py-1.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="hireStatusDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+          <span id="hireStatusText" class="text-[11px] font-bold uppercase tracking-wider text-slate-300 truncate">සූදානම් • READY FOR HIRE</span>
+        </div>
+        <div class="text-right font-mono text-[10px] text-slate-400 shrink-0">
+          <span id="liveClockDisplay">--:--:--</span>
+          <span class="text-slate-600 mx-1">|</span>
+          <span id="currentDateDisplay">----</span>
+        </div>
+      </div>
+
+      <div class="bg-cockpit-950 border border-slate-800 rounded-2xl px-3.5 py-2.5">
+        <div class="flex items-center justify-between text-[10px] text-slate-400">
+          <span class="font-semibold text-slate-300">මුළු ගාස්තුව / TOTAL FARE</span>
+          <span id="activeTariffSummary" class="font-mono text-[10px] bg-slate-800/90 text-amber-300 px-2 py-0.5 rounded border border-slate-700/70">1st km: Rs.100 | +Rs.80/km</span>
+        </div>
+        <div class="flex items-baseline justify-between my-0.5">
+          <span class="font-mono font-bold text-base sm:text-lg text-emerald-500/80">Rs.</span>
+          <div id="totalFareDisplay" class="font-mono font-extrabold text-3xl sm:text-4xl tracking-tight text-emerald-400 led-emerald tabular-nums">0.00</div>
+        </div>
+        <div class="mt-1 pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+          <div id="waitingStateBadge" class="inline-flex items-center gap-1.5 font-semibold text-slate-400 truncate">Waiting: සූදානම්</div>
+          <div class="font-mono text-[11px] text-slate-300"><span id="speedDisplay">0.0</span> <span class="text-[9px] text-slate-500">km/h</span></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="bg-cockpit-800/80 border border-slate-700/70 rounded-xl px-2.5 py-2">
+          <div class="text-[10px] text-slate-400">දුර / Dist.</div>
+          <div class="font-mono font-extrabold text-base sm:text-lg text-white mt-0.5"><span id="distanceDisplay">0.00</span> <span class="text-[10px] text-slate-400">km</span></div>
+        </div>
+        <div class="bg-cockpit-800/80 border border-slate-700/70 rounded-xl px-2.5 py-2">
+          <div class="text-[10px] text-slate-400">දුර ගාස්තුව</div>
+          <div class="font-mono font-extrabold text-base sm:text-lg text-emerald-300 mt-0.5">Rs.<span id="distanceFareDisplay">0.00</span></div>
+        </div>
+        <div class="bg-cockpit-800/80 border border-slate-700/70 rounded-xl px-2.5 py-2">
+          <div class="text-[10px] text-slate-400">Waiting කාලය</div>
+          <div class="font-mono font-extrabold text-base sm:text-lg text-amber-300 mt-0.5"><span id="waitingTimeDisplay">00:00</span></div>
+        </div>
+        <div class="bg-cockpit-800/80 border border-slate-700/70 rounded-xl px-2.5 py-2">
+          <div class="text-[10px] text-slate-400">Waiting ගාස්තුව</div>
+          <div class="font-mono font-extrabold text-base sm:text-lg text-amber-400 mt-0.5">Rs.<span id="waitingFareDisplay">0.00</span></div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <button type="button" id="btnPickedUpStartMeter" onclick="app.boardPassengerAndStartMeter()" class="hidden w-full py-3 px-4 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-500 text-cockpit-950 font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-user-plus"></i><span>මගියා ගත්තා • PICKED UP (METER ON)</span>
+        </button>
+
+        <button type="button" id="btnStartHire" onclick="app.startHire()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-cockpit-950 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer">
+          <i class="fa-solid fa-play"></i><span>ගමන ආරම්භ කරන්න • START HIRE</span>
+        </button>
+
+        <div id="activeHireControls" class="hidden grid-cols-12 gap-2">
+          <button type="button" id="btnDriverHold" onclick="app.toggleDriverHold()" class="col-span-7 py-2.5 px-3 rounded-xl bg-cockpit-800 border-2 border-amber-500/50 text-amber-300 font-bold text-xs flex flex-col items-center justify-center cursor-pointer">
+            <span id="driverHoldTitle">රියදුරු විරාමය</span>
+            <span id="driverHoldSub" class="text-[9px] text-slate-400">Driver Hold (No Waiting Fee)</span>
+          </button>
+          <button type="button" id="btnEndHire" onclick="app.promptEndHire()" class="col-span-5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 text-white font-extrabold text-xs flex flex-col items-center justify-center cursor-pointer">
+            <span>ගමන අවසන්</span>
+            <span class="text-[9px] text-rose-100">END HIRE</span>
+          </button>
+        </div>
+
+        <div id="simControlBar" class="hidden bg-indigo-950/70 border border-indigo-500/40 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold text-indigo-200">Test Drive Sim:</span>
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="app.setSimSpeed(0)" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-500/20 text-amber-300 cursor-pointer">Stop</button>
+            <button type="button" onclick="app.setSimSpeed(32)" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/20 text-emerald-300 cursor-pointer">32 km/h</button>
+            <button type="button" onclick="app.setSimSpeed(55)" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-sky-500/20 text-sky-300 cursor-pointer">55 km/h</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modals -->
+  <div id="requestsModal" class="hidden fixed inset-0 z-[1050] bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex items-center justify-between">
+        <h2 class="font-extrabold text-sm text-white">Passenger Hire Requests</h2>
+        <button type="button" onclick="app.closeRequestsModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="requestsQueueBody" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+      <div class="px-4 py-3 bg-cockpit-800 border-t border-slate-700 text-right">
+        <button type="button" onclick="app.closeRequestsModal()" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-bold text-xs cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="hidden fixed inset-0 z-[1000] bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex items-center justify-between">
+        <h2 class="font-extrabold text-sm text-white">වාහන සහ මීටර් සැකසුම්</h2>
+        <button type="button" onclick="app.closeSettingsModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="vehicleSelectorGrid"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">වාහන අංකය</label>
+            <input type="text" id="inputDriverId" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-white uppercase" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">වාහන මාදිලිය</label>
+            <input type="text" id="inputVehicleModel" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">රියදුරු නම</label>
+            <input type="text" id="inputDriverName" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">1st km (Rs.)</label>
+            <input type="number" id="inputBaseFare" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">+Per km (Rs.)</label>
+            <input type="number" id="inputPerKmRate" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Waiting (Rs./min)</label>
+            <input type="number" id="inputWaitingRate" step="0.5" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-amber-300" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Free Grace (Sec)</label>
+            <input type="number" id="inputGraceSeconds" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-white" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between bg-cockpit-950 p-2.5 rounded-xl border border-slate-800">
+          <span class="text-xs font-bold text-white">GPS Test Simulator</span>
+          <input type="checkbox" id="toggleSimulator" class="w-4 h-4 accent-indigo-500 cursor-pointer" />
+        </div>
+      </div>
+      <div class="px-4 py-3 bg-cockpit-800 border-t border-slate-700 flex justify-end gap-2">
+        <button type="button" onclick="app.closeSettingsModal()" class="px-4 py-2 rounded-xl bg-cockpit-900 text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
+        <button type="button" onclick="app.saveSettingsFromModal()" class="px-5 py-2 rounded-xl bg-emerald-500 text-cockpit-950 text-xs font-extrabold cursor-pointer">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="receiptModal" class="hidden fixed inset-0 z-[1100] bg-black/85 flex items-center justify-center p-4">
+    <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-md overflow-hidden">
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-700 px-5 py-4 text-white flex justify-between items-center">
+        <div>
+          <span class="text-[10px] uppercase font-bold bg-black/25 px-2 py-0.5 rounded">ගමන් බිල්පත</span>
+          <h3 id="receiptTripId" class="font-mono font-extrabold text-lg mt-1">#TRP-0000</h3>
+        </div>
+        <i class="fa-solid fa-receipt text-2xl opacity-80"></i>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="bg-cockpit-950 border border-slate-800 rounded-2xl p-4 text-center">
+          <div class="text-xs text-slate-400">මුළු ගාස්තුව / TOTAL FARE</div>
+          <div class="font-mono font-extrabold text-4xl text-emerald-400 mt-1 led-emerald">Rs. <span id="receiptTotalFare">0.00</span></div>
+          <div id="receiptDateTime" class="text-[11px] text-slate-400 mt-1 font-mono">--</div>
+        </div>
+        <div class="space-y-2 text-sm border-t border-b border-slate-800 py-3">
+          <div class="flex justify-between"><span class="text-slate-400">වාහනය:</span><span id="receiptVehicle" class="font-bold text-white">--</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">දුර:</span><span id="receiptDistance" class="font-mono font-bold text-sky-400">0.00 km</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">දුර ගාස්තුව:</span><span id="receiptDistFare" class="font-mono text-slate-200">Rs. 0.00</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Waiting කාලය:</span><span id="receiptWaitTime" class="font-mono text-amber-300">00:00</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Waiting ගාස්තුව:</span><span id="receiptWaitFare" class="font-mono text-amber-400">Rs. 0.00</span></div>
+        </div>
+        <button type="button" onclick="app.closeReceiptModal()" class="w-full py-3 rounded-xl bg-emerald-500 text-cockpit-950 font-extrabold text-sm cursor-pointer">හරි • Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="historyModal" class="hidden fixed inset-0 z-[1000] bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex justify-between items-center">
+        <h2 class="font-extrabold text-sm text-white">දවසේ ආදායම සහ ගමන් විස්තර</h2>
+        <button type="button" onclick="app.closeHistoryModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-3 bg-cockpit-950 border-b border-slate-800 grid grid-cols-2 gap-2 text-center">
+        <div class="bg-cockpit-900 p-2 rounded-xl border border-slate-800">
+          <div class="text-[10px] text-slate-400">අද ආදායම</div>
+          <div class="font-mono font-extrabold text-base text-emerald-400">Rs. <span id="histTodayTotal">0.00</span></div>
+        </div>
+        <div class="bg-cockpit-900 p-2 rounded-xl border border-slate-800">
+          <div class="text-[10px] text-slate-400">අද ගමන්</div>
+          <div id="histTodayCount" class="font-mono font-extrabold text-base text-white">0</div>
+        </div>
+      </div>
+      <div id="historyListContainer" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+      <div class="px-4 py-3 bg-cockpit-800 border-t border-slate-700 text-right">
+        <button type="button" onclick="app.closeHistoryModal()" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-bold text-xs cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1300] pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="bg-cockpit-800 border border-slate-600 text-white px-4 py-2 rounded-full shadow-2xl text-xs font-bold flex items-center gap-2">
+      <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+      <span id="toastText">Saved</span>
+    </div>
+  </div>
+
+  <script>
+    const VEHICLE_TYPES = {
+      tuktuk: { id: 'tuktuk', siName: 'ත්‍රිරෝද රථය', enName: 'Three-Wheeler', defaultBaseFare: 100, defaultPerKm: 80, defaultWaitingPerMin: 10, svgIcon: `<svg viewBox="0 0 64 64" width="40" height="40"><rect x="17" y="24" width="30" height="28" rx="7" fill="#f59e0b"/><circle cx="32" cy="38" r="7" fill="#78350f"/></svg>` },
+      bike: { id: 'bike', siName: 'යතුරුපැදිය', enName: 'Motorbike', defaultBaseFare: 70, defaultPerKm: 55, defaultWaitingPerMin: 6, svgIcon: `<svg viewBox="0 0 64 64" width="40" height="40"><rect x="26" y="14" width="12" height="36" rx="6" fill="#0284c7"/></svg>` },
+      car: { id: 'car', siName: 'කාර් රථය', enName: 'Car', defaultBaseFare: 150, defaultPerKm: 110, defaultWaitingPerMin: 15, svgIcon: `<svg viewBox="0 0 64 64" width="40" height="40"><rect x="17" y="10" width="30" height="44" rx="8" fill="#10b981"/></svg>` },
+      van: { id: 'van', siName: 'වෑන් රථය', enName: 'Van', defaultBaseFare: 250, defaultPerKm: 150, defaultWaitingPerMin: 20, svgIcon: `<svg viewBox="0 0 64 64" width="40" height="40"><rect x="15" y="8" width="34" height="48" rx="7" fill="#9333ea"/></svg>` }
+    };
+
+    class TaxiMeterEngine {
+      constructor() {
+        this.settings = {
+          isOnline: true, vehicleType: 'tuktuk', baseFare: 100, perKmRate: 80,
+          waitingPerMin: 10, graceSeconds: 60, simulatorMode: false, mapTypeId: 'roadmap',
+          driverId: 'WP-ABH-4521', vehicleModel: '', driverName: 'LankaMeter Driver'
+        };
+        this.trip = {
+          active: false, tripId: null, requestId: null, startTime: null, endTime: null,
+          distanceKm: 0, chargeableWaitingSec: 0, driverHoldSec: 0, rawStoppedSec: 0,
+          isDriverHold: false, isAutoWaiting: false, currentSpeedKmh: 0,
+          routeCoords: [], startCoords: null, endCoords: null
+        };
+        this.daily = { dateKey: this.getLocalDateKey(), totalEarnings: 0, tripCount: 0 };
+        this.history = [];
+        this.loadStorage();
+        this.checkMidnight();
+      }
+      getLocalDateKey(d = new Date()) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      loadStorage() {
+        try {
+          const s = localStorage.getItem('lm_fb_settings_v1'); if (s) this.settings = { ...this.settings, ...JSON.parse(s) };
+          const h = localStorage.getItem('lm_fb_history_v1'); if (h) this.history = JSON.parse(h);
+          const d = localStorage.getItem('lm_fb_daily_v1'); if (d) this.daily = { ...this.daily, ...JSON.parse(d) };
+        } catch (_) {}
+      }
+      saveStorage() {
+        try {
+          localStorage.setItem('lm_fb_settings_v1', JSON.stringify(this.settings));
+          localStorage.setItem('lm_fb_history_v1', JSON.stringify(this.history));
+          localStorage.setItem('lm_fb_daily_v1', JSON.stringify(this.daily));
+        } catch (_) {}
+      }
+      checkMidnight() {
+        const k = this.getLocalDateKey();
+        if (this.daily.dateKey !== k) { this.daily = { dateKey: k, totalEarnings: 0, tripCount: 0 }; this.saveStorage(); }
+      }
+      calcDistFare(km = this.trip.distanceKm) {
+        if (!this.trip.active && km === 0) return 0;
+        const b = Number(this.settings.baseFare) || 0, p = Number(this.settings.perKmRate) || 0;
+        return km <= 1.0 ? b : b + ((km - 1.0) * p);
+      }
+      calcWaitFare(sec = this.trip.chargeableWaitingSec) {
+        return (sec / 60) * (Number(this.settings.waitingPerMin) || 0);
+      }
+      calcTotalFare() { return this.calcDistFare() + this.calcWaitFare(); }
+      haversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+      }
+    }
+
+    class LankaMeterApp {
+      constructor() {
+        this.engine = new TaxiMeterEngine();
+        this.currentCoords = [6.7875, 79.9698];
+        this.hasLiveGpsLock = false;
+        this.gpsAccuracyMeters = null;
+        this.lastGpsTimestamp = null;
+        this.watchId = null;
+        this.simSpeedKmh = 32;
+        this.simHeading = 28;
+        this.simStepCounter = 0;
+        this.workflowStage = 'IDLE';
+        this.assignedRequest = null;
+        this.requestsQueue = [];
+        this.pendingHireRequest = null;
+        this.autoFollowCamera = true;
+        this.navZoomLevel = 15;
+        this.gmapZoom = 15;
+        this.gmapPanOffset = { x: 0, y: 0 };
+        this.heatmapVisible = false;
+        this.demandClusters = [];
+        this.totalAreaDemandCount = 0;
+        this.lastStartPin = null;
+        this.lastEndPin = null;
+        this.init();
+      }
+
+      init() {
+        this.renderVehicleSelector();
+        this.syncSettingsInputs();
+        this.updateHeaderAndTariffUI();
+        this.updateMeterUI();
+        this.updateDailyUI();
+        this.generateDemandClusters();
+        this.initMapCanvas();
+        this.setupLocationTracking();
+        this.locateExactPosition(true);
+        setInterval(() => this.onSecondTick(), 1000);
+      }
+
+      initFirebaseLiveSync() {
+        if (!window.fbSync) return;
+        this.pushDriverLiveUpdate();
+        window.fbSync.listenRequests((allReqs) => {
+          if (!this.engine.settings.isOnline) return;
+          Object.entries(allReqs).forEach(([reqId, req]) => {
+            if (!req || req.status !== 'PENDING') return;
+            if (this.requestsQueue.some(r => r.requestId === reqId)) return;
+            const item = {
+              requestId: reqId,
+              vehicleLabel: req.vehicleLabel || 'Passenger Hire',
+              pickup: req.pickup || { lat: this.currentCoords[0] + 0.002, lng: this.currentCoords[1] + 0.002, label: 'Pickup (A)' },
+              drop: req.drop || null,
+              distanceKm: Number(req.distanceKm) || 0,
+              totalFare: Number(req.totalFare) || 0,
+              status: 'PENDING'
+            };
+            this.requestsQueue.unshift(item);
+            this.updateRequestsBadge();
+            if (this.workflowStage === 'IDLE' && !this.engine.trip.active) {
+              this.presentHireRequest(item);
+            }
+            this.showToast(`නව Hire Request: #${reqId}`, 'fa-bell text-fuchsia-400');
+          });
+        });
+      }
+
+      pushDriverLiveUpdate() {
+        if (!window.fbSync) return;
+        const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuktuk;
+        window.fbSync.pushDriverState(this.engine.settings.driverId, {
+          online: Boolean(this.engine.settings.isOnline),
+          driverId: this.engine.settings.driverId,
+          driverName: this.engine.settings.driverName,
+          vehicleType: v.id,
+          vehicleLabel: `${v.siName} (${v.enName})`,
+          plateNumber: this.engine.settings.driverId,
+          lat: this.currentCoords[0],
+          lng: this.currentCoords[1],
+          stage: this.workflowStage,
+          tripActive: this.engine.trip.active,
+          currentFare: Number(this.engine.calcTotalFare().toFixed(2))
+        });
+      }
+
+      toggleAutoFollowCamera() {
+        this.autoFollowCamera = !this.autoFollowCamera;
+        document.getElementById('cameraFollowLabel').textContent = this.autoFollowCamera ? 'FOLLOW: ON' : 'FOLLOW: OFF';
+        if (this.autoFollowCamera) { this.gmapPanOffset = { x: 0, y: 0 }; this.renderMap(); }
+      }
+
+      cycleRoadDetailZoom() {
+        const levels = [16, 15, 14, 13];
+        this.navZoomLevel = levels[(levels.indexOf(this.navZoomLevel) + 1) % levels.length];
+        this.gmapZoom = this.navZoomLevel;
+        this.renderMap();
+        this.showToast(`Zoom: ${this.navZoomLevel}x`);
+      }
+
+      toggleMapType() {
+        const types = ['roadmap', 'terrain', 'hybrid'];
+        this.engine.settings.mapTypeId = types[(types.indexOf(this.engine.settings.mapTypeId || 'roadmap') + 1) % types.length];
+        this.engine.saveStorage();
+        this.renderMap();
+      }
+
+      toggleLiveOnlineStatus() {
+        if (this.engine.trip.active || this.workflowStage === 'EN_ROUTE_PICKUP') return;
+        this.engine.settings.isOnline = !this.engine.settings.isOnline;
+        this.engine.saveStorage();
+        this.updateHeaderAndTariffUI();
+        this.updateMeterUI();
+        this.pushDriverLiveUpdate();
+        this.showToast(this.engine.settings.isOnline ? 'ONLINE' : 'OFFLINE');
+      }
+
+      getDistanceToPickupKm(req) {
+        if (!req || !req.pickup) return null;
+        const d = this.engine.haversineKm(this.currentCoords[0], this.currentCoords[1], req.pickup.lat, req.pickup.lng);
+        return !isNaN(d) ? Number((d * 1.25).toFixed(2)) : null;
+      }
+
+      presentHireRequest(req) {
+        this.pendingHireRequest = req;
+        const toPickup = this.getDistanceToPickupKm(req);
+        document.getElementById('reqToPickupDistBadge').textContent = toPickup !== null ? `මගියාට දුර: ${toPickup.toFixed(2)} km` : 'මගියාට දුර: -- km';
+        document.getElementById('reqAreaDemandBadge').textContent = `Area Demand: ${this.totalAreaDemandCount} Hires`;
+        document.getElementById('reqPickupLabel').textContent = req.pickup?.label || 'Pickup (A)';
+        document.getElementById('reqTripDistLabel').textContent = `${Number(req.distanceKm || 0).toFixed(2)} km`;
+        document.getElementById('reqEstFare').textContent = `Rs. ${Number(req.totalFare || 0)}`;
+        document.getElementById('passengerRequestCard').classList.remove('hidden');
+        if (req.pickup) this.lastStartPin = [req.pickup.lat, req.pickup.lng];
+        if (req.drop) this.lastEndPin = [req.drop.lat, req.drop.lng];
+        this.syncMapVisuals();
+      }
+
+      dismissPassengerRequest() {
+        this.pendingHireRequest = null;
+        document.getElementById('passengerRequestCard').classList.add('hidden');
+        this.syncMapVisuals();
+      }
+
+      acceptPassengerRequest() {
+        if (!this.pendingHireRequest) return;
+        this.acceptRequestById(this.pendingHireRequest.requestId);
+      }
+
+      openRequestsModal() {
+        const body = document.getElementById('requestsQueueBody');
+        const pending = this.requestsQueue.filter(r => r.status === 'PENDING');
+        body.innerHTML = pending.length ? pending.map(r => `
+          <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 space-y-2">
+            <div class="flex justify-between text-xs font-bold"><span>#${r.requestId}</span><span class="text-emerald-400 font-mono">Rs. ${r.totalFare}</span></div>
+            <div class="text-[11px] text-sky-300">මගියාට දුර: ${this.getDistanceToPickupKm(r) ?? '--'} km • ගමන් දුර: ${r.distanceKm} km</div>
+            <button type="button" onclick="app.acceptRequestById('${r.requestId}')" class="w-full py-2 rounded-lg bg-emerald-500 text-cockpit-950 font-extrabold text-xs cursor-pointer">Accept</button>
+          </div>
+        `).join('') : `<div class="text-center py-6 text-xs text-slate-400">Requests නොමැත.</div>`;
+        document.getElementById('requestsModal').classList.remove('hidden');
+      }
+
+      closeRequestsModal() { document.getElementById('requestsModal').classList.add('hidden'); }
+
+      updateRequestsBadge() {
+        const count = this.requestsQueue.filter(r => r.status === 'PENDING').length;
+        const b = document.getElementById('requestsCountBadge');
+        b.textContent = String(count);
+        b.classList.toggle('hidden', count === 0);
+      }
+
+      acceptRequestById(reqId) {
+        const req = this.requestsQueue.find(r => r.requestId === reqId);
+        if (!req) return;
+        req.status = 'ACCEPTED';
+        this.assignedRequest = req;
+        this.pendingHireRequest = null;
+        this.workflowStage = 'EN_ROUTE_PICKUP';
+        this.engine.trip.requestId = req.requestId;
+        document.getElementById('passengerRequestCard').classList.add('hidden');
+        this.closeRequestsModal();
+        if (req.pickup) this.lastStartPin = [req.pickup.lat, req.pickup.lng];
+        if (req.drop) this.lastEndPin = [req.drop.lat, req.drop.lng];
+
+        const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuktuk;
+        if (window.fbSync) {
+          window.fbSync.updateHireRequest(req.requestId, {
+            status: 'ACCEPTED',
+            driverName: this.engine.settings.driverName,
+            driverId: this.engine.settings.driverId,
+            plateNumber: this.engine.settings.driverId,
+            vehicleLabel: `${v.siName} (${v.enName})`,
+            driverLat: this.currentCoords[0],
+            driverLng: this.currentCoords[1]
+          });
+        }
+        this.pushDriverLiveUpdate();
+        this.updateRequestsBadge();
+        this.updateMeterUI();
+        this.syncMapVisuals();
+        this.showToast(`භාරගත්තා! මගියා ළඟට යන්න`);
+      }
+
+      boardPassengerAndStartMeter() {
+        const req = this.assignedRequest;
+        this.workflowStage = 'ON_TRIP';
+        this.startHire(req ? req.requestId : null);
+        if (req && req.requestId && window.fbSync) {
+          window.fbSync.updateHireRequest(req.requestId, { status: 'ON_TRIP', meterOn: true });
+        }
+      }
+
+      initMapCanvas() {
+        const container = document.getElementById('map');
+        container.innerHTML = `<canvas id="gmapCanvas" class="w-full h-full block"></canvas>`;
+        const canvas = document.getElementById('gmapCanvas');
+        this.gmapCanvas = canvas;
+        const resize = () => {
+          const rect = container.getBoundingClientRect();
+          canvas.width = Math.max(300, rect.width);
+          canvas.height = Math.max(300, rect.height);
+          this.renderMap();
+        };
+        resize();
+        window.addEventListener('resize', resize);
+
+        let dragging = false, lx = 0, ly = 0;
+        const down = (x, y) => { dragging = true; lx = x; ly = y; if (this.autoFollowCamera) { this.autoFollowCamera = false; document.getElementById('cameraFollowLabel').textContent = 'FOLLOW: OFF'; } };
+        const move = (x, y) => { if (!dragging) return; this.gmapPanOffset.x += x - lx; this.gmapPanOffset.y += y - ly; lx = x; ly = y; this.renderMap(); };
+        const up = () => { dragging = false; };
+        canvas.addEventListener('mousedown', e => down(e.clientX, e.clientY));
+        window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+        window.addEventListener('mouseup', up);
+        canvas.addEventListener('touchstart', e => { if (e.touches.length === 1) down(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        canvas.addEventListener('touchmove', e => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        canvas.addEventListener('touchend', up);
+      }
+
+      latLngToPt(lat, lng, w, h) {
+        const scale = 28000 * Math.pow(1.42, this.gmapZoom - 15);
+        const [cLat, cLng] = this.currentCoords;
+        return {
+          x: (w / 2) + ((lng - cLng) * scale * Math.cos(cLat * Math.PI / 180)) + this.gmapPanOffset.x,
+          y: (h / 2) - ((lat - cLat) * scale) + this.gmapPanOffset.y
+        };
+      }
+
+      drawPin(ctx, pt, letter, color) {
+        ctx.save();
+        ctx.fillStyle = color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y - 13, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pt.x - 5, pt.y - 3); ctx.lineTo(pt.x, pt.y + 3); ctx.lineTo(pt.x + 5, pt.y - 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(letter, pt.x, pt.y - 13);
+        ctx.restore();
+      }
+
+      renderMap() {
+        if (!this.gmapCanvas) return;
+        const ctx = this.gmapCanvas.getContext('2d'), w = this.gmapCanvas.width, h = this.gmapCanvas.height;
+        ctx.fillStyle = '#f1efe9'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#cbe6c2';
+        ctx.beginPath(); ctx.roundRect(w * 0.06, h * 0.14, w * 0.22, h * 0.16, 12); ctx.roundRect(w * 0.68, h * 0.56, w * 0.24, h * 0.18, 12); ctx.fill();
+
+        const step = Math.max(54, Math.round(74 * Math.pow(1.22, this.gmapZoom - 15)));
+        const ox = ((this.gmapPanOffset.x % step) + step) % step, oy = ((this.gmapPanOffset.y % step) + step) % step;
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
+        for (let x = ox; x < w + step; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        for (let y = oy; y < h + step; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+        ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(w * 0.34, 0); ctx.quadraticCurveTo(w * 0.42, h * 0.45, w * 0.52, h); ctx.stroke();
+
+        if (this.heatmapVisible) {
+          this.demandClusters.forEach(c => {
+            const pt = this.latLngToPt(c.lat, c.lng, w, h);
+            const r = 26 + c.intensity * 42;
+            const g = ctx.createRadialGradient(pt.x, pt.y, 4, pt.x, pt.y, r);
+            g.addColorStop(0, c.intensity >= 0.75 ? 'rgba(239,68,68,0.68)' : 'rgba(245,158,11,0.55)');
+            g.addColorStop(1, 'rgba(34,197,94,0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill();
+          });
+        }
+
+        const req = this.assignedRequest || this.pendingHireRequest;
+        if (!this.engine.trip.active && req && req.pickup) {
+          const p1 = this.latLngToPt(this.currentCoords[0], this.currentCoords[1], w, h);
+          const p2 = this.latLngToPt(req.pickup.lat, req.pickup.lng, w, h);
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        }
+
+        if (this.engine.trip.routeCoords.length > 1) {
+          ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 5;
+          ctx.beginPath();
+          this.engine.trip.routeCoords.forEach((c, i) => { const p = this.latLngToPt(c[0], c[1], w, h); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+          ctx.stroke();
+        }
+
+        const startPt = this.engine.trip.startCoords || (req && req.pickup ? [req.pickup.lat, req.pickup.lng] : this.lastStartPin);
+        if (startPt) this.drawPin(ctx, this.latLngToPt(startPt[0], startPt[1], w, h), 'A', '#10b981');
+        const endPt = this.engine.trip.endCoords || (req && req.drop ? [req.drop.lat, req.drop.lng] : this.lastEndPin);
+        if (endPt) this.drawPin(ctx, this.latLngToPt(endPt[0], endPt[1], w, h), 'B', '#ef4444');
+
+        const vPt = this.latLngToPt(this.currentCoords[0], this.currentCoords[1], w, h);
+        ctx.fillStyle = '#2563eb'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(vPt.x, vPt.y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#4285F4'; ctx.font = '800 17px Inter, sans-serif';
+        ctx.fillText('Google', 12, h - 46);
+      }
+
+      setupLocationTracking() {
+        if (this.watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(this.watchId);
+        if (this.engine.settings.simulatorMode) {
+          document.getElementById('simControlBar').classList.remove('hidden');
+        } else {
+          document.getElementById('simControlBar').classList.add('hidden');
+          if ('geolocation' in navigator) {
+            this.watchId = navigator.geolocation.watchPosition((pos) => {
+              this.hasLiveGpsLock = true;
+              this.gpsAccuracyMeters = Math.round(pos.coords.accuracy || 10);
+              document.getElementById('gpsAccuracyBadge').textContent = `±${this.gpsAccuracyMeters}m`;
+              this.handleNewPos(pos.coords.latitude, pos.coords.longitude, pos.coords.speed ? pos.coords.speed * 3.6 : null);
+            }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+          }
+        }
+      }
+
+      locateExactPosition(zoom = true) {
+        this.gmapPanOffset = { x: 0, y: 0 };
+        this.autoFollowCamera = true;
+        document.getElementById('cameraFollowLabel').textContent = 'FOLLOW: ON';
+        if ('geolocation' in navigator) {
+          navigator.geolocation.getCurrentPosition((pos) => {
+            this.hasLiveGpsLock = true;
+            this.gpsAccuracyMeters = Math.round(pos.coords.accuracy || 10);
+            document.getElementById('gpsAccuracyBadge').textContent = `±${this.gpsAccuracyMeters}m`;
+            this.currentCoords = [pos.coords.latitude, pos.coords.longitude];
+            this.generateDemandClusters();
+            this.syncMapVisuals();
+            this.pushDriverLiveUpdate();
+          }, () => this.syncMapVisuals(), { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 });
+        } else {
+          this.syncMapVisuals();
+        }
+      }
+
+      syncMapVisuals() {
+        const [lat, lng] = this.currentCoords;
+        document.getElementById('coordsDisplay').textContent = `${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E${this.hasLiveGpsLock ? '' : ' (Approx)'}`;
+        const chip = document.getElementById('mapPickupDistChip');
+        const req = this.assignedRequest || this.pendingHireRequest;
+        if (!this.engine.trip.active && req && req.pickup) {
+          const d = this.getDistanceToPickupKm(req);
+          chip.textContent = d !== null ? `මගියාට දුර: ${d.toFixed(2)} km` : 'Pickup (A) Set';
+          chip.classList.remove('hidden');
+        } else {
+          chip.classList.add('hidden');
+        }
+        this.renderMap();
+      }
+
+      setSimSpeed(kmh) { this.simSpeedKmh = kmh; this.showToast(`Sim Speed: ${kmh} km/h`); }
+
+      handleNewPos(lat, lng, spd = null) {
+        const now = Date.now();
+        const step = this.engine.haversineKm(this.currentCoords[0], this.currentCoords[1], lat, lng);
+        if (spd !== null && !isNaN(spd)) this.engine.trip.currentSpeedKmh = spd;
+        else if (this.lastGpsTimestamp) {
+          const dt = (now - this.lastGpsTimestamp) / 3600000;
+          this.engine.trip.currentSpeedKmh = dt > 0 ? step / dt : 0;
+        }
+        this.lastGpsTimestamp = now;
+        this.currentCoords = [lat, lng];
+        if (this.engine.trip.active && step >= 0.001 && step < 0.5) {
+          this.engine.trip.distanceKm += step;
+          this.engine.trip.routeCoords.push([lat, lng]);
+        }
+        this.syncMapVisuals();
+      }
+
+      generateDemandClusters() {
+        const [lat, lng] = this.currentCoords;
+        this.demandClusters = [
+          { lat: lat + 0.0022, lng: lng + 0.0018, requests: 14, intensity: 0.92, label: 'Main Junction' },
+          { lat: lat - 0.0019, lng: lng + 0.0026, requests: 9, intensity: 0.72, label: 'Town Hub' },
+          { lat: lat + 0.0031, lng: lng - 0.0024, requests: 6, intensity: 0.52, label: 'Bus Stand' }
+        ];
+        this.totalAreaDemandCount = this.demandClusters.reduce((s, c) => s + c.requests, 0);
+        document.getElementById('areaDemandCountDisplay').textContent = `${this.totalAreaDemandCount} Hires`;
+        document.getElementById('demandZoneSummary').textContent = `${this.demandClusters[0].label}: ${this.demandClusters[0].requests} requests`;
+      }
+
+      toggleDemandHeatmap(force = null) {
+        this.heatmapVisible = typeof force === 'boolean' ? force : !this.heatmapVisible;
+        document.getElementById('demandHeatmapPanel').classList.toggle('hidden', !this.heatmapVisible);
+        document.getElementById('heatmapToggleLabel').textContent = this.heatmapVisible ? `Heatmap: ON (${this.totalAreaDemandCount})` : 'Heatmap: OFF';
+        this.renderMap();
+      }
+      showDemandHeatmap(v = true) { this.toggleDemandHeatmap(v); }
+
+      onSecondTick() {
+        const now = new Date();
+        document.getElementById('liveClockDisplay').textContent = now.toTimeString().split(' ')[0];
+        document.getElementById('currentDateDisplay').textContent = this.engine.getLocalDateKey(now);
+        this.engine.checkMidnight();
+
+        if (this.engine.settings.simulatorMode && this.engine.trip.active && !this.engine.trip.isDriverHold && this.simSpeedKmh > 0) {
+          this.simStepCounter += 1;
+          if (this.simStepCounter % 5 === 0) this.simHeading = (this.simHeading + 20) % 360;
+          const kmPerSec = this.simSpeedKmh / 3600, rad = this.simHeading * Math.PI / 180;
+          this.handleNewPos(
+            this.currentCoords[0] + (kmPerSec * Math.cos(rad)) / 111.32,
+            this.currentCoords[1] + (kmPerSec * Math.sin(rad)) / (111.32 * Math.cos(this.currentCoords[0] * Math.PI / 180)),
+            this.simSpeedKmh
+          );
+        }
+
+        if (this.engine.trip.active) {
+          if (this.engine.trip.isDriverHold) {
+            this.engine.trip.driverHoldSec += 1;
+            this.engine.trip.isAutoWaiting = false;
+          } else if (this.engine.trip.currentSpeedKmh < 3.5) {
+            this.engine.trip.isAutoWaiting = true;
+            this.engine.trip.rawStoppedSec += 1;
+            if (this.engine.trip.rawStoppedSec > (Number(this.engine.settings.graceSeconds) || 0)) {
+              this.engine.trip.chargeableWaitingSec += 1;
+            }
+          } else {
+            this.engine.trip.isAutoWaiting = false;
+          }
+          if (this.engine.trip.requestId && window.fbSync) {
+            window.fbSync.updateHireRequest(this.engine.trip.requestId, {
+              liveFare: Number(this.engine.calcTotalFare().toFixed(2)),
+              liveDistanceKm: Number(this.engine.trip.distanceKm.toFixed(2)),
+              driverLat: this.currentCoords[0],
+              driverLng: this.currentCoords[1]
+            });
+          }
+        }
+        this.updateMeterUI();
+      }
+
+      startHire(reqId = null) {
+        const startPt = this.assignedRequest && this.assignedRequest.pickup ? [this.assignedRequest.pickup.lat, this.assignedRequest.pickup.lng] : [...this.currentCoords];
+        const tripId = 'TRP-' + Math.floor(1000 + Math.random() * 9000);
+        this.workflowStage = 'ON_TRIP';
+        this.engine.trip = {
+          active: true, tripId, requestId: reqId || (this.assignedRequest && this.assignedRequest.requestId),
+          startTime: new Date().toISOString(), endTime: null, distanceKm: 0, chargeableWaitingSec: 0,
+          driverHoldSec: 0, rawStoppedSec: 0, isDriverHold: false, isAutoWaiting: false, currentSpeedKmh: 0,
+          routeCoords: [startPt], startCoords: startPt, endCoords: null
+        };
+        this.lastStartPin = startPt;
+        this.lastEndPin = null;
+        this.syncMapVisuals();
+        this.updateMeterUI();
+        this.pushDriverLiveUpdate();
+        this.showToast(`මීටරය ON (${tripId})`);
+      }
+
+      toggleDriverHold() {
+        if (!this.engine.trip.active) return;
+        this.engine.trip.isDriverHold = !this.engine.trip.isDriverHold;
+        document.getElementById('driverHoldMapBadge').classList.toggle('hidden', !this.engine.trip.isDriverHold);
+        this.updateMeterUI();
+      }
+
+      promptEndHire() {
+        if (!this.engine.trip.active) return;
+        this.completeHire();
+      }
+
+      completeHire() {
+        const endPt = [...this.currentCoords];
+        this.engine.trip.endCoords = endPt;
+        this.engine.trip.routeCoords.push(endPt);
+        this.lastEndPin = endPt;
+
+        const distFare = this.engine.calcDistFare();
+        const waitFare = this.engine.calcWaitFare();
+        const totalFare = distFare + waitFare;
+        const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuktuk;
+        const reqId = this.engine.trip.requestId || (this.assignedRequest && this.assignedRequest.requestId);
+
+        const completed = {
+          tripId: this.engine.trip.tripId, dateKey: this.engine.getLocalDateKey(),
+          startTime: this.engine.trip.startTime, endTime: new Date().toISOString(),
+          vehicleLabel: `${v.siName} (${v.enName}) • ${this.engine.settings.driverId}`,
+          distanceKm: Number(this.engine.trip.distanceKm.toFixed(2)),
+          chargeableWaitingSec: this.engine.trip.chargeableWaitingSec,
+          distanceFare: Number(distFare.toFixed(2)), waitingFare: Number(waitFare.toFixed(2)),
+          totalFare: Number(totalFare.toFixed(2))
+        };
+
+        this.engine.daily.totalEarnings += completed.totalFare;
+        this.engine.daily.tripCount += 1;
+        this.engine.history.unshift(completed);
+        this.engine.saveStorage();
+
+        if (window.fbSync) {
+          window.fbSync.saveCompletedTrip(completed);
+          if (reqId) window.fbSync.updateHireRequest(reqId, { status: 'COMPLETED', finalFare: completed.totalFare });
+        }
+
+        this.engine.trip.active = false;
+        this.engine.trip.requestId = null;
+        this.engine.trip.distanceKm = 0;
+        this.engine.trip.chargeableWaitingSec = 0;
+        this.engine.trip.rawStoppedSec = 0;
+        this.engine.trip.isDriverHold = false;
+        this.workflowStage = 'IDLE';
+        this.assignedRequest = null;
+
+        document.getElementById('driverHoldMapBadge').classList.add('hidden');
+        this.syncMapVisuals();
+        this.updateDailyUI();
+        this.updateMeterUI();
+        this.pushDriverLiveUpdate();
+
+        document.getElementById('receiptTripId').textContent = `#${completed.tripId}`;
+        document.getElementById('receiptTotalFare').textContent = completed.totalFare.toFixed(2);
+        document.getElementById('receiptDateTime').textContent = `${completed.dateKey}`;
+        document.getElementById('receiptVehicle').textContent = completed.vehicleLabel;
+        document.getElementById('receiptDistance').textContent = `${completed.distanceKm.toFixed(2)} km`;
+        document.getElementById('receiptDistFare').textContent = `Rs. ${completed.distanceFare.toFixed(2)}`;
+        document.getElementById('receiptWaitTime').textContent = this.fmtMMSS(completed.chargeableWaitingSec);
+        document.getElementById('receiptWaitFare').textContent = `Rs. ${completed.waitingFare.toFixed(2)}`;
+        document.getElementById('receiptModal').classList.remove('hidden');
+      }
+
+      closeReceiptModal() { document.getElementById('receiptModal').classList.add('hidden'); }
+
+      updateMeterUI() {
+        const t = this.engine.trip;
+        document.getElementById('totalFareDisplay').textContent = this.engine.calcTotalFare().toFixed(2);
+        document.getElementById('distanceDisplay').textContent = t.distanceKm.toFixed(2);
+        document.getElementById('distanceFareDisplay').textContent = this.engine.calcDistFare().toFixed(2);
+        document.getElementById('waitingTimeDisplay').textContent = this.fmtMMSS(t.chargeableWaitingSec);
+        document.getElementById('waitingFareDisplay').textContent = this.engine.calcWaitFare().toFixed(2);
+        document.getElementById('speedDisplay').textContent = t.currentSpeedKmh.toFixed(1);
+
+        document.getElementById('btnPickedUpStartMeter').classList.toggle('hidden', t.active || this.workflowStage !== 'EN_ROUTE_PICKUP');
+        document.getElementById('btnStartHire').classList.toggle('hidden', t.active || this.workflowStage === 'EN_ROUTE_PICKUP');
+        document.getElementById('activeHireControls').classList.toggle('hidden', !t.active);
+
+        const dot = document.getElementById('hireStatusDot'), txt = document.getElementById('hireStatusText');
+        if (t.active) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          txt.textContent = t.isDriverHold ? `DRIVER HOLD (${t.tripId})` : `ON HIRE (${t.tripId})`;
+          txt.className = 'text-[11px] font-bold uppercase text-emerald-400';
+        } else if (this.workflowStage === 'EN_ROUTE_PICKUP') {
+          dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-ping';
+          txt.textContent = 'මගියා ළඟට යමින් • PICKUP PENDING';
+          txt.className = 'text-[11px] font-bold uppercase text-sky-300';
+        } else if (!this.engine.settings.isOnline) {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          txt.textContent = 'DRIVER OFFLINE';
+          txt.className = 'text-[11px] font-bold uppercase text-rose-400';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+          txt.textContent = 'සූදානම් • READY FOR HIRE';
+          txt.className = 'text-[11px] font-bold uppercase text-slate-300';
+        }
+      }
+
+      updateDailyUI() {
+        document.getElementById('todayEarningsDisplay').textContent = this.engine.daily.totalEarnings.toFixed(2);
+        document.getElementById('todayTripsBadge').textContent = this.engine.daily.tripCount;
+        document.getElementById('histTodayTotal').textContent = this.engine.daily.totalEarnings.toFixed(2);
+        document.getElementById('histTodayCount').textContent = this.engine.daily.tripCount;
+      }
+
+      updateHeaderAndTariffUI() {
+        const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuktuk;
+        document.getElementById('headerVehicleBadge').innerHTML = v.svgIcon;
+        document.getElementById('headerVehicleName').textContent = `${v.siName} • ${v.enName}`;
+        document.getElementById('driverPlateBadge').textContent = this.engine.settings.driverId;
+        document.getElementById('activeTariffSummary').textContent = `1st km: Rs.${this.engine.settings.baseFare} | +Rs.${this.engine.settings.perKmRate}/km`;
+        const on = Boolean(this.engine.settings.isOnline);
+        document.getElementById('liveStatusText').textContent = on ? 'ONLINE' : 'OFFLINE';
+      }
+
+      renderVehicleSelector() {
+        document.getElementById('vehicleSelectorGrid').innerHTML = Object.values(VEHICLE_TYPES).map(v => {
+          const sel = (this.selectedModalVehicle || this.engine.settings.vehicleType) === v.id;
+          return `<button type="button" onclick="app.selectVeh('${v.id}')" class="p-2 rounded-xl border text-center cursor-pointer ${sel ? 'bg-emerald-500/20 border-emerald-400 text-white' : 'bg-cockpit-800 border-slate-700 text-slate-400'}"><div class="text-[11px] font-bold">${v.siName}</div></button>`;
+        }).join('');
+      }
+
+      selectVeh(id) {
+        this.selectedModalVehicle = id;
+        const v = VEHICLE_TYPES[id];
+        if (v) {
+          document.getElementById('inputBaseFare').value = v.defaultBaseFare;
+          document.getElementById('inputPerKmRate').value = v.defaultPerKm;
+          document.getElementById('inputWaitingRate').value = v.defaultWaitingPerMin;
+        }
+        this.renderVehicleSelector();
+      }
+
+      syncSettingsInputs() {
+        this.selectedModalVehicle = this.engine.settings.vehicleType;
+        document.getElementById('inputDriverId').value = this.engine.settings.driverId;
+        document.getElementById('inputVehicleModel').value = this.engine.settings.vehicleModel;
+        document.getElementById('inputDriverName').value = this.engine.settings.driverName;
+        document.getElementById('inputBaseFare').value = this.engine.settings.baseFare;
+        document.getElementById('inputPerKmRate').value = this.engine.settings.perKmRate;
+        document.getElementById('inputWaitingRate').value = this.engine.settings.waitingPerMin;
+        document.getElementById('inputGraceSeconds').value = this.engine.settings.graceSeconds;
+        document.getElementById('toggleSimulator').checked = Boolean(this.engine.settings.simulatorMode);
+      }
+
+      openSettingsModal() { this.syncSettingsInputs(); this.renderVehicleSelector(); document.getElementById('settingsModal').classList.remove('hidden'); }
+      closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+      saveSettingsFromModal() {
+        const prevSim = this.engine.settings.simulatorMode;
+        this.engine.settings.vehicleType = this.selectedModalVehicle || this.engine.settings.vehicleType;
+        this.engine.settings.driverId = (document.getElementById('inputDriverId').value || 'WP-ABH-4521').trim().toUpperCase();
+        this.engine.settings.vehicleModel = document.getElementById('inputVehicleModel').value.trim();
+        this.engine.settings.driverName = document.getElementById('inputDriverName').value.trim() || 'LankaMeter Driver';
+        this.engine.settings.baseFare = Math.max(0, parseFloat(document.getElementById('inputBaseFare').value) || 0);
+        this.engine.settings.perKmRate = Math.max(0, parseFloat(document.getElementById('inputPerKmRate').value) || 0);
+        this.engine.settings.waitingPerMin = Math.max(0, parseFloat(document.getElementById('inputWaitingRate').value) || 0);
+        this.engine.settings.graceSeconds = Math.max(0, parseInt(document.getElementById('inputGraceSeconds').value, 10) || 0);
+        this.engine.settings.simulatorMode = document.getElementById('toggleSimulator').checked;
+        this.engine.saveStorage();
+        this.updateHeaderAndTariffUI();
+        this.updateMeterUI();
+        this.pushDriverLiveUpdate();
+        if (prevSim !== this.engine.settings.simulatorMode) this.setupLocationTracking();
+        this.closeSettingsModal();
+        this.showToast('සැකසුම් සුරකින ලදී');
+      }
+
+      openHistoryModal() {
+        this.updateDailyUI();
+        document.getElementById('historyListContainer').innerHTML = this.engine.history.length ? this.engine.history.map(t => `
+          <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 flex justify-between items-center">
+            <div><div class="font-mono font-bold text-xs text-white">#${t.tripId}</div><div class="text-[11px] text-slate-400">${t.distanceKm.toFixed(2)} km • ${t.dateKey}</div></div>
+            <div class="font-mono font-extrabold text-sm text-emerald-400">Rs. ${t.totalFare.toFixed(2)}</div>
+          </div>
+        `).join('') : `<div class="text-center py-8 text-xs text-slate-400">ගමන් වාර්තා නොමැත.</div>`;
+        document.getElementById('historyModal').classList.remove('hidden');
+      }
+      closeHistoryModal() { document.getElementById('historyModal').classList.add('hidden'); }
+
+      fmtMMSS(s) {
+        const sec = Math.max(0, Math.floor(s));
+        return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+      }
+
+      showToast(msg, icon = 'fa-circle-check text-emerald-400') {
+        const b = document.getElementById('toastBanner');
+        document.getElementById('toastText').textContent = msg;
+        document.getElementById('toastIcon').className = `fa-solid ${icon}`;
+        b.classList.remove('opacity-0');
+        clearTimeout(this.tTimer);
+        this.tTimer = setTimeout(() => b.classList.add('opacity-0'), 2600);
+      }
+    }
+
+    let app;
+    window.addEventListener('DOMContentLoaded', () => { app = new LankaMeterApp(); });
+  </script>
+</body>
+</html>
