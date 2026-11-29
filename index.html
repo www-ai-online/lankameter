@@ -31,7 +31,7 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { font-family: 'Inter', 'Noto Sans Sinhala', sans-serif; background-color: #070b12; color: #f8fafc; margin: 0; padding: 0; overflow-x: hidden; }
     .led-emerald { text-shadow: 0 0 16px rgba(16, 185, 129, 0.42); }
-    #map { width: 100%; height: 100%; min-height: 290px; background: #e5e3df; position: relative; z-index: 1; overflow: hidden; }
+    #map { width: 100%; height: 100%; min-height: 280px; background: #e5e3df; position: relative; z-index: 1; overflow: hidden; }
   </style>
 
   <script type="module">
@@ -54,12 +54,15 @@
     window.fbSync = {
       pushDriverState(driverId, data) {
         const safeId = (driverId || 'DRIVER-01').replace(/[.#$/[\]]/g, '_');
-        set(ref(db, `drivers/${safeId}`), { ...data, updatedAt: Date.now() }).catch(() => {});
+        return set(ref(db, `drivers/${safeId}`), { ...data, updatedAt: Date.now() }).catch((err) => {
+          console.error('Driver push error:', err);
+        });
       },
       claimHireRequest(requestId, driverMeta) {
         if (!requestId) return Promise.resolve(false);
         return runTransaction(ref(db, `hire_requests/${requestId}`), (current) => {
-          if (!current || current.status !== 'PENDING') return current;
+          if (!current) return current;
+          if (current.status && current.status !== 'PENDING') return current;
           return {
             ...current,
             status: 'ACCEPTED',
@@ -84,6 +87,8 @@
       listenRequests(callback) {
         onValue(ref(db, 'hire_requests'), (snap) => {
           callback(snap.val() || {});
+        }, (err) => {
+          console.error('Listen requests error:', err);
         });
       }
     };
@@ -93,7 +98,7 @@
         clearInterval(startListener);
         window.app.initFirebaseLiveSync();
       }
-    }, 200);
+    }, 150);
   </script>
 </head>
 <body class="min-h-screen flex flex-col bg-cockpit-950 text-slate-100 select-none overflow-y-auto">
@@ -137,10 +142,10 @@
     </div>
   </header>
 
-  <div id="passengerRequestCard" class="hidden bg-gradient-to-r from-fuchsia-950/95 via-cockpit-900 to-indigo-950/95 border-b border-fuchsia-500/40 px-3 sm:px-4 py-2.5 z-30">
+  <div id="passengerRequestCard" class="hidden bg-gradient-to-r from-fuchsia-950 via-slate-900 to-indigo-950 border-b-2 border-fuchsia-400 px-3 sm:px-4 py-3 z-30 shadow-xl">
     <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <div class="flex items-start gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 flex items-center justify-center text-fuchsia-300 shrink-0 mt-0.5">
+        <div class="w-8 h-8 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/50 flex items-center justify-center text-fuchsia-200 shrink-0 mt-0.5">
           <i class="fa-solid fa-user-check text-xs"></i>
         </div>
         <div class="space-y-1">
@@ -158,14 +163,14 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
-        <button type="button" onclick="app.acceptPassengerRequest()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 text-[11px] font-extrabold cursor-pointer">Accept</button>
+        <button type="button" onclick="app.acceptPassengerRequest()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 text-[11px] font-extrabold cursor-pointer">Accept</button>
         <button type="button" onclick="app.dismissPassengerRequest()" class="px-2.5 py-1.5 rounded-lg bg-cockpit-800 border border-slate-700 text-slate-300 text-[11px] font-bold cursor-pointer">Dismiss</button>
       </div>
     </div>
   </div>
 
   <main class="flex-1 flex flex-col max-w-5xl w-full mx-auto">
-    <section id="mapSection" class="relative w-full h-[52vh] min-h-[290px] border-b border-slate-800 flex flex-col shrink-0">
+    <section id="mapSection" class="relative w-full h-[50vh] min-h-[280px] border-b border-slate-800 flex flex-col shrink-0">
       <div id="map" class="flex-1"></div>
 
       <div class="absolute bottom-2.5 left-2.5 z-[400] bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-1 shadow-lg max-w-[75%]">
@@ -468,21 +473,22 @@
       initFirebaseLiveSync() {
         if (!window.fbSync) return;
         this.pushDriverLiveUpdate();
+
         window.fbSync.listenRequests((allReqs) => {
-          const myId = this.engine.settings.driverId;
-          const myVeh = this.engine.settings.vehicleType;
+          const myId = (this.engine.settings.driverId || '').trim().toUpperCase();
+          const myVeh = (this.engine.settings.vehicleType || 'tuk').toLowerCase();
 
           this.requestsQueue = this.requestsQueue.filter((item) => {
             const live = allReqs[item.requestId];
             if (!live) return false;
-            if (live.status === 'ACCEPTED' && live.assignedDriverId !== myId) return false;
+            if (live.status === 'ACCEPTED' && (live.assignedDriverId || '').toUpperCase() !== myId) return false;
             if (live.status === 'CANCELLED' || live.status === 'COMPLETED') return false;
             return true;
           });
 
           if (this.pendingHireRequest) {
             const livePending = allReqs[this.pendingHireRequest.requestId];
-            if (!livePending || (livePending.status === 'ACCEPTED' && livePending.assignedDriverId !== myId) || livePending.status === 'CANCELLED') {
+            if (!livePending || (livePending.status === 'ACCEPTED' && (livePending.assignedDriverId || '').toUpperCase() !== myId) || livePending.status === 'CANCELLED') {
               this.dismissPassengerRequest();
             }
           }
@@ -493,13 +499,17 @@
 
           Object.entries(allReqs).forEach(([reqId, req]) => {
             if (!req || req.status !== 'PENDING') return;
-            const targetVehicles = Array.isArray(req.targetVehicles) ? req.targetVehicles : (req.vehicle ? [req.vehicle] : []);
+
+            const targetVehicles = Array.isArray(req.targetVehicles) ? req.targetVehicles.map(v => String(v).toLowerCase()) : (req.vehicle ? [String(req.vehicle).toLowerCase()] : []);
             if (targetVehicles.length > 0 && !targetVehicles.includes(myVeh)) return;
 
-            const targetPlates = Array.isArray(req.targetPlates) ? req.targetPlates : [];
+            const targetPlates = Array.isArray(req.targetPlates) ? req.targetPlates.map(p => String(p).trim().toUpperCase()) : [];
             if (targetPlates.length > 0 && !targetPlates.includes(myId)) return;
 
-            const pickup = req.pickup || { lat: this.currentCoords[0] + 0.002, lng: this.currentCoords[1] + 0.002, label: 'Pickup (A)' };
+            const pickup = req.pickup && typeof req.pickup.lat === 'number' && typeof req.pickup.lng === 'number'
+              ? req.pickup
+              : { lat: this.currentCoords[0], lng: this.currentCoords[1], label: 'Pickup (A)' };
+
             const distToPickup = this.engine.haversineKm(this.currentCoords[0], this.currentCoords[1], pickup.lat, pickup.lng);
             if (distToPickup > 5.0) return;
 
@@ -518,12 +528,14 @@
               totalFare: Number(req.totalFare) || 0,
               status: 'PENDING'
             };
+
             this.requestsQueue.unshift(item);
             this.updateRequestsBadge();
+
             if (!this.pendingHireRequest) {
               this.presentHireRequest(item);
             }
-            this.showToast(`නව Hire Request: ${item.passengerUid}`);
+            this.showToast(`නව Hire Request: ${item.passengerUid} (${item.requestId})`, 'fa-bell text-fuchsia-400');
           });
         });
       }
@@ -684,7 +696,7 @@
         const resize = () => {
           const rect = container.getBoundingClientRect();
           canvas.width = Math.max(300, rect.width);
-          canvas.height = Math.max(290, rect.height);
+          canvas.height = Math.max(280, rect.height);
           this.renderMap();
         };
         resize();
@@ -1054,7 +1066,7 @@
         document.getElementById('toastIcon').className = `fa-solid ${icon}`;
         b.classList.remove('opacity-0');
         clearTimeout(this.tTimer);
-        this.tTimer = setTimeout(() => b.classList.add('opacity-0'), 2600);
+        this.tTimer = setTimeout(() => b.classList.add('opacity-0'), 2800);
       }
     }
 
