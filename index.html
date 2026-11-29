@@ -138,23 +138,26 @@
   </header>
 
   <div id="passengerRequestCard" class="hidden bg-gradient-to-r from-fuchsia-950/95 via-cockpit-900 to-indigo-950/95 border-b border-fuchsia-500/40 px-3 sm:px-4 py-2.5 z-30">
-    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 flex items-center justify-center text-fuchsia-300 shrink-0">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="flex items-start gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 flex items-center justify-center text-fuchsia-300 shrink-0 mt-0.5">
           <i class="fa-solid fa-user-check text-xs"></i>
         </div>
-        <div>
+        <div class="space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-[11px] font-extrabold text-fuchsia-300 uppercase tracking-wide">නව හයර් ඉල්ලුමක්</span>
-            <span id="reqVehicleBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">Tuk</span>
+            <span id="reqPassengerUidBadge" class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">PAS-...</span>
             <span id="reqToPickupDistBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40">මගියාට දුර: -- km</span>
+            <span id="reqEstFareBadge" class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ලැබෙන මුදල: Rs. 0</span>
           </div>
-          <p class="text-[11px] text-slate-200 mt-0.5">
-            Pickup: <span id="reqPickupLabel" class="font-semibold text-white">Pickup (A)</span> • Trip: <span id="reqTripDistLabel" class="font-mono text-sky-300">-- km</span> • Fare: <span id="reqEstFare" class="font-mono font-bold text-emerald-400">Rs. 0</span>
+          <p class="text-[11px] text-slate-200">
+            මගියා: <span id="reqPassengerInfo" class="font-bold text-white">--</span> •
+            යන තැන (B): <span id="reqDropLabel" class="font-bold text-amber-300">--</span> •
+            ගමන් දුර: <span id="reqTripDistLabel" class="font-mono text-sky-300">-- km</span>
           </p>
         </div>
       </div>
-      <div class="flex items-center gap-1.5 self-end sm:self-center">
+      <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
         <button type="button" onclick="app.acceptPassengerRequest()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 text-[11px] font-extrabold cursor-pointer">Accept</button>
         <button type="button" onclick="app.dismissPassengerRequest()" class="px-2.5 py-1.5 rounded-lg bg-cockpit-800 border border-slate-700 text-slate-300 text-[11px] font-bold cursor-pointer">Dismiss</button>
       </div>
@@ -469,7 +472,6 @@
           const myId = this.engine.settings.driverId;
           const myVeh = this.engine.settings.vehicleType;
 
-          // Remove any request claimed by another driver
           this.requestsQueue = this.requestsQueue.filter((item) => {
             const live = allReqs[item.requestId];
             if (!live) return false;
@@ -505,6 +507,9 @@
 
             const item = {
               requestId: reqId,
+              passengerUid: req.passengerUid || 'PAS-GUEST',
+              passengerName: req.passengerName || 'Passenger',
+              passengerPhone: req.passengerPhone || '',
               vehicle: req.vehicle || myVeh,
               vehicleLabel: req.vehicleLabel || VEHICLE_TYPES[myVeh]?.siName || myVeh,
               pickup,
@@ -518,7 +523,7 @@
             if (!this.pendingHireRequest) {
               this.presentHireRequest(item);
             }
-            this.showToast(`නව Hire Request: #${reqId}`, 'fa-bell text-fuchsia-400');
+            this.showToast(`නව Hire Request: ${item.passengerUid}`);
           });
         });
       }
@@ -568,11 +573,12 @@
       presentHireRequest(req) {
         this.pendingHireRequest = req;
         const toPickup = this.getDistanceToPickupKm(req);
-        document.getElementById('reqVehicleBadge').textContent = req.vehicleLabel || 'Tuk';
+        document.getElementById('reqPassengerUidBadge').textContent = req.passengerUid || 'PAS-GUEST';
         document.getElementById('reqToPickupDistBadge').textContent = toPickup !== null ? `මගියාට දුර: ${toPickup.toFixed(2)} km` : 'මගියාට දුර: -- km';
-        document.getElementById('reqPickupLabel').textContent = req.pickup?.label || 'Pickup (A)';
+        document.getElementById('reqEstFareBadge').textContent = `ලැබෙන මුදල: Rs. ${Number(req.totalFare || 0)}`;
+        document.getElementById('reqPassengerInfo').textContent = `${req.passengerName || 'Passenger'}${req.passengerPhone ? ' (' + req.passengerPhone + ')' : ''}`;
+        document.getElementById('reqDropLabel').textContent = req.drop?.label || 'Drop (B)';
         document.getElementById('reqTripDistLabel').textContent = `${Number(req.distanceKm || 0).toFixed(2)} km`;
-        document.getElementById('reqEstFare').textContent = `Rs. ${Number(req.totalFare || 0)}`;
         document.getElementById('passengerRequestCard').classList.remove('hidden');
         if (req.pickup) this.lastStartPin = [req.pickup.lat, req.pickup.lng];
         if (req.drop) this.lastEndPin = [req.drop.lat, req.drop.lng];
@@ -594,10 +600,15 @@
         const body = document.getElementById('requestsQueueBody');
         const pending = this.requestsQueue.filter(r => r.status === 'PENDING');
         body.innerHTML = pending.length ? pending.map(r => `
-          <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 space-y-2">
-            <div class="flex justify-between text-xs font-bold"><span>#${r.requestId} • ${r.vehicleLabel}</span><span class="text-emerald-400 font-mono">Rs. ${r.totalFare}</span></div>
+          <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 space-y-1.5">
+            <div class="flex justify-between text-xs font-bold">
+              <span class="text-cyan-300 font-mono">${r.passengerUid}</span>
+              <span class="text-emerald-400 font-mono">Rs. ${r.totalFare}</span>
+            </div>
+            <div class="text-[11px] text-white font-semibold">${r.passengerName} ${r.passengerPhone ? '• ' + r.passengerPhone : ''}</div>
             <div class="text-[11px] text-sky-300">මගියාට දුර: ${this.getDistanceToPickupKm(r) ?? '--'} km • ගමන් දුර: ${r.distanceKm} km</div>
-            <button type="button" onclick="app.acceptRequestById('${r.requestId}')" class="w-full py-2 rounded-lg bg-emerald-500 text-cockpit-950 font-extrabold text-xs cursor-pointer">Accept</button>
+            <div class="text-[11px] text-amber-300">යන තැන: ${r.drop?.label || 'Drop (B)'}</div>
+            <button type="button" onclick="app.acceptRequestById('${r.requestId}')" class="w-full py-2 rounded-lg bg-emerald-500 text-cockpit-950 font-extrabold text-xs cursor-pointer mt-1">Accept</button>
           </div>
         `).join('') : `<div class="text-center py-6 text-xs text-slate-400">Requests නොමැත.</div>`;
         document.getElementById('requestsModal').classList.remove('hidden');
@@ -653,7 +664,7 @@
         this.updateRequestsBadge();
         this.updateMeterUI();
         this.syncMapVisuals();
-        this.showToast(`භාරගත්තා! මගියා ළඟට යන්න`);
+        this.showToast(`භාරගත්තා (${req.passengerUid})! මගියා ළඟට යන්න`);
       }
 
       boardPassengerAndStartMeter() {
