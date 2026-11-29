@@ -341,6 +341,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAnalytics, isSupported as isAnalyticsSupported, logEvent } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
     import { getDatabase, ref, set, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
@@ -350,13 +351,27 @@
       projectId: "lankameter-live",
       storageBucket: "lankameter-live.firebasestorage.app",
       messagingSenderId: "476929876037",
-      appId: "1:476929876037:web:e60df90c12255a449a832c"
+      appId: "1:476929876037:web:df35a09b1242a3c59a832c",
+      measurementId: "G-L0K7SDKL4K"
     };
 
     const fbApp = initializeApp(firebaseConfig);
+    let analytics = null;
+    isAnalyticsSupported().then((supported) => {
+      if (supported) {
+        analytics = getAnalytics(fbApp);
+        logEvent(analytics, "passenger_app_open");
+      }
+    }).catch(() => {});
+
     const db = getDatabase(fbApp);
 
     window.passengerFb = {
+      trackEvent(name, params = {}) {
+        if (analytics) {
+          try { logEvent(analytics, name, params); } catch (_) {}
+        }
+      },
       savePassengerProfile(uid, profile) {
         if (!uid) return Promise.resolve();
         return set(ref(db, `passengers/${uid}`), { ...profile, updatedAt: Date.now() }).catch(() => {});
@@ -633,6 +648,7 @@
             name: state.passengerName,
             phone: state.passengerPhone
           });
+          window.passengerFb.trackEvent("passenger_profile_saved", { uid: state.passengerUid });
         }
 
         passengerEmailInput.value = "";
@@ -916,6 +932,11 @@
 
         try {
           await window.passengerFb.sendRequest(reqId, payload);
+          window.passengerFb.trackEvent("hire_request_sent", {
+            request_id: reqId,
+            vehicle: state.vehicle,
+            fare: state.totalFare
+          });
           state.activeRequestId = reqId;
           requestStatusCard.classList.add("show");
           reqIdText.textContent = `Request #${reqId} • ${state.passengerUid}`;
@@ -945,6 +966,7 @@
       document.getElementById("btnCancelRequest").addEventListener("click", () => {
         if (state.activeRequestId && window.passengerFb) {
           window.passengerFb.cancelRequest(state.activeRequestId);
+          window.passengerFb.trackEvent("hire_request_cancelled", { request_id: state.activeRequestId });
         }
         state.activeRequestId = null;
         requestStatusCard.classList.remove("show");
