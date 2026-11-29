@@ -578,6 +578,8 @@
         this.pickupMarker = null;
         this.dropMarker = null;
         this.routePolyline = null;
+        this.audioCtx = null;
+        this.ringtoneTimer = null;
         this.init();
       }
 
@@ -590,19 +592,97 @@
         this.initLeafletMap();
         this.setupLocationTracking();
         this.locateExactPosition(true);
+        this.setupAudioUnlock();
 
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden) {
+            this.unlockAudioContext();
             this.pushDriverLiveUpdate();
             this.forceRefreshRequests();
           }
         });
         window.addEventListener('focus', () => {
+          this.unlockAudioContext();
           this.pushDriverLiveUpdate();
           this.forceRefreshRequests();
         });
 
         setInterval(() => this.onSecondTick(), 1000);
+      }
+
+      setupAudioUnlock() {
+        const unlock = () => this.unlockAudioContext();
+        document.addEventListener('pointerdown', unlock, { passive: true });
+        document.addEventListener('touchstart', unlock, { passive: true });
+        document.addEventListener('keydown', unlock, { passive: true });
+      }
+
+      unlockAudioContext() {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!this.audioCtx) {
+            this.audioCtx = new AudioContextClass();
+          }
+          if (this.audioCtx.state === 'suspended') {
+            this.audioCtx.resume().catch(() => {});
+          }
+        } catch (_) {}
+      }
+
+      playRingtonePulse() {
+        this.unlockAudioContext();
+        if (!this.audioCtx) return;
+        try {
+          const now = this.audioCtx.currentTime;
+          // Melodic two-note hire ringtone chime (G5 -> C6)
+          const notes = [
+            { freq: 783.99, start: 0.00, dur: 0.16 },
+            { freq: 1046.50, start: 0.18, dur: 0.22 },
+            { freq: 783.99, start: 0.45, dur: 0.16 },
+            { freq: 1046.50, start: 0.63, dur: 0.28 }
+          ];
+          notes.forEach((n) => {
+            const osc = this.audioCtx.createOscillator();
+            const gain = this.audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(n.freq, now + n.start);
+
+            gain.gain.setValueAtTime(0.0001, now + n.start);
+            gain.gain.exponentialRampToValueAtTime(0.35, now + n.start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+
+            osc.connect(gain);
+            gain.connect(this.audioCtx.destination);
+            osc.start(now + n.start);
+            osc.stop(now + n.start + n.dur + 0.02);
+          });
+          if ('vibrate' in navigator) {
+            navigator.vibrate([180, 100, 220]);
+          }
+        } catch (_) {}
+      }
+
+      startHireRingtone() {
+        this.stopHireRingtone();
+        this.playRingtonePulse();
+        this.ringtoneTimer = setInterval(() => {
+          if (!this.pendingHireRequest) {
+            this.stopHireRingtone();
+            return;
+          }
+          this.playRingtonePulse();
+        }, 2200);
+      }
+
+      stopHireRingtone() {
+        if (this.ringtoneTimer) {
+          clearInterval(this.ringtoneTimer);
+          this.ringtoneTimer = null;
+        }
+        try {
+          if ('vibrate' in navigator) navigator.vibrate(0);
+        } catch (_) {}
       }
 
       initFirebaseLiveSync() {
@@ -725,6 +805,7 @@
       }
 
       toggleLiveOnlineStatus() {
+        this.unlockAudioContext();
         if (this.engine.trip.active || this.workflowStage === 'EN_ROUTE_PICKUP') return;
         this.engine.settings.isOnline = !this.engine.settings.isOnline;
         this.engine.saveStorage();
@@ -766,19 +847,23 @@
         document.getElementById('incomingRequestPopup').classList.remove('hidden');
 
         document.getElementById('passengerPickupInfoSi').textContent = `මගියා (A): ${req.pickup?.label || '--'} • දුර: ${distStr}`;
+        this.startHireRingtone();
         this.syncMapVisuals();
       }
 
       dismissIncomingPopup() {
+        this.stopHireRingtone();
         document.getElementById('incomingRequestPopup').classList.add('hidden');
       }
 
       acceptFromPopup() {
+        this.stopHireRingtone();
         document.getElementById('incomingRequestPopup').classList.add('hidden');
         this.acceptPassengerRequest();
       }
 
       dismissPassengerRequest() {
+        this.stopHireRingtone();
         document.getElementById('incomingRequestPopup').classList.add('hidden');
         this.pendingHireRequest = null;
         document.getElementById('passengerRequestCard').classList.add('hidden');
@@ -792,6 +877,7 @@
       }
 
       openRequestsModal() {
+        this.unlockAudioContext();
         const body = document.getElementById('requestsQueueBody');
         const pending = this.requestsQueue.filter(r => r.status === 'PENDING' && this.getRemainingSec(r) > 0);
         body.innerHTML = pending.length ? pending.map(r => `
@@ -819,6 +905,7 @@
       }
 
       async acceptRequestById(reqId) {
+        this.stopHireRingtone();
         const req = this.requestsQueue.find(r => r.requestId === reqId) || (this.pendingHireRequest?.requestId === reqId ? this.pendingHireRequest : null);
         if (!req || this.getRemainingSec(req) <= 0) {
           this.showToast('මෙම හයර් ඉල්ලීමේ කාලය අවසන් වී ඇත', 'fa-circle-exclamation text-amber-400');
@@ -1022,7 +1109,6 @@
         document.getElementById('currentDateDisplay').textContent = this.engine.getLocalDateKey(now);
         this.engine.checkMidnight();
 
-        // Update 90s (1.5 min) countdown on active pending request & auto-cut when expired
         if (this.pendingHireRequest) {
           const rem = this.getRemainingSec(this.pendingHireRequest);
           if (rem <= 0) {
@@ -1244,7 +1330,7 @@
         document.getElementById('inputGraceSeconds').value = this.engine.settings.graceSeconds;
       }
 
-      openSettingsModal() { this.syncSettingsInputs(); this.renderVehicleSelector(); document.getElementById('settingsModal').classList.remove('hidden'); }
+      openSettingsModal() { this.unlockAudioContext(); this.syncSettingsInputs(); this.renderVehicleSelector(); document.getElementById('settingsModal').classList.remove('hidden'); }
       closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
 
       saveSettingsFromModal() {
@@ -1281,6 +1367,7 @@
       }
 
       openHistoryModal() {
+        this.unlockAudioContext();
         this.updateDailyUI();
         document.getElementById('historyListContainer').innerHTML = this.engine.history.length ? this.engine.history.map(t => `
           <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 flex justify-between items-center">
