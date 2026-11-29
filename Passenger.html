@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="si" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LankaMeter Passenger | Live Hire</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@700;800&family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
+      authDomain: "lankameter-live.firebaseapp.com",
+      databaseURL: "https://lankameter-live-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "lankameter-live",
+      storageBucket: "lankameter-live.firebasestorage.app",
+      messagingSenderId: "476929876037",
+      appId: "1:476929876037:web:e60df90c12255a449a832c"
+    };
+
+    const fbApp = initializeApp(firebaseConfig);
+    const db = getDatabase(fbApp);
+
+    window.sendHireToFirebase = function(reqId, payload) {
+      return set(ref(db, `hire_requests/${reqId}`), payload);
+    };
+
+    window.watchHireStatus = function(reqId, cb) {
+      onValue(ref(db, `hire_requests/${reqId}`), (snap) => {
+        if (snap.exists()) cb(snap.val());
+      });
+    };
+
+    window.watchOnlineDrivers = function(cb) {
+      onValue(ref(db, 'drivers'), (snap) => {
+        cb(snap.val() || {});
+      });
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 p-4 flex flex-col items-center">
+  <div class="w-full max-w-md space-y-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between">
+      <div>
+        <h1 class="font-extrabold text-base text-white">LankaMeter Passenger</h1>
+        <p id="onlineDriversCount" class="text-xs text-emerald-400 font-semibold">Online Drivers: Checking...</p>
+      </div>
+      <span class="font-mono text-[10px] px-2 py-1 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">LIVE</span>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">ගමන් දුර (km)</label>
+        <input type="number" id="tripKmInput" value="3.5" step="0.5" min="0.5" oninput="calcEst()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 font-mono font-bold text-white" />
+      </div>
+      <div class="flex justify-between items-center bg-slate-950 p-3 rounded-xl border border-slate-800">
+        <span class="text-xs text-slate-400">ඇස්තමේන්තු ගාස්තුව:</span>
+        <span id="estFareText" class="font-mono font-extrabold text-xl text-emerald-400">Rs. 300</span>
+      </div>
+      <button type="button" id="btnRequestHire" onclick="requestHire()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm cursor-pointer">
+        හයර් එකක් ඉල්ලන්න • Request Hire
+      </button>
+    </div>
+
+    <div id="statusBox" class="hidden bg-slate-900 border border-sky-500/40 rounded-2xl p-4 space-y-2">
+      <div class="flex justify-between items-center">
+        <span id="reqIdBadge" class="font-mono text-xs text-slate-400">#REQ-0000</span>
+        <span id="hireStatusBadge" class="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">PENDING</span>
+      </div>
+      <p id="driverInfoText" class="text-xs text-slate-200 font-semibold">Driver සොයමින්...</p>
+      <p id="liveMeterText" class="font-mono text-sm text-emerald-400 font-bold"></p>
+    </div>
+  </div>
+
+  <script>
+    let currentCoords = [6.7875, 79.9698];
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(p => { currentCoords = [p.coords.latitude, p.coords.longitude]; }, () => {}, { enableHighAccuracy: true });
+    }
+
+    function calcEst() {
+      const km = Math.max(0.5, parseFloat(document.getElementById('tripKmInput').value) || 1);
+      const fare = km <= 1 ? 100 : Math.round(100 + ((km - 1) * 80));
+      document.getElementById('estFareText').textContent = `Rs. ${fare}`;
+      return { km, fare };
+    }
+
+    function requestHire() {
+      const { km, fare } = calcEst();
+      const reqId = 'REQ-' + Math.floor(1000 + Math.random() * 9000);
+      const payload = {
+        requestId: reqId,
+        vehicleLabel: 'ත්‍රිරෝද රථය (Three-Wheeler)',
+        pickup: { lat: currentCoords[0], lng: currentCoords[1], label: 'Passenger Location (A)' },
+        drop: { lat: currentCoords[0] + 0.01, lng: currentCoords[1] + 0.008, label: 'Drop-off (B)' },
+        distanceKm: km,
+        totalFare: fare,
+        status: 'PENDING',
+        createdAt: Date.now()
+      };
+
+      const waitFb = setInterval(() => {
+        if (window.sendHireToFirebase && window.watchHireStatus) {
+          clearInterval(waitFb);
+          window.sendHireToFirebase(reqId, payload);
+          document.getElementById('statusBox').classList.remove('hidden');
+          document.getElementById('reqIdBadge').textContent = `#${reqId}`;
+          document.getElementById('hireStatusBadge').textContent = 'PENDING';
+          document.getElementById('driverInfoText').textContent = 'Driver කෙනෙකු Accept කරන තෙක් රැඳී සිටින්න...';
+
+          window.watchHireStatus(reqId, (data) => {
+            document.getElementById('hireStatusBadge').textContent = data.status || 'PENDING';
+            if (data.status === 'ACCEPTED') {
+              document.getElementById('driverInfoText').textContent = `Driver: ${data.driverName || 'Driver'} • ${data.plateNumber || ''}`;
+            } else if (data.status === 'ON_TRIP') {
+              document.getElementById('driverInfoText').textContent = `ගමන ආරම්භ වුණා (${data.plateNumber || ''})`;
+              document.getElementById('liveMeterText').textContent = `Live Meter: Rs. ${Number(data.liveFare || fare).toFixed(2)} (${Number(data.liveDistanceKm || 0).toFixed(2)} km)`;
+            } else if (data.status === 'COMPLETED') {
+              document.getElementById('liveMeterText').textContent = `Final Bill: Rs. ${Number(data.finalFare || fare).toFixed(2)}`;
+            }
+          });
+        }
+      }, 200);
+    }
+
+    const waitDrivers = setInterval(() => {
+      if (window.watchOnlineDrivers) {
+        clearInterval(waitDrivers);
+        window.watchOnlineDrivers((drivers) => {
+          const onlineCount = Object.values(drivers).filter(d => d && d.online).length;
+          document.getElementById('onlineDriversCount').textContent = `Online Drivers: ${onlineCount}`;
+        });
+      }
+    }, 200);
+
+    calcEst();
+  </script>
+</body>
+</html>
