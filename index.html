@@ -36,7 +36,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, onValue, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, onValue, get, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
@@ -91,6 +91,14 @@
         onValue(ref(db, 'hire_requests'), (snap) => {
           callback(snap.val() || {});
         });
+      },
+      async fetchRequestsOnce() {
+        try {
+          const snap = await get(ref(db, 'hire_requests'));
+          return snap.exists() ? (snap.val() || {}) : {};
+        } catch (_) {
+          return {};
+        }
       }
     };
 
@@ -167,6 +175,47 @@
       <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
         <button type="button" onclick="app.acceptPassengerRequest()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 text-[11px] font-extrabold cursor-pointer">Accept</button>
         <button type="button" onclick="app.dismissPassengerRequest()" class="px-2.5 py-1.5 rounded-lg bg-cockpit-800 border border-slate-700 text-slate-300 text-[11px] font-bold cursor-pointer">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Instant Incoming Request Display Modal -->
+  <div id="incomingRequestPopup" class="hidden fixed inset-0 z-[1200] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-cockpit-900 border-2 border-fuchsia-400 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="bg-gradient-to-r from-fuchsia-600 to-purple-700 px-4 py-3 flex items-center justify-between text-white">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-bell text-sm animate-bounce"></i>
+          <span class="font-extrabold text-sm">නව හයර් ඉල්ලුමක් ආවා!</span>
+        </div>
+        <span id="popupReqIdText" class="font-mono text-[11px] font-bold bg-black/25 px-2 py-0.5 rounded">REQ-0000</span>
+      </div>
+      <div class="p-4 space-y-2.5 text-xs">
+        <div class="flex justify-between items-center bg-cockpit-950 border border-slate-800 rounded-xl p-2.5">
+          <span class="text-slate-400">Passenger UID</span>
+          <span id="popupPassengerUid" class="font-mono font-extrabold text-cyan-300">PAS-DEFAULT</span>
+        </div>
+        <div class="flex justify-between items-center bg-cockpit-950 border border-slate-800 rounded-xl p-2.5">
+          <span class="text-slate-400">මගියා / Phone</span>
+          <span id="popupPassengerInfo" class="font-bold text-white">--</span>
+        </div>
+        <div class="flex justify-between items-center bg-cockpit-950 border border-slate-800 rounded-xl p-2.5">
+          <span class="text-slate-400">යන තැන (B)</span>
+          <span id="popupDropLabel" class="font-bold text-amber-300 text-right max-w-[60%] truncate">--</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-cockpit-950 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">ගමන් දුර</div>
+            <div id="popupTripDist" class="font-mono font-extrabold text-sm text-sky-300 mt-0.5">-- km</div>
+          </div>
+          <div class="bg-cockpit-950 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] text-slate-400">ගාස්තුව</div>
+            <div id="popupFare" class="font-mono font-extrabold text-sm text-emerald-400 mt-0.5">Rs. 0</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="app.dismissIncomingPopup()" class="py-2.5 rounded-xl bg-cockpit-800 border border-slate-700 text-slate-300 font-bold text-xs cursor-pointer">පසුවට / Hide</button>
+          <button type="button" onclick="app.acceptFromPopup()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 font-extrabold text-xs cursor-pointer">Accept Hire</button>
+        </div>
       </div>
     </div>
   </div>
@@ -276,7 +325,7 @@
   <div id="settingsModal" class="hidden fixed inset-0 z-[1000] bg-black/80 flex items-center justify-center p-4">
     <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex items-center justify-between">
-        <h2 class="font-extrabold text-sm text-white">Google Email UID, වාහන ලියාපදිංචිය සහ ගාස්තු</h2>
+        <h2 class="font-extrabold text-sm text-white">Gmail UID, වාහන ලියාපදිංචිය සහ ගාස්තු</h2>
         <button type="button" onclick="app.closeSettingsModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="p-4 overflow-y-auto space-y-3">
@@ -285,8 +334,9 @@
             <span class="text-[10px] text-slate-400">Permanent Driver UID</span>
             <span id="modalDriverUidText" class="font-mono text-xs font-extrabold text-emerald-400">DRV-DEFAULT</span>
           </div>
+          <div id="modalDriverSavedSummary" class="text-[10px] text-emerald-300"></div>
           <div>
-            <label class="block text-[10px] text-slate-400 mb-1">Google Email (Permanent UID සෑදීමට)</label>
+            <label class="block text-[10px] text-slate-400 mb-1">Gmail (Permanent UID සෑදීමට)</label>
             <input type="email" id="inputDriverEmail" placeholder="driver@gmail.com" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
           </div>
         </div>
@@ -298,8 +348,8 @@
             <input type="text" id="inputDriverId" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-white uppercase" />
           </div>
           <div>
-            <label class="block text-[10px] text-slate-400 mb-1">වාහන මාදිලිය</label>
-            <input type="text" id="inputVehicleModel" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+            <label class="block text-[10px] text-slate-400 mb-1">දුරකථන අංකය (Phone)</label>
+            <input type="tel" id="inputDriverPhone" placeholder="07X..." class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
           </div>
           <div>
             <label class="block text-[10px] text-slate-400 mb-1">රියදුරු නම</label>
@@ -327,7 +377,7 @@
       </div>
       <div class="px-4 py-3 bg-cockpit-800 border-t border-slate-700 flex justify-end gap-2">
         <button type="button" onclick="app.closeSettingsModal()" class="px-4 py-2 rounded-xl bg-cockpit-900 text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
-        <button type="button" onclick="app.saveSettingsFromModal()" class="px-5 py-2 rounded-xl bg-emerald-500 text-cockpit-950 text-xs font-extrabold cursor-pointer">Save</button>
+        <button type="button" onclick="app.saveSettingsFromModal()" class="px-5 py-2 rounded-xl bg-emerald-500 text-cockpit-950 text-xs font-extrabold cursor-pointer">Save & Clear</button>
       </div>
     </div>
   </div>
@@ -418,7 +468,7 @@
         this.settings = {
           isOnline: true, vehicleType: 'tuk', baseFare: 100, perKmRate: 70,
           waitingPerMin: 10, graceSeconds: 60,
-          driverId: 'WP-ABH-4521', vehicleModel: '', driverName: 'LankaMeter Driver',
+          driverId: 'WP-ABH-4521', phone: '', driverName: 'LankaMeter Driver',
           email: '', driverUid: 'DRV-DEFAULT'
         };
         this.trip = {
@@ -498,76 +548,93 @@
         this.initMapCanvas();
         this.setupLocationTracking();
         this.locateExactPosition(true);
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) {
+            this.pushDriverLiveUpdate();
+            this.forceRefreshRequests();
+          }
+        });
+        window.addEventListener('focus', () => {
+          this.pushDriverLiveUpdate();
+          this.forceRefreshRequests();
+        });
+
         setInterval(() => this.onSecondTick(), 1000);
       }
 
       initFirebaseLiveSync() {
         if (!window.fbSync) return;
         this.pushDriverLiveUpdate();
+        this.forceRefreshRequests();
 
         window.fbSync.listenRequests((allReqs) => {
-          const myId = (this.engine.settings.driverId || '').trim().toUpperCase();
-          const myVeh = (this.engine.settings.vehicleType || 'tuk').toLowerCase();
+          this.processIncomingRequestsMap(allReqs || {});
+        });
+      }
 
-          this.requestsQueue = this.requestsQueue.filter((item) => {
-            const live = allReqs[item.requestId];
-            if (!live) return false;
-            if (live.status === 'ACCEPTED' && (live.assignedDriverId || '').toUpperCase() !== myId) return false;
-            if (live.status === 'CANCELLED' || live.status === 'COMPLETED') return false;
-            return true;
-          });
+      async forceRefreshRequests() {
+        if (!window.fbSync || typeof window.fbSync.fetchRequestsOnce !== 'function') return;
+        const latest = await window.fbSync.fetchRequestsOnce();
+        this.processIncomingRequestsMap(latest || {});
+      }
 
-          if (this.pendingHireRequest) {
-            const livePending = allReqs[this.pendingHireRequest.requestId];
-            if (!livePending || (livePending.status === 'ACCEPTED' && (livePending.assignedDriverId || '').toUpperCase() !== myId) || livePending.status === 'CANCELLED') {
-              this.dismissPassengerRequest();
-            }
+      processIncomingRequestsMap(allReqs) {
+        const myId = (this.engine.settings.driverId || '').trim().toUpperCase();
+        const myVeh = (this.engine.settings.vehicleType || 'tuk').toLowerCase();
+
+        this.requestsQueue = this.requestsQueue.filter((item) => {
+          const live = allReqs[item.requestId];
+          if (!live) return false;
+          if (live.status === 'ACCEPTED' && (live.assignedDriverId || '').toUpperCase() !== myId) return false;
+          if (live.status === 'CANCELLED' || live.status === 'COMPLETED') return false;
+          return true;
+        });
+
+        if (this.pendingHireRequest) {
+          const livePending = allReqs[this.pendingHireRequest.requestId];
+          if (!livePending || (livePending.status === 'ACCEPTED' && (livePending.assignedDriverId || '').toUpperCase() !== myId) || livePending.status === 'CANCELLED') {
+            this.dismissPassengerRequest();
           }
+        }
 
+        this.updateRequestsBadge();
+
+        if (!this.engine.settings.isOnline || this.workflowStage !== 'IDLE' || this.engine.trip.active) return;
+
+        Object.entries(allReqs).forEach(([reqId, req]) => {
+          if (!req || req.status !== 'PENDING') return;
+
+          const reqVeh = String(req.vehicle || myVeh).toLowerCase();
+          const targetVehicles = Array.isArray(req.targetVehicles) ? req.targetVehicles.map(v => String(v).toLowerCase()) : [reqVeh];
+          if (targetVehicles.length > 0 && !targetVehicles.includes(myVeh) && reqVeh !== myVeh) return;
+
+          if (this.requestsQueue.some(r => r.requestId === reqId)) return;
+
+          const pickup = req.pickup && typeof req.pickup.lat === "number" && typeof req.pickup.lng === "number"
+            ? req.pickup
+            : { lat: this.currentCoords[0], lng: this.currentCoords[1], label: 'Pickup (A)' };
+
+          const item = {
+            requestId: reqId,
+            passengerUid: req.passengerUid || 'PAS-DEFAULT',
+            passengerName: req.passengerName || 'Passenger',
+            passengerPhone: req.passengerPhone || '',
+            vehicle: reqVeh,
+            vehicleLabel: req.vehicleLabel || VEHICLE_TYPES[myVeh]?.siName || myVeh,
+            pickup,
+            drop: req.drop || null,
+            distanceKm: Number(req.distanceKm) || 0,
+            totalFare: Number(req.totalFare) || 0,
+            status: 'PENDING'
+          };
+
+          this.requestsQueue.unshift(item);
           this.updateRequestsBadge();
 
-          if (!this.engine.settings.isOnline || this.workflowStage !== 'IDLE' || this.engine.trip.active) return;
-
-          Object.entries(allReqs).forEach(([reqId, req]) => {
-            if (!req || req.status !== 'PENDING') return;
-
-            const targetVehicles = Array.isArray(req.targetVehicles) ? req.targetVehicles.map(v => String(v).toLowerCase()) : (req.vehicle ? [String(req.vehicle).toLowerCase()] : []);
-            if (targetVehicles.length > 0 && !targetVehicles.includes(myVeh)) return;
-
-            const targetPlates = Array.isArray(req.targetPlates) ? req.targetPlates.map(p => String(p).trim().toUpperCase()) : [];
-            if (targetPlates.length > 0 && !targetPlates.includes(myId)) return;
-
-            const pickup = req.pickup && typeof req.pickup.lat === 'number' && typeof req.pickup.lng === 'number'
-              ? req.pickup
-              : { lat: this.currentCoords[0], lng: this.currentCoords[1], label: 'Pickup (A)' };
-
-            const distToPickup = this.engine.haversineKm(this.currentCoords[0], this.currentCoords[1], pickup.lat, pickup.lng);
-            if (distToPickup > 5.0) return;
-
-            if (this.requestsQueue.some(r => r.requestId === reqId)) return;
-
-            const item = {
-              requestId: reqId,
-              passengerUid: req.passengerUid || 'PAS-DEFAULT',
-              passengerName: req.passengerName || 'Passenger',
-              passengerPhone: req.passengerPhone || '',
-              vehicle: req.vehicle || myVeh,
-              vehicleLabel: req.vehicleLabel || VEHICLE_TYPES[myVeh]?.siName || myVeh,
-              pickup,
-              drop: req.drop || null,
-              distanceKm: Number(req.distanceKm) || 0,
-              totalFare: Number(req.totalFare) || 0,
-              status: 'PENDING'
-            };
-
-            this.requestsQueue.unshift(item);
-            this.updateRequestsBadge();
-
-            if (!this.pendingHireRequest) {
-              this.presentHireRequest(item);
-            }
-            this.showToast(`නව Hire Request: ${item.passengerUid} (${item.requestId})`, 'fa-bell text-fuchsia-400');
-          });
+          if (!this.pendingHireRequest) {
+            this.presentHireRequest(item);
+          }
         });
       }
 
@@ -579,6 +646,7 @@
           online: Boolean(this.engine.settings.isOnline),
           driverUid: dUid,
           email: this.engine.settings.email || '',
+          phone: this.engine.settings.phone || '',
           driverId: this.engine.settings.driverId,
           driverName: this.engine.settings.driverName,
           vehicleType: v.id,
@@ -609,6 +677,7 @@
         this.updateHeaderAndTariffUI();
         this.updateMeterUI();
         this.pushDriverLiveUpdate();
+        if (this.engine.settings.isOnline) this.forceRefreshRequests();
         this.showToast(this.engine.settings.isOnline ? 'ONLINE' : 'OFFLINE');
       }
 
@@ -628,12 +697,32 @@
         document.getElementById('reqDropLabel').textContent = req.drop?.label || 'Drop (B)';
         document.getElementById('reqTripDistLabel').textContent = `${Number(req.distanceKm || 0).toFixed(2)} km`;
         document.getElementById('passengerRequestCard').classList.remove('hidden');
+
+        // Display Instant Popup Modal on screen
+        document.getElementById('popupReqIdText').textContent = req.requestId;
+        document.getElementById('popupPassengerUid').textContent = req.passengerUid || 'PAS-DEFAULT';
+        document.getElementById('popupPassengerInfo').textContent = `${req.passengerName || 'Passenger'}${req.passengerPhone ? ' • ' + req.passengerPhone : ''}`;
+        document.getElementById('popupDropLabel').textContent = req.drop?.label || 'Drop (B)';
+        document.getElementById('popupTripDist').textContent = `${Number(req.distanceKm || 0).toFixed(2)} km`;
+        document.getElementById('popupFare').textContent = `Rs. ${Number(req.totalFare || 0)}`;
+        document.getElementById('incomingRequestPopup').classList.remove('hidden');
+
         if (req.pickup) this.lastStartPin = [req.pickup.lat, req.pickup.lng];
         if (req.drop) this.lastEndPin = [req.drop.lat, req.drop.lng];
         this.syncMapVisuals();
       }
 
+      dismissIncomingPopup() {
+        document.getElementById('incomingRequestPopup').classList.add('hidden');
+      }
+
+      acceptFromPopup() {
+        document.getElementById('incomingRequestPopup').classList.add('hidden');
+        this.acceptPassengerRequest();
+      }
+
       dismissPassengerRequest() {
+        document.getElementById('incomingRequestPopup').classList.add('hidden');
         this.pendingHireRequest = null;
         document.getElementById('passengerRequestCard').classList.add('hidden');
         this.syncMapVisuals();
@@ -650,7 +739,7 @@
         body.innerHTML = pending.length ? pending.map(r => `
           <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 space-y-1.5">
             <div class="flex justify-between text-xs font-bold">
-              <span class="text-cyan-300 font-mono">${r.passengerUid}</span>
+              <span class="text-cyan-300 font-mono">${r.passengerUid} (${r.requestId})</span>
               <span class="text-emerald-400 font-mono">Rs. ${r.totalFare}</span>
             </div>
             <div class="text-[11px] text-white font-semibold">${r.passengerName} ${r.passengerPhone ? '• ' + r.passengerPhone : ''}</div>
@@ -704,6 +793,7 @@
         this.requestsQueue = [];
         this.workflowStage = 'EN_ROUTE_PICKUP';
         this.engine.trip.requestId = req.requestId;
+        document.getElementById('incomingRequestPopup').classList.add('hidden');
         document.getElementById('passengerRequestCard').classList.add('hidden');
         this.closeRequestsModal();
         if (req.pickup) this.lastStartPin = [req.pickup.lat, req.pickup.lng];
@@ -1032,6 +1122,10 @@
         document.getElementById('driverPlateBadge').textContent = this.engine.settings.driverId;
         document.getElementById('driverUidBadge').textContent = dUid;
         document.getElementById('modalDriverUidText').textContent = dUid;
+        document.getElementById('modalDriverSavedSummary').textContent =
+          (this.engine.settings.email || this.engine.settings.phone)
+            ? `Permanent Saved: ${this.engine.settings.driverName} • ${this.engine.settings.phone || '-'} • ${this.engine.settings.email || '-'}`
+            : '';
         document.getElementById('activeTariffSummary').textContent = `1st km: Rs.${this.engine.settings.baseFare} | +Rs.${this.engine.settings.perKmRate}/km`;
         const on = Boolean(this.engine.settings.isOnline);
         document.getElementById('liveStatusText').textContent = on ? 'ONLINE' : 'OFFLINE';
@@ -1057,10 +1151,10 @@
 
       syncSettingsInputs() {
         this.selectedModalVehicle = this.engine.settings.vehicleType;
-        document.getElementById('inputDriverEmail').value = this.engine.settings.email || '';
+        document.getElementById('inputDriverEmail').value = '';
         document.getElementById('inputDriverId').value = this.engine.settings.driverId;
-        document.getElementById('inputVehicleModel').value = this.engine.settings.vehicleModel;
-        document.getElementById('inputDriverName').value = this.engine.settings.driverName;
+        document.getElementById('inputDriverPhone').value = '';
+        document.getElementById('inputDriverName').value = '';
         document.getElementById('inputBaseFare').value = this.engine.settings.baseFare;
         document.getElementById('inputPerKmRate').value = this.engine.settings.perKmRate;
         document.getElementById('inputWaitingRate').value = this.engine.settings.waitingPerMin;
@@ -1072,22 +1166,35 @@
 
       saveSettingsFromModal() {
         const emailVal = (document.getElementById('inputDriverEmail').value || '').trim().toLowerCase();
-        this.engine.settings.email = emailVal;
-        this.engine.settings.driverUid = emailVal ? emailToPermanentUid(emailVal, 'DRV') : 'DRV-DEFAULT';
+        const phoneVal = (document.getElementById('inputDriverPhone').value || '').trim();
+        const nameVal = (document.getElementById('inputDriverName').value || '').trim();
+
+        if (emailVal) {
+          this.engine.settings.email = emailVal;
+          this.engine.settings.driverUid = emailToPermanentUid(emailVal, 'DRV');
+        }
+        if (phoneVal) this.engine.settings.phone = phoneVal;
+        if (nameVal) this.engine.settings.driverName = nameVal;
+
         this.engine.settings.vehicleType = this.selectedModalVehicle || this.engine.settings.vehicleType;
-        this.engine.settings.driverId = (document.getElementById('inputDriverId').value || 'WP-ABH-4521').trim().toUpperCase();
-        this.engine.settings.vehicleModel = document.getElementById('inputVehicleModel').value.trim();
-        this.engine.settings.driverName = document.getElementById('inputDriverName').value.trim() || 'LankaMeter Driver';
+        this.engine.settings.driverId = (document.getElementById('inputDriverId').value || this.engine.settings.driverId || 'WP-ABH-4521').trim().toUpperCase();
         this.engine.settings.baseFare = Math.max(0, parseFloat(document.getElementById('inputBaseFare').value) || 0);
         this.engine.settings.perKmRate = Math.max(0, parseFloat(document.getElementById('inputPerKmRate').value) || 0);
         this.engine.settings.waitingPerMin = Math.max(0, parseFloat(document.getElementById('inputWaitingRate').value) || 0);
         this.engine.settings.graceSeconds = Math.max(0, parseInt(document.getElementById('inputGraceSeconds').value, 10) || 0);
+
         this.engine.saveStorage();
+
+        document.getElementById('inputDriverEmail').value = '';
+        document.getElementById('inputDriverPhone').value = '';
+        document.getElementById('inputDriverName').value = '';
+
         this.updateHeaderAndTariffUI();
         this.updateMeterUI();
         this.pushDriverLiveUpdate();
+        this.forceRefreshRequests();
         this.closeSettingsModal();
-        this.showToast(`සුරකින ලදී (${this.engine.settings.driverUid})`);
+        this.showToast(`Permanent Save & Clear (${this.engine.settings.driverUid})`);
       }
 
       openHistoryModal() {
