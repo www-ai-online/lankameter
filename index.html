@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#070b12" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="LankaMeter Driver" />
   <title>LankaMeter Driver</title>
@@ -190,7 +191,6 @@
         </div>
       </div>
 
-      <!-- Login Form -->
       <form id="loginForm" onsubmit="app.handleLogin(event)" class="space-y-3 text-xs">
         <div>
           <label class="block text-[10px] text-slate-400 mb-1">Gmail</label>
@@ -205,7 +205,6 @@
         </button>
       </form>
 
-      <!-- Register Form -->
       <form id="registerForm" onsubmit="app.handleRegisterSubmit(event)" class="hidden space-y-2.5 text-xs">
         <div class="grid grid-cols-2 gap-2">
           <div>
@@ -266,7 +265,6 @@
         </button>
       </form>
 
-      <!-- Verification Box -->
       <div id="verifyCodeBox" class="hidden bg-cockpit-950 border border-amber-400/50 rounded-xl p-3 space-y-2.5 text-xs">
         <div class="text-amber-300 font-bold">Gmail Verification Code</div>
         <div id="generatedCodeHint" class="font-mono text-sm font-extrabold text-emerald-400 bg-cockpit-900 p-2 rounded-lg text-center"></div>
@@ -295,10 +293,6 @@
     </div>
 
     <div class="flex items-center gap-1.5 shrink-0">
-      <button type="button" id="btnSoundTest" onclick="app.testAndUnlockRingtone()" title="Ringtone Test" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cockpit-800 hover:bg-cockpit-700 border border-amber-500/40 flex items-center justify-center text-amber-300 cursor-pointer">
-        <i id="soundIcon" class="fa-solid fa-volume-high text-xs"></i>
-      </button>
-
       <button type="button" id="btnLiveOnlineToggle" onclick="app.toggleLiveOnlineStatus()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold transition cursor-pointer">
         <span id="liveStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
         <span id="liveStatusText">ONLINE</span>
@@ -317,6 +311,9 @@
         <div class="font-mono font-extrabold text-[11px] sm:text-xs text-emerald-400 leading-tight">
           Rs. <span id="todayEarningsDisplay">0.00</span>
         </div>
+        <div class="font-mono text-[9px] text-sky-300 leading-tight">
+          <span id="todayKmDisplay">0.00</span> km
+        </div>
       </button>
 
       <button type="button" onclick="app.openProfileModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-cockpit-800 hover:bg-cockpit-700 border border-emerald-400/60 overflow-hidden flex items-center justify-center cursor-pointer" title="Profile &amp; Settings">
@@ -324,6 +321,54 @@
       </button>
     </div>
   </header>
+
+  <!-- Full-Display Top Overlay Incoming Hire Alert -->
+  <div id="incomingRequestPopup" class="hidden fixed inset-0 z-[2000] bg-slate-950/95 backdrop-blur-md flex flex-col justify-between p-4">
+    <div class="bg-gradient-to-r from-fuchsia-600 to-purple-700 rounded-2xl px-4 py-3.5 flex items-center justify-between text-white shadow-xl">
+      <div class="flex items-center gap-2.5">
+        <i class="fa-solid fa-bell text-base animate-bounce"></i>
+        <div>
+          <div class="font-extrabold text-sm">නව හයර් ඉල්ලුමක් ආවා!</div>
+          <div class="text-[11px] text-fuchsia-100">සියලු ඇප් වලට උඩින් Full Display Alert</div>
+        </div>
+      </div>
+      <span id="popupCountdownText" class="font-mono text-sm font-extrabold bg-black/40 px-3 py-1 rounded-full text-amber-200">01:30</span>
+    </div>
+
+    <div class="my-auto space-y-3 max-w-md w-full mx-auto text-xs">
+      <div class="flex justify-between items-center bg-cockpit-900 border border-slate-700 rounded-xl p-3">
+        <span class="text-slate-400">ඉල්ලුම් අංකය / UID</span>
+        <span id="popupReqIdText" class="font-mono font-extrabold text-cyan-300">REQ-0000 • PAS-...</span>
+      </div>
+      <div class="bg-cockpit-900 border border-emerald-500/40 rounded-xl p-3">
+        <div class="text-[10px] text-emerald-300 font-bold">මගියා සිටින තැන (A)</div>
+        <div id="popupPickupLoc" class="font-extrabold text-sm text-white mt-0.5">--</div>
+      </div>
+      <div class="bg-cockpit-900 border border-amber-500/40 rounded-xl p-3">
+        <div class="text-[10px] text-amber-300 font-bold">යන තැන (B)</div>
+        <div id="popupDropLabel" class="font-extrabold text-sm text-white mt-0.5">--</div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-cockpit-900 border border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[10px] text-slate-400">මගියාට දුර</div>
+          <div id="popupToPickupDist" class="font-mono font-extrabold text-sm text-fuchsia-300 mt-1">-- km</div>
+        </div>
+        <div class="bg-cockpit-900 border border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[10px] text-slate-400">ගමන් දුර</div>
+          <div id="popupTripDist" class="font-mono font-extrabold text-sm text-sky-300 mt-1">-- km</div>
+        </div>
+        <div class="bg-cockpit-900 border border-slate-700 rounded-xl p-3 text-center">
+          <div class="text-[10px] text-slate-400">ගාස්තුව</div>
+          <div id="popupFare" class="font-mono font-extrabold text-sm text-emerald-400 mt-1">Rs. 0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 max-w-md w-full mx-auto pb-2">
+      <button type="button" onclick="app.dismissIncomingPopup()" class="py-3.5 rounded-2xl bg-cockpit-800 border border-slate-700 text-slate-300 font-bold text-sm cursor-pointer">පසුවට / Hide</button>
+      <button type="button" onclick="app.acceptFromPopup()" class="py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 font-extrabold text-sm shadow-lg cursor-pointer">භාරගන්න • Accept</button>
+    </div>
+  </div>
 
   <div id="passengerRequestCard" class="hidden bg-gradient-to-r from-fuchsia-950 via-slate-900 to-indigo-950 border-b-2 border-fuchsia-400 px-3 sm:px-4 py-3 z-30 shadow-xl">
     <div class="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -349,51 +394,6 @@
       <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
         <button type="button" onclick="app.acceptPassengerRequest()" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 text-[11px] font-extrabold cursor-pointer">භාරගන්න • Accept</button>
         <button type="button" onclick="app.dismissPassengerRequest()" class="px-2.5 py-1.5 rounded-lg bg-cockpit-800 border border-slate-700 text-slate-300 text-[11px] font-bold cursor-pointer">සඟවන්න</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Instant Incoming Request Display Modal -->
-  <div id="incomingRequestPopup" class="hidden fixed inset-0 z-[1200] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-cockpit-900 border-2 border-fuchsia-400 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-      <div class="bg-gradient-to-r from-fuchsia-600 to-purple-700 px-4 py-3 flex items-center justify-between text-white">
-        <div class="flex items-center gap-2">
-          <i class="fa-solid fa-bell text-sm animate-bounce"></i>
-          <span class="font-extrabold text-sm">නව හයර් ඉල්ලුමක් ආවා!</span>
-        </div>
-        <span id="popupCountdownText" class="font-mono text-xs font-extrabold bg-black/35 px-2.5 py-0.5 rounded-full text-amber-200">01:30</span>
-      </div>
-      <div class="p-4 space-y-2.5 text-xs">
-        <div class="flex justify-between items-center bg-cockpit-950 border border-slate-800 rounded-xl p-2.5">
-          <span class="text-slate-400">ඉල්ලුම් අංකය / UID</span>
-          <span id="popupReqIdText" class="font-mono font-extrabold text-cyan-300">REQ-0000 • PAS-...</span>
-        </div>
-        <div class="flex justify-between items-center bg-cockpit-950 border border-slate-800 rounded-xl p-2.5">
-          <span class="text-slate-400">මගියා සිටින තැන (A)</span>
-          <span id="popupPickupLoc" class="font-bold text-emerald-300 text-right max-w-[62%] truncate">--</span>
-        </div>
-        <div class="flex justify-between items-center bg-cockpit-950 border border-slate-800 rounded-xl p-2.5">
-          <span class="text-slate-400">යන තැන (B)</span>
-          <span id="popupDropLabel" class="font-bold text-amber-300 text-right max-w-[62%] truncate">--</span>
-        </div>
-        <div class="grid grid-cols-3 gap-2">
-          <div class="bg-cockpit-950 border border-slate-800 rounded-xl p-2">
-            <div class="text-[10px] text-slate-400">මගියාට දුර</div>
-            <div id="popupToPickupDist" class="font-mono font-extrabold text-xs text-fuchsia-300 mt-0.5">-- km</div>
-          </div>
-          <div class="bg-cockpit-950 border border-slate-800 rounded-xl p-2">
-            <div class="text-[10px] text-slate-400">ගමන් දුර</div>
-            <div id="popupTripDist" class="font-mono font-extrabold text-xs text-sky-300 mt-0.5">-- km</div>
-          </div>
-          <div class="bg-cockpit-950 border border-slate-800 rounded-xl p-2">
-            <div class="text-[10px] text-slate-400">ගාස්තුව</div>
-            <div id="popupFare" class="font-mono font-extrabold text-xs text-emerald-400 mt-0.5">Rs. 0</div>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-2 pt-1">
-          <button type="button" onclick="app.dismissIncomingPopup()" class="py-2.5 rounded-xl bg-cockpit-800 border border-slate-700 text-slate-300 font-bold text-xs cursor-pointer">පසුවට / Hide</button>
-          <button type="button" onclick="app.acceptFromPopup()" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 font-extrabold text-xs cursor-pointer">භාරගන්න • Accept</button>
-        </div>
       </div>
     </div>
   </div>
@@ -518,6 +518,10 @@
           <input type="file" accept="image/*" onchange="app.changeProfilePhoto(event)" class="w-full text-[11px] text-slate-300" />
         </div>
 
+        <button type="button" onclick="app.installDriverApp()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-cockpit-950 font-extrabold cursor-pointer">
+          📲 Chrome / Phone හි App Install කරන්න
+        </button>
+
         <button type="button" onclick="app.requestSystemNotificationPermission()" class="w-full py-2 rounded-xl bg-cockpit-800 border border-sky-500/40 text-sky-300 font-bold cursor-pointer">
           <i class="fa-solid fa-bell mr-1"></i> Background / Notification Alert අවසරය
         </button>
@@ -624,24 +628,28 @@
         <h2 class="font-extrabold text-sm text-white">දවසේ ආදායම සහ ගමන් විස්තර</h2>
         <button type="button" onclick="app.closeHistoryModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="p-3 bg-cockpit-950 border-b border-slate-800 grid grid-cols-2 gap-2 text-center">
+      <div class="p-3 bg-cockpit-950 border-b border-slate-800 grid grid-cols-3 gap-2 text-center">
         <div class="bg-cockpit-900 p-2 rounded-xl border border-slate-800">
           <div class="text-[10px] text-slate-400">අද ආදායම</div>
-          <div class="font-mono font-extrabold text-base text-emerald-400">Rs. <span id="histTodayTotal">0.00</span></div>
+          <div class="font-mono font-extrabold text-sm text-emerald-400">Rs. <span id="histTodayTotal">0.00</span></div>
+        </div>
+        <div class="bg-cockpit-900 p-2 rounded-xl border border-slate-800">
+          <div class="text-[10px] text-slate-400">අද මුළු Km</div>
+          <div class="font-mono font-extrabold text-sm text-sky-300"><span id="histTodayKm">0.00</span> km</div>
         </div>
         <div class="bg-cockpit-900 p-2 rounded-xl border border-slate-800">
           <div class="text-[10px] text-slate-400">අද ගමන්</div>
-          <div id="histTodayCount" class="font-mono font-extrabold text-base text-white">0</div>
+          <div id="histTodayCount" class="font-mono font-extrabold text-sm text-white">0</div>
         </div>
       </div>
-      <div id="historyListContainer" class="p-4 overflow-y-auto space-y-2 flex-1"></div>
+      <div id="historyListContainer" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
       <div class="px-4 py-3 bg-cockpit-800 border-t border-slate-700 text-right">
         <button type="button" onclick="app.closeHistoryModal()" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-bold text-xs cursor-pointer">Close</button>
       </div>
     </div>
   </div>
 
-  <div id="toastBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none opacity-0 transition-opacity duration-300">
+  <div id="toastBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[2100] pointer-events-none opacity-0 transition-opacity duration-300">
     <div class="bg-cockpit-800 border border-slate-600 text-white px-4 py-2 rounded-full shadow-2xl text-xs font-bold flex items-center gap-2">
       <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
       <span id="toastText">Saved</span>
@@ -650,6 +658,11 @@
 
   <script>
     const REQUEST_TTL_SEC = 90;
+    let driverDeferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      driverDeferredInstallPrompt = e;
+    });
 
     function createAppIconDataUri(badgeText, bgColor, accentColor) {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
@@ -765,9 +778,9 @@
           active: false, tripId: null, requestId: null, startTime: null, endTime: null,
           distanceKm: 0, chargeableWaitingSec: 0, driverHoldSec: 0, rawStoppedSec: 0,
           isDriverHold: false, isAutoWaiting: false, currentSpeedKmh: 0,
-          routeCoords: [], startCoords: null, endCoords: null
+          routeCoords: [], startCoords: null, endCoords: null, startLabel: '', endLabel: ''
         };
-        this.daily = { dateKey: this.getLocalDateKey(), totalEarnings: 0, tripCount: 0 };
+        this.daily = { dateKey: this.getLocalDateKey(), totalEarnings: 0, totalKm: 0, tripCount: 0 };
         this.history = [];
         this.loadStorage();
         this.checkMidnight();
@@ -779,20 +792,20 @@
         try {
           const s = localStorage.getItem('lm_v2_settings'); if (s) this.settings = { ...this.settings, ...JSON.parse(s) };
           const h = localStorage.getItem('lm_v2_history'); if (h) this.history = JSON.parse(h);
-          const d = localStorage.getItem('lm_v2_daily'); if (d) this.daily = { ...this.daily, ...JSON.parse(d) };
+          const d = localStorage.getItem('lm_v2_daily'); if (d) this.daily = { totalKm: 0, ...this.daily, ...JSON.parse(d) };
           this.settings.driverUid = this.settings.email ? emailToPermanentUid(this.settings.email, 'DRV') : (this.settings.driverUid || 'DRV-DEFAULT');
         } catch (_) {}
       }
       saveStorage() {
         try {
           localStorage.setItem('lm_v2_settings', JSON.stringify(this.settings));
-          localStorage.setItem('lm_v2_history', JSON.stringify(this.history));
+          localStorage.setItem('lm_v2_history', JSON.stringify(this.history.slice(0, 60)));
           localStorage.setItem('lm_v2_daily', JSON.stringify(this.daily));
         } catch (_) {}
       }
       checkMidnight() {
         const k = this.getLocalDateKey();
-        if (this.daily.dateKey !== k) { this.daily = { dateKey: k, totalEarnings: 0, tripCount: 0 }; this.saveStorage(); }
+        if (this.daily.dateKey !== k) { this.daily = { dateKey: k, totalEarnings: 0, totalKm: 0, tripCount: 0 }; this.saveStorage(); }
       }
       calcDistFare(km = this.trip.distanceKm) {
         if (!this.trip.active && km === 0) return 0;
@@ -875,6 +888,16 @@
         }, 4000);
 
         setInterval(() => this.onSecondTick(), 1000);
+      }
+
+      async installDriverApp() {
+        if (driverDeferredInstallPrompt) {
+          driverDeferredInstallPrompt.prompt();
+          await driverDeferredInstallPrompt.userChoice.catch(() => {});
+          driverDeferredInstallPrompt = null;
+        } else {
+          this.showToast("Chrome Menu (⋮) → 'Add to Home screen' / 'Install app' ඔබන්න");
+        }
       }
 
       syncAuthScreen() {
@@ -1065,20 +1088,6 @@
         document.addEventListener('touchstart', unlockOnce, { passive: true });
       }
 
-      testAndUnlockRingtone() {
-        if (!this.ringAudio) this.initPermanentAudio();
-        this.ringAudio.currentTime = 0;
-        this.ringAudio.play().then(() => {
-          this.showToast('Ringtone ශබ්දය සක්‍රීයයි ✓');
-          setTimeout(() => {
-            if (!this.pendingHireRequest && this.ringAudio) {
-              this.ringAudio.pause();
-              this.ringAudio.currentTime = 0;
-            }
-          }, 1500);
-        }).catch(() => this.showToast('Volume වැඩි කර නැවත ඔබන්න', 'fa-volume-xmark text-rose-400'));
-      }
-
       startHireRingtone() {
         if (!this.ringAudio) this.initPermanentAudio();
         try {
@@ -1086,7 +1095,7 @@
           this.ringAudio.volume = 1.0;
           this.ringAudio.loop = true;
           this.ringAudio.play().catch(() => {});
-          if ('vibrate' in navigator) navigator.vibrate([300, 150, 300, 150, 400]);
+          if ('vibrate' in navigator) navigator.vibrate([400, 150, 400, 150, 500]);
         } catch (_) {}
       }
 
@@ -1135,7 +1144,6 @@
         const myId = (this.engine.settings.driverId || '').trim().toUpperCase();
         const myVeh = (this.engine.settings.vehicleType || 'tuk').toLowerCase();
 
-        // Auto-remove if another driver claimed or status is no longer PENDING
         this.requestsQueue = this.requestsQueue.filter((item) => {
           const live = allReqs[item.requestId];
           if (!live || live.status !== 'PENDING') return false;
@@ -1152,6 +1160,19 @@
             }
             this.dismissPassengerRequest();
           }
+        }
+
+        // Listen for incoming call alert chat messages while on active hire
+        if (this.assignedRequest?.requestId) {
+          window.fbSync?.listenChat?.(this.assignedRequest.requestId, (msgs) => {
+            const arr = Object.values(msgs || {});
+            const last = arr[arr.length - 1];
+            if (last && last.sender === 'PASSENGER' && String(last.text || '').includes('Call Request') && (now - Number(last.time || 0)) < 12000) {
+              this.startHireRingtone();
+              this.showToast('📞 මගියාගෙන් Call Alert එකක්!', 'fa-phone-volume text-sky-400');
+              setTimeout(() => { if (!this.pendingHireRequest) this.stopHireRingtone(); }, 2500);
+            }
+          });
         }
 
         this.updateRequestsBadge();
@@ -1366,6 +1387,8 @@
         this.requestsQueue = [];
         this.workflowStage = 'EN_ROUTE_PICKUP';
         this.engine.trip.requestId = req.requestId;
+        this.engine.trip.startLabel = req.pickup?.label || this.currentRoadName;
+        this.engine.trip.endLabel = req.drop?.label || '';
         document.getElementById('incomingRequestPopup').classList.add('hidden');
         document.getElementById('passengerRequestCard').classList.add('hidden');
         this.closeRequestsModal();
@@ -1640,7 +1663,9 @@
           active: true, tripId, requestId: reqId || (this.assignedRequest && this.assignedRequest.requestId),
           startTime: new Date().toISOString(), endTime: null, distanceKm: 0, chargeableWaitingSec: 0,
           driverHoldSec: 0, rawStoppedSec: 0, isDriverHold: false, isAutoWaiting: false, currentSpeedKmh: 0,
-          routeCoords: [startPt], startCoords: startPt, endCoords: null
+          routeCoords: [startPt], startCoords: startPt, endCoords: null,
+          startLabel: this.assignedRequest?.pickup?.label || this.currentRoadName,
+          endLabel: this.assignedRequest?.drop?.label || ''
         };
         this.syncMapVisuals();
         this.updateMeterUI();
@@ -1661,7 +1686,9 @@
 
       completeHire() {
         const endPt = [...this.currentCoords];
+        const endTimeIso = new Date().toISOString();
         this.engine.trip.endCoords = endPt;
+        this.engine.trip.endTime = endTimeIso;
         this.engine.trip.routeCoords.push(endPt);
 
         const distFare = this.engine.calcDistFare();
@@ -1669,27 +1696,42 @@
         const totalFare = distFare + waitFare;
         const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuk;
         const reqId = this.engine.trip.requestId || (this.assignedRequest && this.assignedRequest.requestId);
+        const nowObj = new Date();
+        const durationSec = Math.max(1, Math.round((new Date(endTimeIso).getTime() - new Date(this.engine.trip.startTime).getTime()) / 1000));
 
         const completed = {
-          tripId: this.engine.trip.tripId, dateKey: this.engine.getLocalDateKey(),
-          startTime: this.engine.trip.startTime, endTime: new Date().toISOString(),
+          tripId: this.engine.trip.tripId,
+          requestId: reqId || '',
+          dateKey: this.engine.getLocalDateKey(),
+          dateStr: nowObj.toLocaleDateString('si-LK'),
+          timeStr: nowObj.toLocaleTimeString('si-LK', { hour: '2-digit', minute: '2-digit' }),
+          durationStr: this.fmtMMSS(durationSec),
+          startLabel: this.engine.trip.startLabel || 'ආරම්භක ස්ථානය',
+          endLabel: this.engine.trip.endLabel || this.currentRoadName || 'අවසන් ස්ථානය',
+          startCoords: this.engine.trip.startCoords || endPt,
+          endCoords: endPt,
+          routeCoords: this.engine.trip.routeCoords,
+          startTime: this.engine.trip.startTime,
+          endTime: endTimeIso,
           vehicleLabel: `${v.siName} (${v.enName}) • ${this.engine.settings.driverId}`,
           driverUid: this.engine.settings.driverUid || 'DRV-DEFAULT',
           passengerUid: this.assignedRequest?.passengerUid || '',
           distanceKm: Number(this.engine.trip.distanceKm.toFixed(2)),
           chargeableWaitingSec: this.engine.trip.chargeableWaitingSec,
-          distanceFare: Number(distFare.toFixed(2)), waitingFare: Number(waitFare.toFixed(2)),
+          distanceFare: Number(distFare.toFixed(2)),
+          waitingFare: Number(waitFare.toFixed(2)),
           totalFare: Number(totalFare.toFixed(2))
         };
 
         this.engine.daily.totalEarnings += completed.totalFare;
+        this.engine.daily.totalKm = Number(((Number(this.engine.daily.totalKm) || 0) + completed.distanceKm).toFixed(2));
         this.engine.daily.tripCount += 1;
         this.engine.history.unshift(completed);
         this.engine.saveStorage();
 
         if (window.fbSync) {
           window.fbSync.saveCompletedTrip(completed);
-          if (reqId) window.fbSync.updateHireRequest(reqId, { status: 'COMPLETED', finalFare: completed.totalFare });
+          if (reqId) window.fbSync.updateHireRequest(reqId, { status: 'COMPLETED', finalFare: completed.totalFare, tripId: completed.tripId });
         }
 
         this.engine.trip.active = false;
@@ -1709,7 +1751,7 @@
 
         document.getElementById('receiptTripId').textContent = `#${completed.tripId}`;
         document.getElementById('receiptTotalFare').textContent = completed.totalFare.toFixed(2);
-        document.getElementById('receiptDateTime').textContent = `${completed.dateKey}`;
+        document.getElementById('receiptDateTime').textContent = `${completed.dateStr} • ${completed.timeStr}`;
         document.getElementById('receiptVehicle').textContent = completed.vehicleLabel;
         document.getElementById('receiptDistance').textContent = `${completed.distanceKm.toFixed(2)} km`;
         document.getElementById('receiptDistFare').textContent = `Rs. ${completed.distanceFare.toFixed(2)}`;
@@ -1754,9 +1796,12 @@
       }
 
       updateDailyUI() {
+        const kmVal = Number(this.engine.daily.totalKm || 0).toFixed(2);
         document.getElementById('todayEarningsDisplay').textContent = this.engine.daily.totalEarnings.toFixed(2);
+        document.getElementById('todayKmDisplay').textContent = kmVal;
         document.getElementById('todayTripsBadge').textContent = this.engine.daily.tripCount;
         document.getElementById('histTodayTotal').textContent = this.engine.daily.totalEarnings.toFixed(2);
+        document.getElementById('histTodayKm').textContent = kmVal;
         document.getElementById('histTodayCount').textContent = this.engine.daily.tripCount;
       }
 
@@ -1823,13 +1868,38 @@
 
       openHistoryModal() {
         this.updateDailyUI();
-        document.getElementById('historyListContainer').innerHTML = this.engine.history.length ? this.engine.history.map(t => `
-          <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 flex justify-between items-center">
-            <div><div class="font-mono font-bold text-xs text-white">#${t.tripId}</div><div class="text-[11px] text-slate-400">${t.distanceKm.toFixed(2)} km • ${t.dateKey}</div></div>
-            <div class="font-mono font-extrabold text-sm text-emerald-400">Rs. ${t.totalFare.toFixed(2)}</div>
+        document.getElementById('historyListContainer').innerHTML = this.engine.history.length ? this.engine.history.map((t, idx) => `
+          <div class="bg-cockpit-800 border border-slate-700 rounded-xl p-3 space-y-1 text-xs">
+            <div class="flex justify-between items-center font-bold">
+              <span class="font-mono text-white">#${t.tripId}</span>
+              <span class="font-mono text-emerald-400 text-sm">Rs. ${Number(t.totalFare || 0).toFixed(2)}</span>
+            </div>
+            <div class="text-[11px] text-emerald-300"><b>පටන් ගත් තැන:</b> ${t.startLabel || '--'}</div>
+            <div class="text-[11px] text-amber-300"><b>අවසන් කළ තැන:</b> ${t.endLabel || '--'}</div>
+            <div class="text-[11px] text-slate-300">
+              දුර: <b>${Number(t.distanceKm || 0).toFixed(2)} km</b> •
+              කාලය: <b>${t.durationStr || this.fmtMMSS(t.chargeableWaitingSec || 0)}</b> •
+              ${t.dateStr || t.dateKey || ''} ${t.timeStr || ''}
+            </div>
+            <div id="dhistMap_${idx}" class="w-full h-32 rounded-lg overflow-hidden border border-slate-700 mt-1.5"></div>
           </div>
         `).join('') : `<div class="text-center py-8 text-xs text-slate-400">ගමන් වාර්තා නොමැත.</div>`;
         document.getElementById('historyModal').classList.remove('hidden');
+
+        setTimeout(() => {
+          this.engine.history.forEach((t, idx) => {
+            const el = document.getElementById(`dhistMap_${idx}`);
+            if (!el || typeof L === 'undefined') return;
+            const a = t.startCoords || this.currentCoords;
+            const b = t.endCoords || a;
+            const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(a, 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(m);
+            L.circleMarker(a, { radius: 5, color: '#10b981', fillOpacity: 1 }).addTo(m);
+            L.circleMarker(b, { radius: 5, color: '#f59e0b', fillOpacity: 1 }).addTo(m);
+            const line = L.polyline(Array.isArray(t.routeCoords) && t.routeCoords.length > 1 ? t.routeCoords : [a, b], { color: '#10b981', weight: 3 }).addTo(m);
+            m.fitBounds(line.getBounds(), { padding: [12, 12] });
+          });
+        }, 120);
       }
       closeHistoryModal() { document.getElementById('historyModal').classList.add('hidden'); }
 
