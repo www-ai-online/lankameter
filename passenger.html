@@ -95,10 +95,10 @@
     .status-badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .status-badge.accepted { background: rgba(16, 185, 129, 0.2); color: #34d399; }
 
-    .driver-assigned-box { background: var(--surface); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 14px; padding: 10px; margin-top: 8px; display: none; }
+    .driver-assigned-box { background: var(--surface); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 14px; padding: 11px; margin-top: 8px; display: none; }
     .driver-assigned-box.show { display: block; }
     .driver-card-row { display: flex; align-items: center; gap: 10px; }
-    .driver-card-row img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; border: 1.5px solid var(--emerald); }
+    .driver-card-row img { width: 54px; height: 54px; border-radius: 12px; object-fit: cover; border: 1.5px solid var(--emerald); }
     .live-eta-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     .live-eta-cell { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; font-size: 11.5px; }
 
@@ -146,13 +146,21 @@
 
     const db = getDatabase(fbApp);
 
+    function cleanObj(obj) {
+      const out = {};
+      Object.entries(obj || {}).forEach(([k, v]) => {
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+
     window.passengerFb = {
       trackEvent(name, params = {}) {
         if (analytics) { try { logEvent(analytics, name, params); } catch (_) {} }
       },
       savePassengerAccount(uid, acc) {
         if (!uid) return Promise.resolve();
-        return set(ref(db, `passenger_accounts/${uid}`), { ...acc, updatedAt: Date.now() }).catch(() => {});
+        return set(ref(db, `passenger_accounts/${uid}`), cleanObj({ ...acc, updatedAt: Date.now() })).catch(() => {});
       },
       async getPassengerAccount(uid) {
         if (!uid) return null;
@@ -163,10 +171,10 @@
       },
       savePassengerProfile(uid, profile) {
         if (!uid) return Promise.resolve();
-        return set(ref(db, `passengers/${uid}`), { ...profile, updatedAt: Date.now() }).catch(() => {});
+        return set(ref(db, `passengers/${uid}`), cleanObj({ ...profile, updatedAt: Date.now() })).catch(() => {});
       },
       sendRequest(reqId, payload) {
-        return set(ref(db, `hire_requests/${reqId}`), payload);
+        return set(ref(db, `hire_requests/${reqId}`), cleanObj(payload));
       },
       cancelRequest(reqId, status = "CANCELLED") {
         if (!reqId) return Promise.resolve();
@@ -188,17 +196,16 @@
       },
       sendChat(reqId, msg) {
         if (!reqId) return;
-        push(ref(db, `hire_chats/${reqId}`), msg).catch(() => {});
+        push(ref(db, `hire_chats/${reqId}`), cleanObj(msg)).catch(() => {});
       },
       savePassengerTripHistory(uid, trip) {
         if (!uid || !trip?.tripId) return Promise.resolve();
-        return set(ref(db, `passenger_history/${uid}/${trip.tripId}`), trip).catch(() => {});
+        return set(ref(db, `passenger_history/${uid}/${trip.tripId}`), cleanObj(trip)).catch(() => {});
       }
     };
   </script>
 </head>
 <body>
-  <!-- Passenger Register / Login Modal -->
   <div class="overlay-modal" id="pAuthModal">
     <div class="modal-box">
       <div class="modal-title">
@@ -254,7 +261,6 @@
     </div>
   </div>
 
-  <!-- Confirm Trip Start Modal -->
   <div class="overlay-modal hidden" id="confirmTripModal">
     <div class="modal-box">
       <div class="modal-title">
@@ -275,7 +281,6 @@
     </div>
   </div>
 
-  <!-- Passenger Profile Modal -->
   <div class="overlay-modal hidden" id="pProfileModal">
     <div class="modal-box">
       <div class="modal-title">
@@ -301,7 +306,6 @@
     </div>
   </div>
 
-  <!-- Passenger Trip History Modal -->
   <div class="overlay-modal hidden" id="pHistoryModal">
     <div class="modal-box">
       <div class="modal-title">
@@ -351,7 +355,6 @@
         <button type="button" class="trip-tab-btn" id="tabRoundTrip">යෑමට සහ පැමිණිමට</button>
       </div>
 
-      <!-- One-way: Auto current location + Destination -->
       <div id="oneWayInputs">
         <div class="loc-block">
           <div class="loc-row">
@@ -370,7 +373,6 @@
         </div>
       </div>
 
-      <!-- Round-trip: Start (Your Location) + Stop + End (Start Location) -->
       <div id="roundTripInputs" style="display:none;">
         <div class="loc-block">
           <div class="loc-row">
@@ -450,14 +452,13 @@
       </div>
       <div style="font-size:12px; color:#cbd5e1;" id="reqSummaryText"></div>
 
-      <!-- Shown ONLY after a driver accepts the hire -->
       <div class="driver-assigned-box" id="assignedDriverBox">
         <div class="driver-card-row">
           <img id="assignedDriverPhoto" alt="Driver Photo" />
           <div style="min-width:0; flex:1;">
-            <div style="font-weight:800; font-size:13.5px; color:#f8fafc;" id="assignedDriverName">--</div>
+            <div style="font-weight:800; font-size:14px; color:#f8fafc;" id="assignedDriverName">--</div>
             <div style="font-size:11.5px; color:#34d399; font-weight:700;" id="assignedDriverVehicle">--</div>
-            <div style="font-family:monospace; font-size:12px; color:#38bdf8; font-weight:800; margin-top:2px;" id="assignedDriverPlate">--</div>
+            <div style="font-family:monospace; font-size:12.5px; color:#38bdf8; font-weight:800; margin-top:2px;" id="assignedDriverPlate">--</div>
           </div>
         </div>
         <div class="live-eta-strip">
@@ -587,7 +588,7 @@
         passengerPhone: savedProfile.phone || "",
         password: savedProfile.password || "",
         photoDataUrl: savedProfile.photoDataUrl || pIconUrl,
-        tripMode: "ONE_WAY", // 'ONE_WAY' | 'ROUND_TRIP'
+        tripMode: "ONE_WAY",
         vehicle: "tuk",
         startPoint: null,
         stopOrEndPoint: null,
@@ -596,7 +597,7 @@
         fareByVehicle: { tuk: null, bike: null, car: null, van: null },
         activeRequestId: null,
         activeRequestStartedAt: null,
-        requestStatus: "IDLE", // 'IDLE' | 'SEARCHING' | 'ACCEPTED' | 'ON_TRIP' | 'COMPLETED'
+        requestStatus: "IDLE",
         assignedDriverPhone: "",
         requestDeadlineMs: null,
         requestAutoCutTimer: null,
@@ -784,7 +785,7 @@
           state.history.forEach((h, idx) => {
             const el = document.getElementById(`phistMap_${idx}`);
             if (!el || typeof L === "undefined") return;
-            const a = h.pickupCoords || [6.7875, 79.9698];
+            const a = h.pickupCoords || [6.81118, 79.96750];
             const b = h.dropCoords || a;
             const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(a, 13);
             L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(m);
@@ -850,13 +851,12 @@
         return { lat, lng, roadName: "ප්‍රධාන මාර්ගය" };
       }
 
-      const map = L.map("map").setView([6.7875, 79.9698], 14);
+      const map = L.map("map").setView([6.81118, 79.96750], 14);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
       let markerStart = null, markerStop = null, roadRouteLayer = null;
       let nearbyDriverMarkers = {};
       let assignedDriverMarker = null, driverApproachLine = null;
 
-      // Trip mode switching ("යෑමට" vs "යෑමට සහ පැමිණිමට")
       function setTripMode(mode) {
         state.tripMode = mode;
         const isOneWay = mode === "ONE_WAY";
@@ -1105,7 +1105,6 @@
         syncSelectedVehicleSummary();
       }
 
-      // Render nearby online drivers on map ONLY when idle or searching
       function renderNearbyDriversOnMap() {
         const showNearby = (state.requestStatus === "IDLE" || state.requestStatus === "SEARCHING");
         const activeIds = new Set();
@@ -1138,7 +1137,6 @@
           : (onlineCount > 0 ? "රියදුරන් සූදානම්" : "සූදානම්");
       }
 
-      // Step 1: Click "දැන්ම වෙන්කරන්න" -> Show "ගමනාරම්භය තහවුරු කරන්න" confirmation
       btnBookNow.addEventListener("click", () => {
         if (!state.isLoggedIn) { syncPassengerHeaderAndAuth(); return; }
         if (!state.startPoint || !state.stopOrEndPoint || state.roadDistanceKm === null) return;
@@ -1174,6 +1172,10 @@
         reqStatusBadge.className = "status-badge";
         reqStatusBadge.textContent = fmtMMSS(REQUEST_TTL_SEC);
         state.requestAutoCutTimer = setInterval(() => {
+          if (state.requestStatus !== "SEARCHING") {
+            clearRequestTimer();
+            return;
+          }
           const remSec = Math.ceil((state.requestDeadlineMs - Date.now()) / 1000);
           if (remSec <= 0) {
             clearRequestTimer();
@@ -1242,7 +1244,31 @@
         }
       }
 
-      // Step 2: Confirm trip start -> Search nearby drivers (any distance, all online drivers of selected vehicle)
+      function applyAcceptedDriverUi(data, totalFare, defaultVehName) {
+        clearRequestTimer();
+        state.requestStatus = data.status || "ACCEPTED";
+        renderNearbyDriversOnMap();
+
+        reqStatusTitle.textContent = data.status === "ON_TRIP"
+          ? "ගමන සිදුවෙමින් පවතී"
+          : (data.status === "COMPLETED" ? "ගමන අවසන් විය" : "රියදුරෙකු හයර් එක භාරගත්තා");
+        reqStatusBadge.textContent = data.status === "ON_TRIP" ? "ON TRIP" : (data.status === "COMPLETED" ? "DONE" : "ACCEPTED");
+        reqStatusBadge.className = "status-badge accepted";
+        reqSummaryText.textContent = `${data.vehicleLabel || defaultVehName} • ගාස්තුව: Rs. ${data.liveFare || data.finalFare || totalFare}`;
+
+        const box = document.getElementById("assignedDriverBox");
+        box.classList.add("show");
+        document.getElementById("assignedDriverPhoto").src = data.driverPhoto || pIconUrl;
+        document.getElementById("assignedDriverName").textContent = data.driverName || "රියදුරු";
+        document.getElementById("assignedDriverVehicle").textContent = data.vehicleLabel || defaultVehName;
+        document.getElementById("assignedDriverPlate").textContent = data.plateNumber || data.assignedPlate || data.assignedDriverId || "--";
+
+        updateAssignedDriverLiveTracking(data);
+
+        state.assignedDriverPhone = data.driverPhone || data.phone || "";
+        document.getElementById("pConnectControls").style.display = "flex";
+      }
+
       document.getElementById("btnConfirmAndSearchDrivers").addEventListener("click", async () => {
         document.getElementById("confirmTripModal").classList.add("hidden");
         const t = getVehicleTariff(state.vehicle);
@@ -1259,9 +1285,9 @@
         const payload = {
           requestId: reqId,
           passengerUid: state.passengerUid,
-          passengerEmail: state.email,
+          passengerEmail: state.email || "",
           passengerName: state.passengerName || "මගියා",
-          passengerPhone: state.passengerPhone,
+          passengerPhone: state.passengerPhone || "",
           tripMode: state.tripMode,
           vehicle: state.vehicle,
           vehicleLabel: `${t.nameSi} (${t.nameEn})`,
@@ -1288,34 +1314,14 @@
         startRequestCountdown(reqId);
 
         window.passengerFb?.watchRequest?.(reqId, (data) => {
+          if (!data) return;
           if (data.status === "ACCEPTED" || data.status === "ON_TRIP" || data.status === "COMPLETED") {
-            clearRequestTimer();
-            state.requestStatus = data.status;
-            renderNearbyDriversOnMap();
-
-            reqStatusTitle.textContent = data.status === "ON_TRIP" ? "ගමන සිදුවෙමින් පවතී" : "රියදුරෙකු හයර් එක භාරගත්තා";
-            reqStatusBadge.textContent = data.status === "ON_TRIP" ? "ON TRIP" : "ACCEPTED";
-            reqStatusBadge.className = "status-badge accepted";
-            reqSummaryText.textContent = `${data.vehicleLabel || ""} • ගාස්තුව: Rs. ${data.liveFare || data.finalFare || totalFare}`;
-
-            // Show assigned driver details ONLY after acceptance (privacy protected before accept)
-            const box = document.getElementById("assignedDriverBox");
-            box.classList.add("show");
-            document.getElementById("assignedDriverPhoto").src = data.driverPhoto || pIconUrl;
-            document.getElementById("assignedDriverName").textContent = data.driverName || "රියදුරු";
-            document.getElementById("assignedDriverVehicle").textContent = data.vehicleLabel || t.nameSi;
-            document.getElementById("assignedDriverPlate").textContent = data.plateNumber || data.assignedPlate || data.assignedDriverId || "--";
-
-            updateAssignedDriverLiveTracking(data);
-
-            state.assignedDriverPhone = data.driverPhone || data.phone || "";
-            document.getElementById("pConnectControls").style.display = "flex";
+            applyAcceptedDriverUi(data, totalFare, t.nameSi);
             window.passengerFb?.watchChat?.(reqId, (msgs) => {
               document.getElementById("pChatMsgs").innerHTML = Object.values(msgs || {}).map(m =>
                 `<div style="margin-bottom:4px;"><b>${m.sender}:</b> ${m.text}</div>`
               ).join("");
             });
-
             if (data.status === "COMPLETED") {
               recordPassengerHistory(data, payload);
             }
