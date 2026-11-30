@@ -43,6 +43,17 @@
     body { font-family: 'Inter', 'Noto Sans Sinhala', sans-serif; background-color: #070b12; color: #f8fafc; margin: 0; padding: 0; overflow-x: hidden; }
     .led-emerald { text-shadow: 0 0 16px rgba(16, 185, 129, 0.42); }
     #map { width: 100%; height: 100%; min-height: 270px; z-index: 1; }
+    #floatingBubble {
+      position: fixed;
+      right: 14px;
+      bottom: 110px;
+      width: 56px;
+      height: 56px;
+      border-radius: 9999px;
+      z-index: 1800;
+      touch-action: none;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+    }
   </style>
 
   <script type="module">
@@ -115,6 +126,9 @@
             assignedPlate: driverMeta.plateNumber,
             driverUid: driverMeta.driverUid || '',
             driverName: driverMeta.driverName,
+            driverPhone: driverMeta.driverPhone || '',
+            driverPhoto: driverMeta.driverPhoto || '',
+            vehicleType: driverMeta.vehicleType || 'tuk',
             plateNumber: driverMeta.plateNumber,
             vehicleLabel: driverMeta.vehicleLabel,
             driverLat: driverMeta.driverLat,
@@ -173,6 +187,20 @@
   ></script>
 </head>
 <body class="min-h-screen flex flex-col bg-cockpit-950 text-slate-100 select-none overflow-y-auto">
+
+  <!-- Draggable Floating Bubble when Online -->
+  <button
+    type="button"
+    id="floatingBubble"
+    onclick="app.onFloatingBubbleClick()"
+    title="LankaMeter Live Bubble (ඇදගෙන යා හැක)"
+    class="hidden items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-700 border-2 border-white/80 text-cockpit-950 font-extrabold cursor-pointer"
+  >
+    <div class="flex flex-col items-center leading-none">
+      <i class="fa-solid fa-tower-broadcast text-base"></i>
+      <span id="bubbleAlertCount" class="text-[9px] font-mono font-extrabold mt-0.5 bg-black/25 text-white px-1.5 rounded-full">LIVE</span>
+    </div>
+  </button>
 
   <!-- Auth / Register / Login Screen -->
   <div id="authScreen" class="fixed inset-0 z-[1500] bg-cockpit-950 flex items-center justify-center p-4 overflow-y-auto">
@@ -329,7 +357,7 @@
         <i class="fa-solid fa-bell text-base animate-bounce"></i>
         <div>
           <div class="font-extrabold text-sm">නව හයර් ඉල්ලුමක් ආවා!</div>
-          <div class="text-[11px] text-fuchsia-100">සියලු ඇප් වලට උඩින් Full Display Alert</div>
+          <div class="text-[11px] text-fuchsia-100">නව හයර් ඇඟවීම</div>
         </div>
       </div>
       <span id="popupCountdownText" class="font-mono text-sm font-extrabold bg-black/40 px-3 py-1 rounded-full text-amber-200">01:30</span>
@@ -341,11 +369,11 @@
         <span id="popupReqIdText" class="font-mono font-extrabold text-cyan-300">REQ-0000 • PAS-...</span>
       </div>
       <div class="bg-cockpit-900 border border-emerald-500/40 rounded-xl p-3">
-        <div class="text-[10px] text-emerald-300 font-bold">මගියා සිටින තැන (A)</div>
+        <div class="text-[10px] text-emerald-300 font-bold">මගියා සිටින තැන</div>
         <div id="popupPickupLoc" class="font-extrabold text-sm text-white mt-0.5">--</div>
       </div>
       <div class="bg-cockpit-900 border border-amber-500/40 rounded-xl p-3">
-        <div class="text-[10px] text-amber-300 font-bold">යන තැන (B)</div>
+        <div class="text-[10px] text-amber-300 font-bold">යන තැන</div>
         <div id="popupDropLabel" class="font-extrabold text-sm text-white mt-0.5">--</div>
       </div>
       <div class="grid grid-cols-3 gap-2">
@@ -385,8 +413,8 @@
             <span id="reqEstFareBadge" class="text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">ලැබෙන මුදල: Rs. 0</span>
           </div>
           <p class="text-[11px] text-slate-200">
-            මගියා (A): <span id="reqPassengerLocLabel" class="font-bold text-emerald-300">--</span> •
-            යන තැන (B): <span id="reqDropLabel" class="font-bold text-amber-300">--</span> •
+            මගියා: <span id="reqPassengerLocLabel" class="font-bold text-emerald-300">--</span> •
+            යන තැන: <span id="reqDropLabel" class="font-bold text-amber-300">--</span> •
             ගමන් දුර: <span id="reqTripDistLabel" class="font-mono text-sky-300">-- km</span>
           </p>
         </div>
@@ -404,20 +432,20 @@
 
       <div class="bg-cockpit-950/95 border-t border-slate-800 px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] flex-wrap z-[400]">
         <span id="driverRoadNameSi" class="font-semibold text-emerald-300 truncate">මාර්ගය: ප්‍රධාන මාර්ගය</span>
-        <span id="passengerPickupInfoSi" class="font-mono text-amber-300 truncate">මගියා (A): -- • දුර: -- km</span>
+        <span id="passengerPickupInfoSi" class="font-mono text-amber-300 truncate">මගියා: -- • දුර: -- km</span>
       </div>
 
       <div class="absolute top-2.5 left-2.5 z-[400] bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-1 shadow-lg max-w-[82%]">
         <div class="text-[9px] text-slate-400 font-semibold flex items-center gap-1">
           <i class="fa-solid fa-crosshairs text-cyan-400"></i>
-          <span>රියදුරු GPS (පාරට Snap වී ඇත)</span>
+          <span>රියදුරු GPS</span>
           <span id="gpsAccuracyBadge" class="font-mono text-[9px] bg-cyan-500/15 text-cyan-300 px-1 rounded">±--m</span>
         </div>
         <div id="coordsDisplay" class="font-mono text-[10px] text-slate-200 leading-tight truncate">GPS සොයමින්...</div>
       </div>
 
       <div class="absolute bottom-9 right-2.5 z-[400] flex flex-col gap-1.5">
-        <button type="button" onclick="app.openPhoneNavigation()" class="w-10 h-10 rounded-full bg-slate-950/95 border-2 border-amber-400/80 text-amber-300 shadow-xl flex items-center justify-center cursor-pointer" title="Phone Map Navigation"><i class="fa-solid fa-diamond-turn-right text-sm"></i></button>
+        <button type="button" onclick="app.openPhoneNavigation()" class="w-10 h-10 rounded-full bg-slate-950/95 border-2 border-amber-400/80 text-amber-300 shadow-xl flex items-center justify-center cursor-pointer" title="Navigation"><i class="fa-solid fa-diamond-turn-right text-sm"></i></button>
         <button type="button" onclick="app.locateExactPosition(true)" class="w-10 h-10 rounded-full bg-slate-950/95 border-2 border-cyan-400/80 text-cyan-300 shadow-xl flex items-center justify-center cursor-pointer" title="මගේ ස්ථානය"><i class="fa-solid fa-location-crosshairs text-sm"></i></button>
       </div>
     </section>
@@ -481,14 +509,15 @@
           <i class="fa-solid fa-play"></i><span>ගමන ආරම්භ කරන්න • START HIRE</span>
         </button>
 
+        <!-- "රියදුරු විරාමය" on left, Red "හයර් එක අවසන් කරන්න" on right -->
         <div id="activeHireControls" class="hidden grid-cols-12 gap-2">
-          <button type="button" id="btnDriverHold" onclick="app.toggleDriverHold()" class="col-span-7 py-2.5 px-3 rounded-xl bg-cockpit-800 border-2 border-amber-500/50 text-amber-300 font-bold text-xs flex flex-col items-center justify-center cursor-pointer">
+          <button type="button" id="btnDriverHold" onclick="app.toggleDriverHold()" class="col-span-6 py-2.5 px-3 rounded-xl bg-cockpit-800 border-2 border-amber-500/50 text-amber-300 font-bold text-xs flex flex-col items-center justify-center cursor-pointer">
             <span id="driverHoldTitle">රියදුරු විරාමය</span>
-            <span id="driverHoldSub" class="text-[9px] text-slate-400">Driver Hold (No Waiting Fee)</span>
+            <span id="driverHoldSub" class="text-[9px] text-slate-400">Driver Hold</span>
           </button>
-          <button type="button" id="btnEndHire" onclick="app.promptEndHire()" class="col-span-5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 text-white font-extrabold text-xs flex flex-col items-center justify-center cursor-pointer">
-            <span>ගමන අවසන්</span>
-            <span class="text-[9px] text-rose-100">END HIRE</span>
+          <button type="button" id="btnEndHire" onclick="app.promptEndHire()" class="col-span-6 py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-500 border-2 border-red-400/70 text-white font-extrabold text-xs flex flex-col items-center justify-center cursor-pointer shadow-lg">
+            <span>හයර් එක අවසන් කරන්න</span>
+            <span class="text-[9px] text-red-100">END HIRE</span>
           </button>
         </div>
       </div>
@@ -519,11 +548,11 @@
         </div>
 
         <button type="button" onclick="app.installDriverApp()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-cockpit-950 font-extrabold cursor-pointer">
-          📲 Chrome / Phone හි App Install කරන්න
+          Chrome / Phone හි App Install කරන්න
         </button>
 
         <button type="button" onclick="app.requestSystemNotificationPermission()" class="w-full py-2 rounded-xl bg-cockpit-800 border border-sky-500/40 text-sky-300 font-bold cursor-pointer">
-          <i class="fa-solid fa-bell mr-1"></i> Background / Notification Alert අවසරය
+          <i class="fa-solid fa-bell mr-1"></i> Notification Alert අවසරය
         </button>
 
         <button type="button" onclick="app.openTariffSettingsModal()" class="w-full py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 font-extrabold cursor-pointer">
@@ -863,6 +892,7 @@
         this.setupLocationTracking();
         this.locateExactPosition(true);
         this.initPermanentAudio();
+        this.initDraggableBubble();
 
         document.addEventListener('visibilitychange', () => {
           if (!document.hidden && this.engine.settings.isLoggedIn) {
@@ -883,11 +913,82 @@
         this.pollTimer = setInterval(() => {
           if (this.engine.settings.isLoggedIn && this.engine.settings.isOnline && this.workflowStage === 'IDLE' && !this.engine.trip.active) {
             window.fbSync?.ensureConnected?.();
+            this.pushDriverLiveUpdate();
             this.forceRefreshRequests();
           }
-        }, 4000);
+        }, 3500);
 
         setInterval(() => this.onSecondTick(), 1000);
+      }
+
+      initDraggableBubble() {
+        const bubble = document.getElementById('floatingBubble');
+        if (!bubble) return;
+        let dragging = false;
+        let moved = false;
+        let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+        bubble.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          moved = false;
+          const rect = bubble.getBoundingClientRect();
+          startX = e.clientX;
+          startY = e.clientY;
+          origLeft = rect.left;
+          origTop = rect.top;
+          bubble.style.right = 'auto';
+          bubble.style.bottom = 'auto';
+          bubble.style.left = `${origLeft}px`;
+          bubble.style.top = `${origTop}px`;
+          bubble.setPointerCapture(e.pointerId);
+        });
+
+        bubble.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - startX;
+          const dy = e.clientY - startY;
+          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+          const maxX = window.innerWidth - bubble.offsetWidth - 6;
+          const maxY = window.innerHeight - bubble.offsetHeight - 6;
+          const nextX = Math.max(6, Math.min(maxX, origLeft + dx));
+          const nextY = Math.max(6, Math.min(maxY, origTop + dy));
+          bubble.style.left = `${nextX}px`;
+          bubble.style.top = `${nextY}px`;
+        });
+
+        bubble.addEventListener('pointerup', (e) => {
+          if (!dragging) return;
+          dragging = false;
+          try { bubble.releasePointerCapture(e.pointerId); } catch (_) {}
+          bubble.dataset.justDragged = moved ? '1' : '0';
+        });
+      }
+
+      onFloatingBubbleClick() {
+        const bubble = document.getElementById('floatingBubble');
+        if (bubble?.dataset.justDragged === '1') {
+          bubble.dataset.justDragged = '0';
+          return;
+        }
+        if (this.pendingHireRequest) {
+          this.presentHireRequest(this.pendingHireRequest);
+        } else {
+          this.forceRefreshRequests();
+          this.showToast('ONLINE • නව හයර් සඳහා සූදානම්');
+        }
+      }
+
+      syncFloatingBubble() {
+        const bubble = document.getElementById('floatingBubble');
+        const badge = document.getElementById('bubbleAlertCount');
+        if (!bubble) return;
+        const active = Boolean(this.engine.settings.isLoggedIn && this.engine.settings.isOnline);
+        bubble.classList.toggle('hidden', !active);
+        bubble.classList.toggle('flex', active);
+        if (badge) {
+          const pendingCount = this.requestsQueue.filter(r => r.status === 'PENDING' && this.getRemainingSec(r) > 0).length;
+          badge.textContent = pendingCount > 0 ? `${pendingCount} NEW` : 'ONLINE';
+        }
       }
 
       async installDriverApp() {
@@ -903,6 +1004,7 @@
       syncAuthScreen() {
         const logged = Boolean(this.engine.settings.isLoggedIn);
         document.getElementById('authScreen').classList.toggle('hidden', logged);
+        this.syncFloatingBubble();
       }
 
       switchAuthTab(tab) {
@@ -940,7 +1042,8 @@
           email,
           password,
           driverUid: uid,
-          isLoggedIn: true
+          isLoggedIn: true,
+          isOnline: true
         };
         this.engine.saveStorage();
         this.syncAuthScreen();
@@ -1162,20 +1265,20 @@
           }
         }
 
-        // Listen for incoming call alert chat messages while on active hire
         if (this.assignedRequest?.requestId) {
           window.fbSync?.listenChat?.(this.assignedRequest.requestId, (msgs) => {
             const arr = Object.values(msgs || {});
             const last = arr[arr.length - 1];
             if (last && last.sender === 'PASSENGER' && String(last.text || '').includes('Call Request') && (now - Number(last.time || 0)) < 12000) {
               this.startHireRingtone();
-              this.showToast('📞 මගියාගෙන් Call Alert එකක්!', 'fa-phone-volume text-sky-400');
+              this.showToast('මගියාගෙන් Call Alert එකක්!', 'fa-phone-volume text-sky-400');
               setTimeout(() => { if (!this.pendingHireRequest) this.stopHireRingtone(); }, 2500);
             }
           });
         }
 
         this.updateRequestsBadge();
+        this.syncFloatingBubble();
         if (!this.engine.settings.isOnline || this.workflowStage !== 'IDLE' || this.engine.trip.active) return;
 
         Object.entries(allReqs).forEach(([reqId, req]) => {
@@ -1190,7 +1293,7 @@
 
           const pickup = req.pickup && typeof req.pickup.lat === 'number' && typeof req.pickup.lng === 'number'
             ? req.pickup
-            : { lat: this.currentCoords[0], lng: this.currentCoords[1], label: 'මගියා සිටින තැන (A)' };
+            : { lat: this.currentCoords[0], lng: this.currentCoords[1], label: 'මගියා සිටින තැන' };
 
           const item = {
             requestId: reqId,
@@ -1209,6 +1312,7 @@
 
           this.requestsQueue.unshift(item);
           this.updateRequestsBadge();
+          this.syncFloatingBubble();
 
           if (!this.pendingHireRequest) {
             this.presentHireRequest(item);
@@ -1226,6 +1330,7 @@
           driverUid: dUid,
           email: this.engine.settings.email || '',
           phone: this.engine.settings.phone || '',
+          photoDataUrl: this.engine.settings.photoDataUrl || this.defaultAvatar,
           driverId: this.engine.settings.driverId,
           driverName: this.engine.settings.driverName,
           vehicleType: v.id,
@@ -1242,6 +1347,22 @@
         };
         window.fbSync.pushDriverState(this.engine.settings.driverId, payload);
         window.fbSync.saveDriverProfile(dUid, payload);
+
+        if (this.assignedRequest?.requestId) {
+          const distToPickup = this.getDistanceToPickupKm(this.assignedRequest);
+          const etaMin = distToPickup !== null ? Math.max(1, Math.round((distToPickup / 28) * 60)) : 1;
+          window.fbSync.updateHireRequest(this.assignedRequest.requestId, {
+            driverLat: this.currentCoords[0],
+            driverLng: this.currentCoords[1],
+            driverDistToPickupKm: distToPickup,
+            driverEtaMin: etaMin,
+            driverName: this.engine.settings.driverName,
+            driverPhone: this.engine.settings.phone,
+            driverPhoto: this.engine.settings.photoDataUrl || this.defaultAvatar,
+            vehicleLabel: `${v.siName} (${v.enName})`,
+            plateNumber: this.engine.settings.driverId
+          });
+        }
       }
 
       toggleLiveOnlineStatus() {
@@ -1254,12 +1375,13 @@
         this.engine.saveStorage();
         this.updateHeaderAndTariffUI();
         this.updateMeterUI();
+        this.syncFloatingBubble();
         this.pushDriverLiveUpdate();
         if (this.engine.settings.isOnline) {
           this.renderPeakZones();
           this.forceRefreshRequests();
         }
-        this.showToast(this.engine.settings.isOnline ? 'ONLINE (Peak Zones පෙන්වයි)' : 'OFFLINE');
+        this.showToast(this.engine.settings.isOnline ? 'ONLINE • නව හයර් සඳහා සූදානම්' : 'OFFLINE');
       }
 
       getDistanceToPickupKm(req) {
@@ -1278,23 +1400,23 @@
         document.getElementById('reqPassengerUidBadge').textContent = req.passengerUid || 'PAS-DEFAULT';
         document.getElementById('reqToPickupDistBadge').textContent = `මගියාට දුර: ${distStr}`;
         document.getElementById('reqEstFareBadge').textContent = `ලැබෙන මුදල: Rs. ${Number(req.totalFare || 0)}`;
-        document.getElementById('reqPassengerLocLabel').textContent = req.pickup?.label || 'මගියා සිටින තැන (A)';
-        document.getElementById('reqDropLabel').textContent = req.drop?.label || 'යන තැන (B)';
+        document.getElementById('reqPassengerLocLabel').textContent = req.pickup?.label || 'මගියා සිටින තැන';
+        document.getElementById('reqDropLabel').textContent = req.drop?.label || 'යන තැන';
         document.getElementById('reqTripDistLabel').textContent = `${Number(req.distanceKm || 0).toFixed(2)} km`;
         document.getElementById('passengerRequestCard').classList.remove('hidden');
 
         document.getElementById('popupCountdownText').textContent = remText;
         document.getElementById('popupReqIdText').textContent = `${req.requestId} • ${req.passengerUid || 'PAS-DEFAULT'}`;
-        document.getElementById('popupPickupLoc').textContent = req.pickup?.label || 'මගියා සිටින තැන (A)';
-        document.getElementById('popupDropLabel').textContent = req.drop?.label || 'යන තැන (B)';
+        document.getElementById('popupPickupLoc').textContent = req.pickup?.label || 'මගියා සිටින තැන';
+        document.getElementById('popupDropLabel').textContent = req.drop?.label || 'යන තැන';
         document.getElementById('popupToPickupDist').textContent = distStr;
         document.getElementById('popupTripDist').textContent = `${Number(req.distanceKm || 0).toFixed(2)} km`;
         document.getElementById('popupFare').textContent = `Rs. ${Number(req.totalFare || 0)}`;
         document.getElementById('incomingRequestPopup').classList.remove('hidden');
 
-        document.getElementById('passengerPickupInfoSi').textContent = `මගියා (A): ${req.pickup?.label || '--'} • දුර: ${distStr}`;
+        document.getElementById('passengerPickupInfoSi').textContent = `මගියා: ${req.pickup?.label || '--'} • දුර: ${distStr}`;
         this.startHireRingtone();
-        this.triggerSystemNotification('නව හයර් ඉල්ලුමක් ආවා!', `${req.pickup?.label || 'A'} → ${req.drop?.label || 'B'} • Rs.${req.totalFare || 0}`);
+        this.triggerSystemNotification('නව හයර් ඉල්ලුමක් ආවා!', `${req.pickup?.label || 'Pickup'} → ${req.drop?.label || 'Drop'} • Rs.${req.totalFare || 0}`);
         this.syncMapVisuals();
       }
 
@@ -1314,7 +1436,7 @@
         document.getElementById('incomingRequestPopup').classList.add('hidden');
         this.pendingHireRequest = null;
         document.getElementById('passengerRequestCard').classList.add('hidden');
-        document.getElementById('passengerPickupInfoSi').textContent = 'මගියා (A): -- • දුර: -- km';
+        document.getElementById('passengerPickupInfoSi').textContent = 'මගියා: -- • දුර: -- km';
         this.syncMapVisuals();
       }
 
@@ -1332,9 +1454,9 @@
               <span class="text-cyan-300 font-mono">${r.passengerUid} (${r.requestId})</span>
               <span class="text-amber-300 font-mono">${this.fmtMMSS(this.getRemainingSec(r))}</span>
             </div>
-            <div class="text-[11px] text-emerald-300">මගියා (A): ${r.pickup?.label || '--'}</div>
+            <div class="text-[11px] text-emerald-300">මගියා: ${r.pickup?.label || '--'}</div>
             <div class="text-[11px] text-sky-300">මගියාට දුර: ${this.getDistanceToPickupKm(r) ?? '--'} km • ගමන් දුර: ${r.distanceKm} km • Rs. ${r.totalFare}</div>
-            <div class="text-[11px] text-amber-300">යන තැන (B): ${r.drop?.label || '--'}</div>
+            <div class="text-[11px] text-amber-300">යන තැන: ${r.drop?.label || '--'}</div>
             <button type="button" onclick="app.acceptRequestById('${r.requestId}')" class="w-full py-2 rounded-lg bg-emerald-500 text-cockpit-950 font-extrabold text-xs cursor-pointer mt-1">භාරගන්න • Accept</button>
           </div>
         `).join('') : `<div class="text-center py-6 text-xs text-slate-400">Requests නොමැත.</div>`;
@@ -1363,6 +1485,9 @@
           driverId: this.engine.settings.driverId,
           driverUid: this.engine.settings.driverUid || 'DRV-DEFAULT',
           driverName: this.engine.settings.driverName,
+          driverPhone: this.engine.settings.phone || '',
+          driverPhoto: this.engine.settings.photoDataUrl || this.defaultAvatar,
+          vehicleType: v.id,
           plateNumber: this.engine.settings.driverId,
           vehicleLabel: `${v.siName} (${v.enName})`,
           driverLat: this.currentCoords[0],
@@ -1397,9 +1522,9 @@
         this.pushDriverLiveUpdate();
         this.updateRequestsBadge();
         this.updateMeterUI();
+        this.syncFloatingBubble();
         await this.syncMapVisuals();
-        this.openPhoneNavigation();
-        this.showToast(`භාරගත්තා! මගියා ඉන්න තැනට පාර පෙන්වයි`);
+        this.showToast(`භාරගත්තා! මගියා ඉන්න තැනට මාර්ගය පෙන්වයි`);
       }
 
       setChatCallEnabled(enabled) {
@@ -1464,15 +1589,14 @@
           window.fbSync.updateHireRequest(req.requestId, { status: 'ON_TRIP', meterOn: true });
         }
         await this.syncMapVisuals();
-        this.openPhoneNavigation();
-        this.showToast('මගියාගේ පාර ඉවත් කර ගමනාන්තයේ පාර පෙන්වයි');
+        this.showToast('මීටරය ON • ගමනාන්තය වෙත යමින්');
       }
 
       initLeafletMap() {
         this.leafletMap = L.map('map').setView(this.currentCoords, 15);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
-          attribution: '&copy; OpenStreetMap • සිංහල මාර්ග සිතියම'
+          attribution: '&copy; OpenStreetMap'
         }).addTo(this.leafletMap);
       }
 
@@ -1551,7 +1675,7 @@
             this.pickupMarker.setLatLng(pLatLng);
           }
           const dPickup = this.getDistanceToPickupKm(activeReq);
-          this.pickupMarker.bindPopup(`<b>මගියා සිටින තැන (A)</b><br>${activeReq.pickup.label || ''}<br>දුර: ${dPickup ?? '--'} km`);
+          this.pickupMarker.bindPopup(`<b>මගියා සිටින තැන</b><br>${activeReq.pickup.label || ''}<br>දුර: ${dPickup ?? '--'} km`);
 
           if (this.workflowStage === 'ON_TRIP' && activeReq.drop && typeof activeReq.drop.lat === 'number') {
             await this.drawOsrmRoadLine([lat, lng], [activeReq.drop.lat, activeReq.drop.lng], '#f59e0b');
@@ -1572,7 +1696,7 @@
           } else {
             this.dropMarker.setLatLng(dLatLng);
           }
-          this.dropMarker.bindPopup(`<b>යන තැන (B)</b><br>${activeReq.drop.label || ''}`);
+          this.dropMarker.bindPopup(`<b>යන තැන</b><br>${activeReq.drop.label || ''}`);
         } else if (this.dropMarker) {
           this.leafletMap.removeLayer(this.dropMarker);
           this.dropMarker = null;
@@ -1588,6 +1712,7 @@
             const snapped = await this.snapCoordToRoad(pos.coords.latitude, pos.coords.longitude);
             this.currentRoadName = snapped.roadName;
             this.handleNewPos(snapped.lat, snapped.lng, pos.coords.speed ? pos.coords.speed * 3.6 : null);
+            this.pushDriverLiveUpdate();
           }, () => {}, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
         }
       }
@@ -1633,6 +1758,16 @@
           const tStr = this.fmtMMSS(rem);
           document.getElementById('reqTimerBadge').textContent = tStr;
           document.getElementById('popupCountdownText').textContent = tStr;
+        }
+        if (this.workflowStage === 'EN_ROUTE_PICKUP' && this.assignedRequest?.requestId && window.fbSync) {
+          const dPickup = this.getDistanceToPickupKm(this.assignedRequest);
+          const etaMin = dPickup !== null ? Math.max(1, Math.round((dPickup / 28) * 60)) : 1;
+          window.fbSync.updateHireRequest(this.assignedRequest.requestId, {
+            driverLat: this.currentCoords[0],
+            driverLng: this.currentCoords[1],
+            driverDistToPickupKm: dPickup,
+            driverEtaMin: etaMin
+          });
         }
         if (this.engine.trip.active) {
           if (this.engine.trip.isDriverHold) {
@@ -1747,6 +1882,7 @@
         this.syncMapVisuals();
         this.updateDailyUI();
         this.updateMeterUI();
+        this.syncFloatingBubble();
         this.pushDriverLiveUpdate();
 
         document.getElementById('receiptTripId').textContent = `#${completed.tripId}`;
@@ -1774,6 +1910,7 @@
         document.getElementById('btnPickedUpStartMeter').classList.toggle('hidden', t.active || this.workflowStage !== 'EN_ROUTE_PICKUP');
         document.getElementById('btnStartHire').classList.toggle('hidden', t.active || this.workflowStage === 'EN_ROUTE_PICKUP');
         document.getElementById('activeHireControls').classList.toggle('hidden', !t.active);
+        document.getElementById('activeHireControls').classList.toggle('grid', t.active);
 
         const dot = document.getElementById('hireStatusDot'), txt = document.getElementById('hireStatusText');
         if (t.active) {
