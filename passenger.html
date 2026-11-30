@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070d19" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="LankaPassenger" />
   <title>LankaPassenger • Cash Ride Booking</title>
@@ -23,30 +24,43 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Sinhala", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.45; }
-    .app { max-width: 520px; margin: 0 auto; padding: 12px 12px 36px; }
+    .app { max-width: 540px; margin: 0 auto; padding: 12px 12px 44px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; margin-bottom: 10px; }
-    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .brand-icon { width: 40px; height: 40px; border-radius: 12px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
     .brand-icon img { width: 100%; height: 100%; object-fit: cover; }
-    .brand-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .pill-cash { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
-    .uid-pill { font-family: monospace; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(56, 189, 248, 0.15); color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .brand-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .pill-cash { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .uid-pill { font-family: monospace; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(56, 189, 248, 0.15); color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.35); }
     .sub-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 2px; }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; }
     .dot.offline { background: var(--red); }
-    .btn-icon { width: 38px; height: 38px; border-radius: 50%; background: var(--card); border: 1px solid var(--emerald); color: var(--text); cursor: pointer; overflow: hidden; display: grid; place-items: center; }
+    .btn-icon { width: 36px; height: 36px; border-radius: 50%; background: var(--card); border: 1px solid var(--emerald); color: var(--text); cursor: pointer; overflow: hidden; display: grid; place-items: center; flex-shrink: 0; }
     .btn-icon img { width: 100%; height: 100%; object-fit: cover; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; position: relative; }
     .card-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .loc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .loc-row:last-child { margin-bottom: 0; }
+    .loc-block { position: relative; margin-bottom: 9px; }
+    .loc-block:last-child { margin-bottom: 0; }
+    .loc-row { display: flex; align-items: center; gap: 7px; }
     .badge-a, .badge-b { width: 26px; height: 26px; border-radius: 50%; font-size: 12px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
     .badge-a { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.45); }
     .badge-b { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.45); }
     .loc-input { width: 100%; flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 9px 10px; color: var(--text); font-size: 12.5px; outline: none; }
-    .btn-mini { background: var(--card-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px 11px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-    .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; }
-    #map { width: 100%; height: 265px; z-index: 1; }
+    .loc-input:focus { border-color: var(--emerald); }
+    .suggest-box { position: absolute; left: 33px; right: 0; top: 42px; background: #0b1324; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; max-height: 220px; overflow-y: auto; z-index: 950; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65); display: none; }
+    .suggest-box.show { display: block; }
+    .suggest-item { padding: 9px 11px; border-bottom: 1px solid rgba(148, 163, 184, 0.1); cursor: pointer; font-size: 12px; }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover { background: rgba(16, 185, 129, 0.14); }
+    .suggest-title { font-weight: 700; color: #f8fafc; }
+    .suggest-sub { font-size: 10.5px; color: #94a3b8; margin-top: 1px; }
+    .btn-mini { background: var(--card-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; position: relative; }
+    #map { width: 100%; height: 275px; z-index: 1; }
+    .map-mode-bar { display: flex; gap: 6px; padding: 7px 10px; background: #0c1526; border-top: 1px solid var(--border); align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 11px; }
+    .mode-pill { padding: 4px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-weight: 700; cursor: pointer; font-size: 11px; }
+    .mode-pill.active-a { border-color: #34d399; background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .mode-pill.active-b { border-color: #fbbf24; background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .map-footer-si { padding: 7px 10px; font-size: 11px; color: #cbd5e1; background: #0b1322; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .vehicles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
     .veh-btn { background: var(--surface); border: 1.5px solid var(--border); border-radius: 13px; padding: 9px 6px; color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -75,11 +89,12 @@
     .status-badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .status-badge.accepted { background: rgba(16, 185, 129, 0.2); color: #34d399; }
     .btn-cancel-req { margin-top: 8px; width: 100%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; border-radius: 11px; padding: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .hist-item { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 10px; margin-bottom: 8px; font-size: 12px; }
+    .hist-map { width: 100%; height: 140px; border-radius: 10px; margin-top: 8px; overflow: hidden; border: 1px solid var(--border); }
 
-    /* Auth & Profile Modals */
     .overlay-modal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.9); z-index: 2500; display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto; }
     .overlay-modal.hidden { display: none; }
-    .modal-box { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
+    .modal-box { width: 100%; max-width: 460px; max-height: 88vh; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
     .modal-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
     .field-group { margin-bottom: 9px; }
     .field-label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
@@ -160,6 +175,10 @@
       sendChat(reqId, msg) {
         if (!reqId) return;
         push(ref(db, `hire_chats/${reqId}`), msg).catch(() => {});
+      },
+      savePassengerTripHistory(uid, trip) {
+        if (!uid || !trip?.tripId) return Promise.resolve();
+        return set(ref(db, `passenger_history/${uid}/${trip.tripId}`), trip).catch(() => {});
       }
     };
   </script>
@@ -221,7 +240,7 @@
     </div>
   </div>
 
-  <!-- Passenger Profile Modal -->
+  <!-- Passenger Profile & History Modal -->
   <div class="overlay-modal hidden" id="pProfileModal">
     <div class="modal-box">
       <div class="modal-title">
@@ -240,8 +259,21 @@
         <label class="field-label">Profile Photo වෙනස් කරන්න</label>
         <input type="file" accept="image/*" id="pChangePhotoInput" class="loc-input" />
       </div>
-      <button type="button" class="btn-secondary" id="btnPNotifPerm">Notification Alert අවසරය</button>
+      <button type="button" class="btn-primary" id="btnInstallPassengerApp">📲 Chrome / Phone හි App Install කරන්න</button>
+      <button type="button" class="btn-secondary" id="btnOpenPHistory">📜 ගමන් ඉතිහාසය (Trip History)</button>
+      <button type="button" class="btn-secondary" id="btnPNotifPerm">🔔 Notification Alert අවසරය</button>
       <button type="button" class="btn-danger" id="btnPLogout">Logout</button>
+    </div>
+  </div>
+
+  <!-- Passenger Trip History Modal -->
+  <div class="overlay-modal hidden" id="pHistoryModal">
+    <div class="modal-box">
+      <div class="modal-title">
+        <span>මගේ ගමන් ඉතිහාසය (History)</span>
+        <button type="button" class="btn-mini" id="btnClosePHistory">Close</button>
+      </div>
+      <div id="pHistoryList"></div>
     </div>
   </div>
 
@@ -261,8 +293,9 @@
           </div>
         </div>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button type="button" class="btn-mini" id="btnLocateTop">📍</button>
+      <div style="display:flex; gap:5px; align-items:center;">
+        <button type="button" class="btn-mini" id="btnTopHistory" title="History">📜</button>
+        <button type="button" class="btn-mini" id="btnLocateTop" title="GPS">📍</button>
         <button type="button" class="btn-icon" id="btnOpenPProfile" title="Profile">
           <img id="pHeaderAvatar" alt="Profile" />
         </button>
@@ -271,6 +304,14 @@
 
     <section class="map-card">
       <div id="map"></div>
+      <div class="map-mode-bar">
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span style="color:#94a3b8;">Map Tap:</span>
+          <button type="button" class="mode-pill active-a" id="btnTapModeA">A (Pickup)</button>
+          <button type="button" class="mode-pill" id="btnTapModeB">B (Drop)</button>
+        </div>
+        <span style="color:#38bdf8; font-size:10.5px;">Map එකේ ඕනෑම තැනක් ඔබන්න</span>
+      </div>
       <div class="map-footer-si">
         <span id="mapRoadInfoSi">ප්‍රධාන මාර්ග ඔස්සේ ගමන් මාර්ගය</span>
         <span id="mapPickupDistSi" style="color:#34d399; font-weight:700;">මගියා සිටින තැන: --</span>
@@ -279,19 +320,27 @@
 
     <section class="card">
       <div class="card-label">
-        <span>ස්ථාන • GPS / සිටින තැන (A) &amp; යන තැන (B)</span>
-        <span style="color:#34d399;">පාර ඔස්සේ ගමන් මාර්ගය</span>
+        <span>ස්ථාන • ගමක්, පාසලක් හෝ ඕනෑම තැනක් Search කරන්න</span>
+        <span style="color:#34d399;">Google Place Search</span>
       </div>
-      <div class="loc-row">
-        <span class="badge-a">A</span>
-        <input type="text" class="loc-input" id="pickupInput" placeholder="GPS ඔබන්න හෝ සිටින තැන type කරන්න" />
-        <button type="button" class="btn-mini" id="btnUseGps">GPS</button>
-        <button type="button" class="btn-mini" id="btnFindPickup">A සොයන්න</button>
+
+      <div class="loc-block">
+        <div class="loc-row">
+          <span class="badge-a">A</span>
+          <input type="text" class="loc-input" id="pickupInput" autocomplete="off" placeholder="සිටින තැන (ගම / පාසල / නගරය) type කරන්න..." />
+          <button type="button" class="btn-mini" id="btnUseGps">GPS</button>
+          <button type="button" class="btn-mini" id="btnFindPickup">A සොයන්න</button>
+        </div>
+        <div class="suggest-box" id="pickupSuggestBox"></div>
       </div>
-      <div class="loc-row">
-        <span class="badge-b">B</span>
-        <input type="text" class="loc-input" id="dropInput" placeholder="යන්න ඕනෑ තැන type කරන්න" />
-        <button type="button" class="btn-mini" id="btnFindDrop">B සොයන්න</button>
+
+      <div class="loc-block">
+        <div class="loc-row">
+          <span class="badge-b">B</span>
+          <input type="text" class="loc-input" id="dropInput" autocomplete="off" placeholder="යන්න ඕනෑ තැන (ගම / පාසල / කඩය) type කරන්න..." />
+          <button type="button" class="btn-mini" id="btnFindDrop">B සොයන්න</button>
+        </div>
+        <div class="suggest-box" id="dropSuggestBox"></div>
       </div>
     </section>
 
@@ -333,7 +382,7 @@
       <div style="font-size:12.5px; color:#cbd5e1;" id="reqSummaryText"></div>
       <div id="pConnectControls" style="display:none; gap:8px; margin-top:8px;">
         <button type="button" class="btn-mini" style="flex:1; background:rgba(16,185,129,0.2); color:#34d399;" id="btnPOpenChat">💬 App Chat</button>
-        <a id="btnPCallLink" href="#" class="btn-mini" style="flex:1; text-align:center; text-decoration:none; background:rgba(56,189,248,0.2); color:#38bdf8;">📞 App Call</a>
+        <button type="button" class="btn-mini" style="flex:1; background:rgba(56,189,248,0.2); color:#38bdf8;" id="btnPCallTrigger">📞 App Call</button>
       </div>
       <div id="pChatPanel" style="display:none; margin-top:8px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:8px;">
         <div id="pChatMsgs" style="max-height:130px; overflow-y:auto; font-size:12px; margin-bottom:6px;"></div>
@@ -379,6 +428,29 @@
       document.getElementById("pHeaderAvatar").src = pIconUrl;
       document.getElementById("pModalAvatar").src = pIconUrl;
 
+      // PWA Manifest + Service Worker for Chrome install
+      let deferredInstallPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+      });
+
+      try {
+        const manifest = {
+          name: "LankaPassenger Cash Ride",
+          short_name: "LankaPassenger",
+          start_url: "./",
+          display: "standalone",
+          background_color: "#070d19",
+          theme_color: "#070d19",
+          icons: [{ src: pIconUrl, sizes: "192x192", type: "image/svg+xml" }]
+        };
+        const mLink = document.createElement("link");
+        mLink.rel = "manifest";
+        mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/json" }));
+        document.head.appendChild(mLink);
+      } catch (_) {}
+
       if ("serviceWorker" in navigator) {
         const swCode = `
           self.addEventListener("install", e => self.skipWaiting());
@@ -405,7 +477,14 @@
         return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
       }
 
+      function fmtDuration(startIso, endIso) {
+        if (!startIso) return "--";
+        const diffSec = Math.max(1, Math.round(((endIso ? new Date(endIso).getTime() : Date.now()) - new Date(startIso).getTime()) / 1000));
+        return fmtMMSS(diffSec);
+      }
+
       const savedProfile = JSON.parse(localStorage.getItem("lp_passenger_profile") || "{}");
+      const savedHistory = JSON.parse(localStorage.getItem("lp_passenger_history") || "[]");
 
       const state = {
         isLoggedIn: Boolean(savedProfile.isLoggedIn),
@@ -417,15 +496,20 @@
         password: savedProfile.password || "",
         photoDataUrl: savedProfile.photoDataUrl || pIconUrl,
         vehicle: "tuk",
+        tapMode: "B",
         pickup: null,
         drop: null,
+        routeCoords: [],
         roadDistanceKm: null,
         totalFare: null,
         activeRequestId: null,
+        activeRequestStartedAt: null,
+        assignedDriverPhone: "",
         requestDeadlineMs: null,
         requestAutoCutTimer: null,
         driversMap: {},
         matchedDrivers: [],
+        history: Array.isArray(savedHistory) ? savedHistory : [],
         pendingReg: null,
         pendingOtp: ""
       };
@@ -433,6 +517,8 @@
       const headerPassengerUid = document.getElementById("headerPassengerUid");
       const pickupInput = document.getElementById("pickupInput");
       const dropInput = document.getElementById("dropInput");
+      const pickupSuggestBox = document.getElementById("pickupSuggestBox");
+      const dropSuggestBox = document.getElementById("dropSuggestBox");
       const selectedVehicleLabel = document.getElementById("selectedVehicleLabel");
       const nearbyDriversList = document.getElementById("nearbyDriversList");
       const driverStatusDot = document.getElementById("driverStatusDot");
@@ -470,12 +556,26 @@
         }));
       }
 
+      function persistHistory() {
+        localStorage.setItem("lp_passenger_history", JSON.stringify(state.history.slice(0, 50)));
+      }
+
       function syncPassengerHeaderAndAuth() {
         headerPassengerUid.textContent = state.passengerUid;
         document.getElementById("pHeaderAvatar").src = state.photoDataUrl || pIconUrl;
         document.getElementById("pModalAvatar").src = state.photoDataUrl || pIconUrl;
         document.getElementById("pAuthModal").classList.toggle("hidden", state.isLoggedIn);
       }
+
+      document.getElementById("btnInstallPassengerApp").addEventListener("click", async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice.catch(() => {});
+          deferredInstallPrompt = null;
+        } else {
+          showToast("Chrome Menu (⋮) → 'Add to Home screen' / 'Install app' ඔබන්න");
+        }
+      });
 
       document.getElementById("btnTogglePAuthMode").addEventListener("click", () => {
         const regForm = document.getElementById("pRegisterForm");
@@ -564,6 +664,52 @@
       });
       document.getElementById("btnClosePProfile").addEventListener("click", () => document.getElementById("pProfileModal").classList.add("hidden"));
 
+      function renderPassengerHistoryModal() {
+        const container = document.getElementById("pHistoryList");
+        if (!state.history.length) {
+          container.innerHTML = `<div style="text-align:center; padding:18px; color:var(--muted);">ගමන් වාර්තා තවම නැත.</div>`;
+        } else {
+          container.innerHTML = state.history.map((h, idx) => `
+            <div class="hist-item">
+              <div style="display:flex; justify-content:space-between; font-weight:800;">
+                <span>#${h.tripId || h.requestId || "TRIP"}</span>
+                <span style="color:#34d399;">Rs. ${Number(h.totalFare || 0).toFixed(2)}</span>
+              </div>
+              <div style="color:#cbd5e1; margin-top:3px;"><b>පටන් ගත් තැන:</b> ${h.pickupLabel || "--"}</div>
+              <div style="color:#fbbf24;"><b>අවසන් කළ තැන:</b> ${h.dropLabel || "--"}</div>
+              <div style="color:var(--muted); margin-top:3px;">
+                දුර: <b>${Number(h.distanceKm || 0).toFixed(2)} km</b> •
+                කාලය: <b>${h.durationStr || "--"}</b> •
+                ${h.dateStr || ""} ${h.timeStr || ""}
+              </div>
+              <div class="hist-map" id="phistMap_${idx}"></div>
+            </div>
+          `).join("");
+        }
+        document.getElementById("pHistoryModal").classList.remove("hidden");
+        setTimeout(() => {
+          state.history.forEach((h, idx) => {
+            const el = document.getElementById(`phistMap_${idx}`);
+            if (!el || typeof L === "undefined") return;
+            const a = h.pickupCoords || [6.7875, 79.9698];
+            const b = h.dropCoords || a;
+            const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(a, 13);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(m);
+            L.circleMarker(a, { radius: 5, color: "#10b981", fillOpacity: 1 }).addTo(m);
+            L.circleMarker(b, { radius: 5, color: "#f59e0b", fillOpacity: 1 }).addTo(m);
+            const line = L.polyline(Array.isArray(h.routeCoords) && h.routeCoords.length > 1 ? h.routeCoords : [a, b], { color: "#10b981", weight: 3 }).addTo(m);
+            m.fitBounds(line.getBounds(), { padding: [12, 12] });
+          });
+        }, 120);
+      }
+
+      document.getElementById("btnOpenPHistory").addEventListener("click", () => {
+        document.getElementById("pProfileModal").classList.add("hidden");
+        renderPassengerHistoryModal();
+      });
+      document.getElementById("btnTopHistory").addEventListener("click", renderPassengerHistoryModal);
+      document.getElementById("btnClosePHistory").addEventListener("click", () => document.getElementById("pHistoryModal").classList.add("hidden"));
+
       document.getElementById("pChangePhotoInput").addEventListener("change", (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
@@ -615,17 +761,110 @@
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
       let markerA = null, markerB = null, roadRouteLayer = null;
 
-      async function geocodePlace(query) {
+      document.getElementById("btnTapModeA").addEventListener("click", () => {
+        state.tapMode = "A";
+        document.getElementById("btnTapModeA").className = "mode-pill active-a";
+        document.getElementById("btnTapModeB").className = "mode-pill";
+      });
+      document.getElementById("btnTapModeB").addEventListener("click", () => {
+        state.tapMode = "B";
+        document.getElementById("btnTapModeB").className = "mode-pill active-b";
+        document.getElementById("btnTapModeA").className = "mode-pill";
+      });
+
+      map.on("click", async (e) => {
+        const snapped = await snapToNearestRoad(e.latlng.lat, e.latlng.lng);
+        setPoint(state.tapMode, snapped.lat, snapped.lng, `${snapped.roadName} (${snapped.lat.toFixed(4)}, ${snapped.lng.toFixed(4)})`);
+      });
+
+      // Google-like multi-place search (villages, schools, temples, small POIs)
+      async function searchPlacesList(query) {
         const trimmed = (query || "").trim();
-        if (!trimmed) return null;
-        const q = encodeURIComponent(`${trimmed}, Sri Lanka`);
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          const snapped = await snapToNearestRoad(parseFloat(data[0].lat), parseFloat(data[0].lon));
-          return { lat: snapped.lat, lng: snapped.lng, label: trimmed };
+        if (trimmed.length < 2) return [];
+        const bias = map.getCenter();
+        const results = [];
+        try {
+          const viewbox = `${(bias.lng - 0.5).toFixed(4)},${(bias.lat + 0.4).toFixed(4)},${(bias.lng + 0.5).toFixed(4)},${(bias.lat - 0.4).toFixed(4)}`;
+          const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&namedetails=1&limit=7&countrycodes=lk&viewbox=${encodeURIComponent(viewbox)}&q=${encodeURIComponent(trimmed)}`;
+          const res = await fetch(url, { headers: { "Accept-Language": "si,en" } });
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            data.forEach((item) => {
+              const nameSi = item.namedetails?.["name:si"] || item.namedetails?.name || item.display_name.split(",")[0];
+              const nameEn = item.namedetails?.["name:en"] || "";
+              const title = nameEn && nameEn !== nameSi ? `${nameSi} (${nameEn})` : nameSi;
+              results.push({
+                title,
+                subtitle: item.display_name,
+                lat: parseFloat(item.lat),
+                lng: parseFloat(item.lon)
+              });
+            });
+          }
+        } catch (_) {}
+
+        if (results.length < 3) {
+          try {
+            const pUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed + " Sri Lanka")}&lat=${bias.lat}&lon=${bias.lng}&limit=6`;
+            const pRes = await fetch(pUrl);
+            const pJson = await pRes.json();
+            if (Array.isArray(pJson?.features)) {
+              pJson.features.forEach((f) => {
+                const coords = f.geometry?.coordinates;
+                const props = f.properties || {};
+                if (!coords || coords.length < 2) return;
+                const name = props.name || trimmed;
+                const sub = [props.street, props.city || props.county || props.state, "Sri Lanka"].filter(Boolean).join(", ");
+                if (!results.some(r => Math.abs(r.lat - coords[1]) < 0.0005 && Math.abs(r.lng - coords[0]) < 0.0005)) {
+                  results.push({ title: name, subtitle: sub, lat: coords[1], lng: coords[0] });
+                }
+              });
+            }
+          } catch (_) {}
         }
-        return null;
+        return results;
+      }
+
+      function attachAutocomplete(inputEl, boxEl, pointType) {
+        let deb = null;
+        inputEl.addEventListener("input", () => {
+          clearTimeout(deb);
+          const q = inputEl.value.trim();
+          if (q.length < 2) { boxEl.classList.remove("show"); return; }
+          deb = setTimeout(async () => {
+            const list = await searchPlacesList(q);
+            if (!list.length) { boxEl.classList.remove("show"); return; }
+            boxEl.innerHTML = list.map((it, i) => `
+              <div class="suggest-item" data-idx="${i}">
+                <div class="suggest-title">${it.title}</div>
+                <div class="suggest-sub">${it.subtitle}</div>
+              </div>
+            `).join("");
+            boxEl.classList.add("show");
+            boxEl.querySelectorAll(".suggest-item").forEach((el) => {
+              el.addEventListener("click", async () => {
+                const chosen = list[Number(el.dataset.idx)];
+                boxEl.classList.remove("show");
+                const snapped = await snapToNearestRoad(chosen.lat, chosen.lng);
+                map.setView([snapped.lat, snapped.lng], 15);
+                setPoint(pointType, snapped.lat, snapped.lng, chosen.title);
+              });
+            });
+          }, 260);
+        });
+        document.addEventListener("click", (ev) => {
+          if (!boxEl.contains(ev.target) && ev.target !== inputEl) boxEl.classList.remove("show");
+        });
+      }
+
+      attachAutocomplete(pickupInput, pickupSuggestBox, "A");
+      attachAutocomplete(dropInput, dropSuggestBox, "B");
+
+      async function geocodePlace(query) {
+        const list = await searchPlacesList(query);
+        if (!list.length) return null;
+        const snapped = await snapToNearestRoad(list[0].lat, list[0].lng);
+        return { lat: snapped.lat, lng: snapped.lng, label: list[0].title || query };
       }
 
       async function drawRoadRoute(a, b) {
@@ -636,14 +875,17 @@
           const json = await res.json();
           if (json.code === "Ok" && json.routes?.[0]) {
             const route = json.routes[0];
-            roadRouteLayer = L.polyline(route.geometry.coordinates.map(c => [c[1], c[0]]), { color: "#10b981", weight: 5 }).addTo(map);
+            const latLngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
+            state.routeCoords = latLngs;
+            roadRouteLayer = L.polyline(latLngs, { color: "#10b981", weight: 5 }).addTo(map);
             map.fitBounds(roadRouteLayer.getBounds(), { padding: [24, 24] });
             mapRoadInfoSi.textContent = `මාර්ගය: ${route.legs?.[0]?.summary || "ප්‍රධාන මාර්ගය"}`;
             return Number((route.distance / 1000).toFixed(2));
           }
         } catch (_) {}
         const fb = Math.max(0.2, Number((haversineKm(a.lat, a.lng, b.lat, b.lng) * 1.25).toFixed(2)));
-        roadRouteLayer = L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: "#10b981", weight: 4 }).addTo(map);
+        state.routeCoords = [[a.lat, a.lng], [b.lat, b.lng]];
+        roadRouteLayer = L.polyline(state.routeCoords, { color: "#10b981", weight: 4 }).addTo(map);
         return fb;
       }
 
@@ -677,12 +919,16 @@
       document.getElementById("btnUseGps").addEventListener("click", fetchGpsLocation);
       document.getElementById("btnLocateTop").addEventListener("click", fetchGpsLocation);
       document.getElementById("btnFindPickup").addEventListener("click", async () => {
+        pickupSuggestBox.classList.remove("show");
         const f = await geocodePlace(pickupInput.value);
         if (f) { map.setView([f.lat, f.lng], 15); setPoint("A", f.lat, f.lng, f.label); }
+        else showToast("ස්ථානය හමු නොවීය; වෙනත් නමක් උත්සාහ කරන්න");
       });
       document.getElementById("btnFindDrop").addEventListener("click", async () => {
+        dropSuggestBox.classList.remove("show");
         const f = await geocodePlace(dropInput.value);
         if (f) { map.setView([f.lat, f.lng], 15); setPoint("B", f.lat, f.lng, f.label); }
+        else showToast("ස්ථානය හමු නොවීය; වෙනත් නමක් උත්සාහ කරන්න");
       });
 
       document.querySelectorAll(".veh-btn").forEach((btn) => {
@@ -766,6 +1012,30 @@
         }, 1000);
       }
 
+      function recordPassengerHistory(data, payloadSnapshot) {
+        const tripId = data.tripId || data.requestId || state.activeRequestId;
+        if (!tripId || state.history.some(x => x.tripId === tripId)) return;
+        const nowObj = new Date();
+        const entry = {
+          tripId,
+          requestId: state.activeRequestId,
+          pickupLabel: state.pickup?.label || payloadSnapshot?.pickup?.label || "--",
+          dropLabel: state.drop?.label || payloadSnapshot?.drop?.label || "--",
+          pickupCoords: state.pickup ? [state.pickup.lat, state.pickup.lng] : null,
+          dropCoords: state.drop ? [state.drop.lat, state.drop.lng] : null,
+          routeCoords: state.routeCoords.length ? state.routeCoords : null,
+          distanceKm: Number(data.liveDistanceKm || data.distanceKm || state.roadDistanceKm || 0),
+          totalFare: Number(data.finalFare || data.liveFare || data.totalFare || state.totalFare || 0),
+          durationStr: fmtDuration(state.activeRequestStartedAt, Date.now()),
+          dateStr: nowObj.toLocaleDateString("si-LK"),
+          timeStr: nowObj.toLocaleTimeString("si-LK", { hour: "2-digit", minute: "2-digit" }),
+          driverName: data.driverName || data.driverUid || ""
+        };
+        state.history.unshift(entry);
+        persistHistory();
+        window.passengerFb?.savePassengerTripHistory?.(state.passengerUid, entry);
+      }
+
       btnRequestHire.addEventListener("click", async () => {
         if (!state.isLoggedIn) { syncPassengerHeaderAndAuth(); return; }
         if (!state.pickup || !state.drop || state.totalFare === null || state.matchedDrivers.length === 0) return;
@@ -773,6 +1043,7 @@
         const t = getEffectiveTariff();
         const reqId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
         const now = Date.now();
+        state.activeRequestStartedAt = now;
         const payload = {
           requestId: reqId,
           passengerUid: state.passengerUid,
@@ -806,17 +1077,29 @@
             reqStatusBadge.textContent = data.status;
             reqStatusBadge.className = "status-badge accepted";
             reqSummaryText.textContent = `Driver: ${data.driverUid || data.assignedDriverId || ""} • ${data.plateNumber || ""} • ${data.status}`;
+            state.assignedDriverPhone = data.phone || "";
             const conn = document.getElementById("pConnectControls");
             conn.style.display = "flex";
-            const callLink = document.getElementById("btnPCallLink");
-            callLink.href = data.phone ? `tel:${data.phone}` : "#";
             window.passengerFb?.watchChat?.(reqId, (msgs) => {
               document.getElementById("pChatMsgs").innerHTML = Object.values(msgs || {}).map(m =>
                 `<div style="margin-bottom:4px;"><b>${m.sender}:</b> ${m.text}</div>`
               ).join("");
             });
+            if (data.status === "COMPLETED") {
+              recordPassengerHistory(data, payload);
+            }
           }
         });
+      });
+
+      document.getElementById("btnPCallTrigger").addEventListener("click", () => {
+        if (state.assignedDriverPhone) {
+          window.location.href = `tel:${state.assignedDriverPhone}`;
+        } else {
+          document.getElementById("pChatPanel").style.display = "block";
+          window.passengerFb?.sendChat?.(state.activeRequestId, { sender: "PASSENGER", text: "📞 Call Request (මගියා Call කරයි)", time: Date.now() });
+          showToast("Driver වෙත Call Alert යවන ලදි");
+        }
       });
 
       document.getElementById("btnPOpenChat").addEventListener("click", () => {
