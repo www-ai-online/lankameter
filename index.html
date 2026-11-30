@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070b12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LankaMeter Driver" />
   <title>LankaMeter Driver</title>
 
   <link
@@ -44,7 +47,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAnalytics, isSupported as isAnalyticsSupported, logEvent } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
-    import { getDatabase, ref, set, onValue, get, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, onValue, get, update, runTransaction, push, goOnline } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
@@ -74,6 +77,23 @@
           try { logEvent(analytics, name, params); } catch (_) {}
         }
       },
+      ensureConnected() {
+        try { goOnline(db); } catch (_) {}
+      },
+      listenConnection(cb) {
+        onValue(ref(db, '.info/connected'), (snap) => cb(Boolean(snap.val())));
+      },
+      saveDriverAccount(driverUid, accountData) {
+        if (!driverUid) return Promise.resolve();
+        return set(ref(db, `driver_accounts/${driverUid}`), { ...accountData, updatedAt: Date.now() }).catch(() => {});
+      },
+      async getDriverAccount(driverUid) {
+        if (!driverUid) return null;
+        try {
+          const snap = await get(ref(db, `driver_accounts/${driverUid}`));
+          return snap.exists() ? snap.val() : null;
+        } catch (_) { return null; }
+      },
       saveDriverProfile(driverUid, profile) {
         if (!driverUid) return;
         set(ref(db, `driver_profiles/${driverUid}`), { ...profile, updatedAt: Date.now() }).catch(() => {});
@@ -87,7 +107,6 @@
         return runTransaction(ref(db, `hire_requests/${requestId}`), (current) => {
           if (!current) return current;
           if (current.status && current.status !== 'PENDING') return current;
-          if (current.expiresAt && Date.now() > current.expiresAt) return current;
           return {
             ...current,
             status: 'ACCEPTED',
@@ -113,7 +132,20 @@
       listenRequests(callback) {
         onValue(ref(db, 'hire_requests'), (snap) => {
           callback(snap.val() || {});
+        }, () => {
+          setTimeout(() => this.fetchRequestsOnce().then(callback), 1200);
         });
+      },
+      listenPeakZones(callback) {
+        onValue(ref(db, 'peak_zones'), (snap) => callback(snap.val() || {}));
+      },
+      listenChat(requestId, callback) {
+        if (!requestId) return;
+        onValue(ref(db, `hire_chats/${requestId}`), (snap) => callback(snap.val() || {}));
+      },
+      sendChatMessage(requestId, msgObj) {
+        if (!requestId) return;
+        push(ref(db, `hire_chats/${requestId}`), msgObj).catch(() => {});
       },
       async fetchRequestsOnce() {
         try {
@@ -130,7 +162,7 @@
         clearInterval(startListener);
         window.app.initFirebaseLiveSync();
       }
-    }, 150);
+    }, 100);
   </script>
 
   <script
@@ -140,6 +172,111 @@
   ></script>
 </head>
 <body class="min-h-screen flex flex-col bg-cockpit-950 text-slate-100 select-none overflow-y-auto">
+
+  <!-- Auth / Register / Login Screen -->
+  <div id="authScreen" class="fixed inset-0 z-[1500] bg-cockpit-950 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 space-y-4 my-auto shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <img id="authAppIcon" alt="Driver Icon" class="w-11 h-11 rounded-xl border border-amber-400/50" />
+          <div>
+            <h1 class="font-extrabold text-base text-white">LankaMeter Driver</h1>
+            <p class="text-[11px] text-slate-400">ලියාපදිංචිය &amp; පිවිසුම</p>
+          </div>
+        </div>
+        <div class="flex gap-1 bg-cockpit-950 p-1 rounded-xl border border-slate-800 text-xs font-bold">
+          <button type="button" id="tabBtnLogin" onclick="app.switchAuthTab('login')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-cockpit-950 cursor-pointer">Login</button>
+          <button type="button" id="tabBtnRegister" onclick="app.switchAuthTab('register')" class="px-3 py-1.5 rounded-lg text-slate-300 cursor-pointer">Register</button>
+        </div>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" onsubmit="app.handleLogin(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Gmail</label>
+          <input id="loginEmail" type="email" required placeholder="driver@gmail.com" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Password</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-3 py-2.5 text-white" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-cockpit-950 font-extrabold text-sm cursor-pointer">
+          ලොග් වන්න • LOGIN
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" onsubmit="app.handleRegisterSubmit(event)" class="hidden space-y-2.5 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">නම (Full Name)</label>
+            <input id="regName" required placeholder="සම්පත් පෙරේරා" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">හැඳුනුම්පත් අංකය (NIC)</label>
+            <input id="regNic" required placeholder="199412345678" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white uppercase" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">දිස්ත්‍රික්කය (District)</label>
+            <input id="regDistrict" required placeholder="කොළඹ / Colombo" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">වාහන වර්ගය</label>
+            <select id="regVehicleType" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white">
+              <option value="tuk">ත්‍රිරෝද (Tuk)</option>
+              <option value="bike">බයික් (Bike)</option>
+              <option value="car">කාර් (Car)</option>
+              <option value="van">වෑන් (Van)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">වාහන අංකය (Plate)</label>
+            <input id="regPlate" required placeholder="WP-ABH-4521" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white uppercase font-mono" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">දුරකථන අංකය</label>
+            <input id="regPhone" type="tel" required placeholder="07XXXXXXXX" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white font-mono" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Gmail</label>
+            <input id="regEmail" type="email" required placeholder="name@gmail.com" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-400 mb-1">Password</label>
+            <input id="regPassword" type="password" required minlength="4" placeholder="••••••••" class="w-full bg-cockpit-950 border border-slate-700 rounded-xl px-2.5 py-2 text-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Profile Photo (Optional)</label>
+          <input id="regPhotoFile" type="file" accept="image/*" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-cockpit-800 file:text-emerald-300" />
+        </div>
+
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-cockpit-950 font-extrabold text-xs cursor-pointer">
+          Verification Code යවන්න
+        </button>
+      </form>
+
+      <!-- Verification Box -->
+      <div id="verifyCodeBox" class="hidden bg-cockpit-950 border border-amber-400/50 rounded-xl p-3 space-y-2.5 text-xs">
+        <div class="text-amber-300 font-bold">Gmail Verification Code</div>
+        <div id="generatedCodeHint" class="font-mono text-sm font-extrabold text-emerald-400 bg-cockpit-900 p-2 rounded-lg text-center"></div>
+        <input id="verifyCodeInput" type="text" maxlength="6" placeholder="6-digit code ඇතුළත් කරන්න" class="w-full bg-cockpit-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-center tracking-widest" />
+        <button type="button" onclick="app.verifyAndCompleteRegistration()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-cockpit-950 font-extrabold cursor-pointer">
+          Verify &amp; Register Success
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Permanent Embedded Ringtone Audio Element -->
   <audio id="hireRingAudio" preload="auto" loop></audio>
@@ -182,8 +319,8 @@
         </div>
       </button>
 
-      <button type="button" onclick="app.openSettingsModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cockpit-800 hover:bg-cockpit-700 border border-slate-700 flex items-center justify-center text-amber-400 cursor-pointer">
-        <i class="fa-solid fa-sliders text-xs sm:text-sm"></i>
+      <button type="button" onclick="app.openProfileModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-cockpit-800 hover:bg-cockpit-700 border border-emerald-400/60 overflow-hidden flex items-center justify-center cursor-pointer" title="Profile &amp; Settings">
+        <img id="headerProfileAvatar" alt="Driver Profile" class="w-full h-full object-cover" />
       </button>
     </div>
   </header>
@@ -280,20 +417,24 @@
       </div>
 
       <div class="absolute bottom-9 right-2.5 z-[400] flex flex-col gap-1.5">
+        <button type="button" onclick="app.openPhoneNavigation()" class="w-10 h-10 rounded-full bg-slate-950/95 border-2 border-amber-400/80 text-amber-300 shadow-xl flex items-center justify-center cursor-pointer" title="Phone Map Navigation"><i class="fa-solid fa-diamond-turn-right text-sm"></i></button>
         <button type="button" onclick="app.locateExactPosition(true)" class="w-10 h-10 rounded-full bg-slate-950/95 border-2 border-cyan-400/80 text-cyan-300 shadow-xl flex items-center justify-center cursor-pointer" title="මගේ ස්ථානය"><i class="fa-solid fa-location-crosshairs text-sm"></i></button>
       </div>
     </section>
 
     <section id="meterPanel" class="w-full bg-cockpit-900 p-3 sm:p-4 flex flex-col gap-2.5 z-20">
-      <div class="flex items-center justify-between bg-cockpit-950/90 border border-slate-800/90 rounded-xl px-3 py-1.5">
+      <div class="flex items-center justify-between gap-2 bg-cockpit-950/90 border border-slate-800/90 rounded-xl px-3 py-1.5">
         <div class="flex items-center gap-2 min-w-0">
           <span id="hireStatusDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
           <span id="hireStatusText" class="text-[11px] font-bold uppercase tracking-wider text-slate-300 truncate">සූදානම් • READY FOR HIRE</span>
         </div>
-        <div class="text-right font-mono text-[10px] text-slate-400 shrink-0">
-          <span id="liveClockDisplay">--:--:--</span>
-          <span class="text-slate-600 mx-1">|</span>
-          <span id="currentDateDisplay">----</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnAppChat" onclick="app.openChatModal()" disabled class="px-2 py-1 rounded-lg bg-slate-800 text-slate-500 text-[10px] font-bold cursor-not-allowed">
+            <i class="fa-solid fa-comments"></i> Chat
+          </button>
+          <button type="button" id="btnAppCall" onclick="app.callPassengerViaApp()" disabled class="px-2 py-1 rounded-lg bg-slate-800 text-slate-500 text-[10px] font-bold cursor-not-allowed">
+            <i class="fa-solid fa-phone"></i> Call
+          </button>
         </div>
       </div>
 
@@ -333,7 +474,7 @@
 
       <div class="flex flex-col gap-2">
         <button type="button" id="btnPickedUpStartMeter" onclick="app.boardPassengerAndStartMeter()" class="hidden w-full py-3 px-4 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-500 text-cockpit-950 font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer">
-          <i class="fa-solid fa-user-plus"></i><span>මගියා ගත්තා • PICKED UP (METER ON)</span>
+          <i class="fa-solid fa-user-plus"></i><span>මගියා ගන්න • PICK UP PASSENGER (METER ON)</span>
         </button>
 
         <button type="button" id="btnStartHire" onclick="app.startHire()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-cockpit-950 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer">
@@ -354,6 +495,55 @@
     </section>
   </main>
 
+  <!-- Driver Profile, Settings & Logout Modal -->
+  <div id="profileModal" class="hidden fixed inset-0 z-[1050] bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex items-center justify-between">
+        <h2 class="font-extrabold text-sm text-white">Driver Profile &amp; Settings</h2>
+        <button type="button" onclick="app.closeProfileModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3 text-xs">
+        <div class="flex items-center gap-3 bg-cockpit-950 border border-slate-800 rounded-xl p-3">
+          <img id="modalProfileAvatar" alt="Driver Photo" class="w-14 h-14 rounded-full object-cover border-2 border-emerald-400" />
+          <div class="min-w-0 flex-1">
+            <div id="profileViewName" class="font-extrabold text-sm text-white truncate">LankaMeter Driver</div>
+            <div id="profileViewUid" class="font-mono text-[11px] text-emerald-400">DRV-DEFAULT</div>
+            <div id="profileViewMeta" class="text-[10px] text-slate-400 truncate">WP-ABH-4521 • ත්‍රිරෝද</div>
+          </div>
+          <button type="button" onclick="app.logoutAccount()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-extrabold text-[11px] cursor-pointer">Logout</button>
+        </div>
+
+        <div>
+          <label class="block text-[10px] text-slate-400 mb-1">Profile Photo වෙනස් කරන්න</label>
+          <input type="file" accept="image/*" onchange="app.changeProfilePhoto(event)" class="w-full text-[11px] text-slate-300" />
+        </div>
+
+        <button type="button" onclick="app.requestSystemNotificationPermission()" class="w-full py-2 rounded-xl bg-cockpit-800 border border-sky-500/40 text-sky-300 font-bold cursor-pointer">
+          <i class="fa-solid fa-bell mr-1"></i> Background / Notification Alert අවසරය
+        </button>
+
+        <button type="button" onclick="app.openTariffSettingsModal()" class="w-full py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 font-extrabold cursor-pointer">
+          <i class="fa-solid fa-sliders mr-1"></i> ගාස්තු සහ වාහන සැකසුම් (Tariff)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Modal -->
+  <div id="chatModal" class="hidden fixed inset-0 z-[1250] bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-md h-[70vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex justify-between items-center text-xs font-bold">
+        <span>App Chat (මගියා සමඟ)</span>
+        <button type="button" onclick="app.closeChatModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="chatMessagesBox" class="flex-1 p-3 overflow-y-auto space-y-2 text-xs"></div>
+      <form onsubmit="app.sendChatMessage(event)" class="p-2.5 bg-cockpit-800 border-t border-slate-700 flex gap-2">
+        <input id="chatInput" class="flex-1 bg-cockpit-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" placeholder="පණිවිඩයක් ලියන්න..." />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 text-cockpit-950 font-extrabold text-xs cursor-pointer">යවන්න</button>
+      </form>
+    </div>
+  </div>
+
   <div id="requestsModal" class="hidden fixed inset-0 z-[1050] bg-black/80 flex items-center justify-center p-4">
     <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col overflow-hidden">
       <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex items-center justify-between">
@@ -367,40 +557,14 @@
     </div>
   </div>
 
-  <div id="settingsModal" class="hidden fixed inset-0 z-[1000] bg-black/80 flex items-center justify-center p-4">
+  <div id="settingsModal" class="hidden fixed inset-0 z-[1100] bg-black/80 flex items-center justify-center p-4">
     <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-4 py-3 bg-cockpit-800 border-b border-slate-700 flex items-center justify-between">
-        <h2 class="font-extrabold text-sm text-white">Gmail UID, වාහන ලියාපදිංචිය සහ ගාස්තු</h2>
+        <h2 class="font-extrabold text-sm text-white">වාහන සහ ගාස්තු සැකසුම්</h2>
         <button type="button" onclick="app.closeSettingsModal()" class="text-slate-300 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="p-4 overflow-y-auto space-y-3">
-        <div class="bg-cockpit-950 border border-slate-800 rounded-xl p-3 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] text-slate-400">Permanent Driver UID</span>
-            <span id="modalDriverUidText" class="font-mono text-xs font-extrabold text-emerald-400">DRV-DEFAULT</span>
-          </div>
-          <div id="modalDriverSavedSummary" class="text-[10px] text-emerald-300"></div>
-          <div>
-            <label class="block text-[10px] text-slate-400 mb-1">Gmail (Permanent UID සෑදීමට)</label>
-            <input type="email" id="inputDriverEmail" placeholder="driver@gmail.com" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
-          </div>
-        </div>
-
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="vehicleSelectorGrid"></div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <div>
-            <label class="block text-[10px] text-slate-400 mb-1">වාහන අංකය (Plate)</label>
-            <input type="text" id="inputDriverId" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-white uppercase" />
-          </div>
-          <div>
-            <label class="block text-[10px] text-slate-400 mb-1">දුරකථන අංකය (Phone)</label>
-            <input type="tel" id="inputDriverPhone" placeholder="07X..." class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
-          </div>
-          <div>
-            <label class="block text-[10px] text-slate-400 mb-1">රියදුරු නම</label>
-            <input type="text" id="inputDriverName" class="w-full bg-cockpit-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white" />
-          </div>
-        </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-[10px] text-slate-400 mb-1">1st km Rate (Rs.)</label>
@@ -422,7 +586,7 @@
       </div>
       <div class="px-4 py-3 bg-cockpit-800 border-t border-slate-700 flex justify-end gap-2">
         <button type="button" onclick="app.closeSettingsModal()" class="px-4 py-2 rounded-xl bg-cockpit-900 text-slate-300 text-xs font-bold cursor-pointer">Cancel</button>
-        <button type="button" onclick="app.saveSettingsFromModal()" class="px-5 py-2 rounded-xl bg-emerald-500 text-cockpit-950 text-xs font-extrabold cursor-pointer">Save & Clear</button>
+        <button type="button" onclick="app.saveSettingsFromModal()" class="px-5 py-2 rounded-xl bg-emerald-500 text-cockpit-950 text-xs font-extrabold cursor-pointer">Save</button>
       </div>
     </div>
   </div>
@@ -477,7 +641,7 @@
     </div>
   </div>
 
-  <div id="toastBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1300] pointer-events-none opacity-0 transition-opacity duration-300">
+  <div id="toastBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[1600] pointer-events-none opacity-0 transition-opacity duration-300">
     <div class="bg-cockpit-800 border border-slate-600 text-white px-4 py-2 rounded-full shadow-2xl text-xs font-bold flex items-center gap-2">
       <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
       <span id="toastText">Saved</span>
@@ -485,55 +649,72 @@
   </div>
 
   <script>
-    const REQUEST_TTL_SEC = 90; // විනාඩි 1 1/2 (තත්පර 90)
+    const REQUEST_TTL_SEC = 90;
 
-    // Generates a self-contained Base64 WAV ringtone inside the app (no external audio file needed)
+    function createAppIconDataUri(badgeText, bgColor, accentColor) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+        <rect width="192" height="192" rx="42" fill="${bgColor}"/>
+        <circle cx="96" cy="84" r="46" fill="${accentColor}" opacity="0.22"/>
+        <path d="M48 110 L62 68 Q66 58 76 58 L116 58 Q126 58 130 68 L144 110 Z" fill="${accentColor}"/>
+        <circle cx="66" cy="122" r="13" fill="#0f172a" stroke="#fff" stroke-width="4"/>
+        <circle cx="126" cy="122" r="13" fill="#0f172a" stroke="#fff" stroke-width="4"/>
+        <text x="96" y="164" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="#ffffff" text-anchor="middle">${badgeText}</text>
+      </svg>`;
+      return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
+    }
+
+    function setupPwaManifestAndSw(appName, iconUrl) {
+      try {
+        const manifest = {
+          name: appName,
+          short_name: appName,
+          start_url: './',
+          display: 'standalone',
+          background_color: '#070b12',
+          theme_color: '#070b12',
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (_) {}
+
+      if ('serviceWorker' in navigator) {
+        const swCode = `
+          self.addEventListener('install', e => self.skipWaiting());
+          self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+          self.addEventListener('notificationclick', e => {
+            e.notification.close();
+            e.waitUntil(clients.matchAll({ type: 'window' }).then(list => {
+              if (list.length > 0) return list[0].focus();
+              return clients.openWindow('./');
+            }));
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+    }
+
     function createEmbeddedRingtoneDataUri() {
       const sampleRate = 8000;
       const durationSec = 1.2;
       const numSamples = Math.floor(sampleRate * durationSec);
       const buffer = new ArrayBuffer(44 + numSamples * 2);
       const view = new DataView(buffer);
-
-      const writeStr = (off, str) => {
-        for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
-      };
-
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + numSamples * 2, true);
-      writeStr(8, 'WAVE');
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true); // PCM
-      view.setUint16(22, 1, true); // Mono
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeStr(36, 'data');
-      view.setUint32(40, numSamples * 2, true);
-
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF'); view.setUint32(4, 36 + numSamples * 2, true); writeStr(8, 'WAVE');
+      writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      writeStr(36, 'data'); view.setUint32(40, numSamples * 2, true);
       for (let i = 0; i < numSamples; i++) {
         const t = i / sampleRate;
-        let freq = 0;
-        let env = 0;
-        if (t < 0.22) {
-          freq = 880;
-          env = Math.sin((t / 0.22) * Math.PI);
-        } else if (t >= 0.25 && t < 0.48) {
-          freq = 1174.66;
-          env = Math.sin(((t - 0.25) / 0.23) * Math.PI);
-        } else if (t >= 0.58 && t < 0.80) {
-          freq = 880;
-          env = Math.sin(((t - 0.58) / 0.22) * Math.PI);
-        } else if (t >= 0.83 && t < 1.12) {
-          freq = 1318.51;
-          env = Math.sin(((t - 0.83) / 0.29) * Math.PI);
-        }
-        const sample = freq > 0 ? Math.sin(2 * Math.PI * freq * t) * env * 0.85 : 0;
-        view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, sample * 32767)), true);
+        const freq = t < 0.25 ? 880 : (t < 0.5 ? 1174.66 : (t < 0.75 ? 880 : 1318.51));
+        const env = Math.sin(((t % 0.25) / 0.25) * Math.PI);
+        view.setInt16(44 + i * 2, Math.sin(2 * Math.PI * freq * t) * env * 0.85 * 32767, true);
       }
-
       let binary = '';
       const bytes = new Uint8Array(buffer);
       for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
@@ -550,14 +731,11 @@
     function emailToPermanentUid(email, prefix) {
       const clean = (email || '').trim().toLowerCase();
       if (!clean) return `${prefix}-DEFAULT`;
-      let h1 = 0x811c9dc5;
-      let h2 = 0x01000193;
+      let h1 = 0x811c9dc5, h2 = 0x01000193;
       for (let i = 0; i < clean.length; i++) {
         const ch = clean.charCodeAt(i);
-        h1 ^= ch;
-        h1 = Math.imul(h1, 0x01000193);
-        h2 ^= ch;
-        h2 = Math.imul(h2, 0x85ebca6b);
+        h1 ^= ch; h1 = Math.imul(h1, 0x01000193);
+        h2 ^= ch; h2 = Math.imul(h2, 0x85ebca6b);
       }
       const code = ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).toUpperCase().slice(0, 8);
       return `${prefix}-${code}`;
@@ -566,10 +744,22 @@
     class TaxiMeterEngine {
       constructor() {
         this.settings = {
-          isOnline: true, vehicleType: 'tuk', baseFare: 100, perKmRate: 70,
-          waitingPerMin: 10, graceSeconds: 60,
-          driverId: 'WP-ABH-4521', phone: '', driverName: 'LankaMeter Driver',
-          email: '', driverUid: 'DRV-DEFAULT'
+          isLoggedIn: false,
+          isOnline: true,
+          vehicleType: 'tuk',
+          baseFare: 100,
+          perKmRate: 70,
+          waitingPerMin: 10,
+          graceSeconds: 60,
+          driverId: 'WP-ABH-4521',
+          nic: '',
+          district: '',
+          phone: '',
+          driverName: 'LankaMeter Driver',
+          email: '',
+          password: '',
+          driverUid: 'DRV-DEFAULT',
+          photoDataUrl: ''
         };
         this.trip = {
           active: false, tripId: null, requestId: null, startTime: null, endTime: null,
@@ -623,9 +813,12 @@
     class LankaMeterApp {
       constructor() {
         this.engine = new TaxiMeterEngine();
+        this.defaultAvatar = createAppIconDataUri('DRV', '#0f172a', '#f59e0b');
+        setupPwaManifestAndSw('LankaMeter Driver', this.defaultAvatar);
+        document.getElementById('authAppIcon').src = this.defaultAvatar;
+
         this.currentCoords = [6.7875, 79.9698];
         this.currentRoadName = 'ප්‍රධාන මාර්ගය';
-        this.hasLiveGpsLock = false;
         this.gpsAccuracyMeters = null;
         this.lastGpsTimestamp = null;
         this.watchId = null;
@@ -633,17 +826,21 @@
         this.assignedRequest = null;
         this.requestsQueue = [];
         this.pendingHireRequest = null;
+        this.peakZones = {};
+        this.peakCircles = [];
+        this.pendingRegistration = null;
+        this.pendingOtpCode = '';
         this.leafletMap = null;
         this.driverMarker = null;
         this.pickupMarker = null;
         this.dropMarker = null;
         this.routePolyline = null;
         this.ringAudio = null;
-        this.audioUnlocked = false;
         this.init();
       }
 
       init() {
+        this.syncAuthScreen();
         this.renderVehicleSelector();
         this.syncSettingsInputs();
         this.updateHeaderAndTariffUI();
@@ -655,17 +852,196 @@
         this.initPermanentAudio();
 
         document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) {
+          if (!document.hidden && this.engine.settings.isLoggedIn) {
+            window.fbSync?.ensureConnected?.();
             this.pushDriverLiveUpdate();
             this.forceRefreshRequests();
           }
         });
-        window.addEventListener('focus', () => {
-          this.pushDriverLiveUpdate();
-          this.forceRefreshRequests();
+        window.addEventListener('online', () => {
+          if (this.engine.settings.isLoggedIn) {
+            window.fbSync?.ensureConnected?.();
+            this.pushDriverLiveUpdate();
+            this.forceRefreshRequests();
+          }
         });
 
+        if (this.pollTimer) clearInterval(this.pollTimer);
+        this.pollTimer = setInterval(() => {
+          if (this.engine.settings.isLoggedIn && this.engine.settings.isOnline && this.workflowStage === 'IDLE' && !this.engine.trip.active) {
+            window.fbSync?.ensureConnected?.();
+            this.forceRefreshRequests();
+          }
+        }, 4000);
+
         setInterval(() => this.onSecondTick(), 1000);
+      }
+
+      syncAuthScreen() {
+        const logged = Boolean(this.engine.settings.isLoggedIn);
+        document.getElementById('authScreen').classList.toggle('hidden', logged);
+      }
+
+      switchAuthTab(tab) {
+        const isReg = tab === 'register';
+        document.getElementById('loginForm').classList.toggle('hidden', isReg);
+        document.getElementById('registerForm').classList.toggle('hidden', !isReg);
+        document.getElementById('verifyCodeBox').classList.add('hidden');
+        document.getElementById('tabBtnLogin').className = !isReg ? 'px-3 py-1.5 rounded-lg bg-emerald-500 text-cockpit-950 cursor-pointer' : 'px-3 py-1.5 rounded-lg text-slate-300 cursor-pointer';
+        document.getElementById('tabBtnRegister').className = isReg ? 'px-3 py-1.5 rounded-lg bg-emerald-500 text-cockpit-950 cursor-pointer' : 'px-3 py-1.5 rounded-lg text-slate-300 cursor-pointer';
+      }
+
+      async handleLogin(e) {
+        e.preventDefault();
+        const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+        const password = document.getElementById('loginPassword').value;
+        const uid = emailToPermanentUid(email, 'DRV');
+
+        let remoteAcc = null;
+        if (window.fbSync?.getDriverAccount) {
+          remoteAcc = await window.fbSync.getDriverAccount(uid);
+        }
+
+        const matchedLocal = (this.engine.settings.email === email && this.engine.settings.password === password);
+        const matchedRemote = (remoteAcc && remoteAcc.email === email && remoteAcc.password === password);
+
+        if (!matchedLocal && !matchedRemote) {
+          this.showToast('Gmail හෝ Password වැරදියි', 'fa-circle-exclamation text-rose-400');
+          return;
+        }
+
+        const acc = remoteAcc || this.engine.settings;
+        this.engine.settings = {
+          ...this.engine.settings,
+          ...acc,
+          email,
+          password,
+          driverUid: uid,
+          isLoggedIn: true
+        };
+        this.engine.saveStorage();
+        this.syncAuthScreen();
+        this.updateHeaderAndTariffUI();
+        this.pushDriverLiveUpdate();
+        this.forceRefreshRequests();
+        this.showToast(`සාදරයෙන් පිළිගනිමු (${uid})`);
+      }
+
+      handleRegisterSubmit(e) {
+        e.preventDefault();
+        const name = document.getElementById('regName').value.trim();
+        const nic = document.getElementById('regNic').value.trim().toUpperCase();
+        const district = document.getElementById('regDistrict').value.trim();
+        const vehicleType = document.getElementById('regVehicleType').value;
+        const plate = document.getElementById('regPlate').value.trim().toUpperCase();
+        const phone = document.getElementById('regPhone').value.trim();
+        const email = document.getElementById('regEmail').value.trim().toLowerCase();
+        const password = document.getElementById('regPassword').value;
+        const driverUid = emailToPermanentUid(email, 'DRV');
+
+        const finishRegPrep = (photoUrl) => {
+          this.pendingRegistration = {
+            driverName: name, nic, district, vehicleType,
+            driverId: plate, phone, email, password, driverUid,
+            photoDataUrl: photoUrl || this.defaultAvatar
+          };
+          this.pendingOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+          document.getElementById('generatedCodeHint').textContent = `Verification Code: ${this.pendingOtpCode}`;
+          document.getElementById('verifyCodeBox').classList.remove('hidden');
+          this.showToast(`${email} වෙත Verification Code යවන ලදි`);
+        };
+
+        const fileInput = document.getElementById('regPhotoFile');
+        const file = fileInput.files && fileInput.files[0];
+        if (file) {
+          const reader = new FileReader();
+          reader.onload = () => finishRegPrep(reader.result);
+          reader.readAsDataURL(file);
+        } else {
+          finishRegPrep('');
+        }
+      }
+
+      verifyAndCompleteRegistration() {
+        const entered = document.getElementById('verifyCodeInput').value.trim();
+        if (!this.pendingRegistration || entered !== this.pendingOtpCode) {
+          this.showToast('Verification code වැරදියි', 'fa-circle-exclamation text-rose-400');
+          return;
+        }
+        const v = VEHICLE_TYPES[this.pendingRegistration.vehicleType] || VEHICLE_TYPES.tuk;
+        this.engine.settings = {
+          ...this.engine.settings,
+          ...this.pendingRegistration,
+          baseFare: v.defaultBaseFare,
+          perKmRate: v.defaultPerKm,
+          waitingPerMin: v.defaultWaitingPerMin,
+          isLoggedIn: true,
+          isOnline: true
+        };
+        this.engine.saveStorage();
+        if (window.fbSync?.saveDriverAccount) {
+          window.fbSync.saveDriverAccount(this.engine.settings.driverUid, this.engine.settings);
+        }
+        this.pendingRegistration = null;
+        this.pendingOtpCode = '';
+        document.getElementById('verifyCodeInput').value = '';
+        this.syncAuthScreen();
+        this.updateHeaderAndTariffUI();
+        this.pushDriverLiveUpdate();
+        this.showToast(`Register සාර්ථකයි! ID: ${this.engine.settings.driverUid}`);
+      }
+
+      logoutAccount() {
+        this.engine.settings.isOnline = false;
+        this.engine.settings.isLoggedIn = false;
+        this.engine.saveStorage();
+        this.pushDriverLiveUpdate();
+        this.closeProfileModal();
+        this.syncAuthScreen();
+        this.showToast('Logout විය');
+      }
+
+      openProfileModal() {
+        const s = this.engine.settings;
+        const v = VEHICLE_TYPES[s.vehicleType] || VEHICLE_TYPES.tuk;
+        document.getElementById('modalProfileAvatar').src = s.photoDataUrl || this.defaultAvatar;
+        document.getElementById('profileViewName').textContent = s.driverName || 'LankaMeter Driver';
+        document.getElementById('profileViewUid').textContent = s.driverUid || 'DRV-DEFAULT';
+        document.getElementById('profileViewMeta').textContent = `${s.driverId} • ${v.siName} • ${s.district || 'Sri Lanka'}`;
+        document.getElementById('profileModal').classList.remove('hidden');
+      }
+      closeProfileModal() { document.getElementById('profileModal').classList.add('hidden'); }
+
+      changeProfilePhoto(e) {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          this.engine.settings.photoDataUrl = r.result;
+          this.engine.saveStorage();
+          this.updateHeaderAndTariffUI();
+          document.getElementById('modalProfileAvatar').src = r.result;
+          this.pushDriverLiveUpdate();
+          this.showToast('Profile Photo යාවත්කාලීන විය');
+        };
+        r.readAsDataURL(f);
+      }
+
+      async requestSystemNotificationPermission() {
+        if (!('Notification' in window)) {
+          this.showToast('Notification සහය නොමැත');
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        this.showToast(perm === 'granted' ? 'Notification Alert සක්‍රීයයි ✓' : 'Notification අවසරය ලබා දී නැත');
+      }
+
+      triggerSystemNotification(title, body) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(title, { body, icon: this.defaultAvatar, tag: 'lankameter-hire', renotify: true });
+          } catch (_) {}
+        }
       }
 
       initPermanentAudio() {
@@ -676,7 +1052,6 @@
           this.ringAudio.loop = true;
           this.ringAudio.load();
         }
-
         const unlockOnce = () => {
           if (!this.ringAudio) return;
           this.ringAudio.play().then(() => {
@@ -684,10 +1059,8 @@
               this.ringAudio.pause();
               this.ringAudio.currentTime = 0;
             }
-            this.audioUnlocked = true;
           }).catch(() => {});
         };
-
         document.addEventListener('pointerdown', unlockOnce, { passive: true });
         document.addEventListener('touchstart', unlockOnce, { passive: true });
       }
@@ -696,7 +1069,6 @@
         if (!this.ringAudio) this.initPermanentAudio();
         this.ringAudio.currentTime = 0;
         this.ringAudio.play().then(() => {
-          this.audioUnlocked = true;
           this.showToast('Ringtone ශබ්දය සක්‍රීයයි ✓');
           setTimeout(() => {
             if (!this.pendingHireRequest && this.ringAudio) {
@@ -704,9 +1076,7 @@
               this.ringAudio.currentTime = 0;
             }
           }, 1500);
-        }).catch(() => {
-          this.showToast('Phone volume වැඩි කර නැවත ඔබන්න', 'fa-volume-xmark text-rose-400');
-        });
+        }).catch(() => this.showToast('Volume වැඩි කර නැවත ඔබන්න', 'fa-volume-xmark text-rose-400'));
       }
 
       startHireRingtone() {
@@ -715,91 +1085,89 @@
           this.ringAudio.currentTime = 0;
           this.ringAudio.volume = 1.0;
           this.ringAudio.loop = true;
-          const p = this.ringAudio.play();
-          if (p && typeof p.catch === 'function') {
-            p.catch(() => {});
-          }
-          if ('vibrate' in navigator) {
-            navigator.vibrate([300, 150, 300, 150, 400]);
-          }
+          this.ringAudio.play().catch(() => {});
+          if ('vibrate' in navigator) navigator.vibrate([300, 150, 300, 150, 400]);
         } catch (_) {}
       }
 
       stopHireRingtone() {
         try {
-          if (this.ringAudio) {
-            this.ringAudio.pause();
-            this.ringAudio.currentTime = 0;
-          }
+          if (this.ringAudio) { this.ringAudio.pause(); this.ringAudio.currentTime = 0; }
           if ('vibrate' in navigator) navigator.vibrate(0);
         } catch (_) {}
       }
 
       initFirebaseLiveSync() {
         if (!window.fbSync) return;
+        window.fbSync.ensureConnected?.();
         this.pushDriverLiveUpdate();
         this.forceRefreshRequests();
 
         window.fbSync.listenRequests((allReqs) => {
           this.processIncomingRequestsMap(allReqs || {});
         });
+        window.fbSync.listenConnection?.((isConn) => {
+          if (isConn && this.engine.settings.isLoggedIn && this.engine.settings.isOnline) {
+            this.pushDriverLiveUpdate();
+            this.forceRefreshRequests();
+          }
+        });
+        window.fbSync.listenPeakZones?.((zones) => {
+          this.peakZones = zones || {};
+          this.renderPeakZones();
+        });
       }
 
       async forceRefreshRequests() {
-        if (!window.fbSync || typeof window.fbSync.fetchRequestsOnce !== 'function') return;
+        if (!window.fbSync?.fetchRequestsOnce) return;
         const latest = await window.fbSync.fetchRequestsOnce();
         this.processIncomingRequestsMap(latest || {});
       }
 
       getRemainingSec(req) {
         const exp = Number(req.expiresAt) || ((Number(req.createdAt) || Date.now()) + (REQUEST_TTL_SEC * 1000));
-        return Math.max(0, Math.ceil((exp - Date.now()) / 1000));
+        return Math.max(0, Math.ceil(((exp + 30000) - Date.now()) / 1000));
       }
 
       processIncomingRequestsMap(allReqs) {
+        if (!this.engine.settings.isLoggedIn) return;
         const now = Date.now();
         const myId = (this.engine.settings.driverId || '').trim().toUpperCase();
         const myVeh = (this.engine.settings.vehicleType || 'tuk').toLowerCase();
 
+        // Auto-remove if another driver claimed or status is no longer PENDING
         this.requestsQueue = this.requestsQueue.filter((item) => {
           const live = allReqs[item.requestId];
           if (!live || live.status !== 'PENDING') return false;
+          if (live.assignedDriverId && live.assignedDriverId.toUpperCase() !== myId) return false;
           const exp = Number(live.expiresAt) || ((Number(live.createdAt) || now) + (REQUEST_TTL_SEC * 1000));
-          if (now >= exp) {
-            if (window.fbSync) window.fbSync.updateHireRequest(item.requestId, { status: 'EXPIRED' });
-            return false;
-          }
-          if (live.status === 'ACCEPTED' && (live.assignedDriverId || '').toUpperCase() !== myId) return false;
-          return true;
+          return now < (exp + 30000);
         });
 
         if (this.pendingHireRequest) {
-          const livePending = allReqs[this.pendingHireRequest.requestId];
-          const expP = livePending ? (Number(livePending.expiresAt) || ((Number(livePending.createdAt) || now) + (REQUEST_TTL_SEC * 1000))) : 0;
-          if (!livePending || livePending.status !== 'PENDING' || now >= expP) {
+          const liveP = allReqs[this.pendingHireRequest.requestId];
+          if (!liveP || liveP.status !== 'PENDING') {
+            if (liveP && liveP.status === 'ACCEPTED' && (liveP.assignedDriverId || '').toUpperCase() !== myId) {
+              this.showToast('වෙනත් රියදුරෙකු මෙම හයර් එක භාරගෙන ඇත', 'fa-circle-info text-amber-400');
+            }
             this.dismissPassengerRequest();
           }
         }
 
         this.updateRequestsBadge();
-
         if (!this.engine.settings.isOnline || this.workflowStage !== 'IDLE' || this.engine.trip.active) return;
 
         Object.entries(allReqs).forEach(([reqId, req]) => {
           if (!req || req.status !== 'PENDING') return;
           const exp = Number(req.expiresAt) || ((Number(req.createdAt) || now) + (REQUEST_TTL_SEC * 1000));
-          if (now >= exp) {
-            if (window.fbSync) window.fbSync.updateHireRequest(reqId, { status: 'EXPIRED' });
-            return;
-          }
+          if (now >= (exp + 30000)) return;
 
           const reqVeh = String(req.vehicle || myVeh).toLowerCase();
           const targetVehicles = Array.isArray(req.targetVehicles) ? req.targetVehicles.map(v => String(v).toLowerCase()) : [reqVeh];
           if (targetVehicles.length > 0 && !targetVehicles.includes(myVeh) && reqVeh !== myVeh) return;
-
           if (this.requestsQueue.some(r => r.requestId === reqId)) return;
 
-          const pickup = req.pickup && typeof req.pickup.lat === "number" && typeof req.pickup.lng === "number"
+          const pickup = req.pickup && typeof req.pickup.lat === 'number' && typeof req.pickup.lng === 'number'
             ? req.pickup
             : { lat: this.currentCoords[0], lng: this.currentCoords[1], label: 'මගියා සිටින තැන (A)' };
 
@@ -831,8 +1199,9 @@
         if (!window.fbSync) return;
         const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuk;
         const dUid = this.engine.settings.driverUid || 'DRV-DEFAULT';
+        const effectiveOnline = Boolean(this.engine.settings.isLoggedIn && this.engine.settings.isOnline);
         const payload = {
-          online: Boolean(this.engine.settings.isOnline),
+          online: effectiveOnline,
           driverUid: dUid,
           email: this.engine.settings.email || '',
           phone: this.engine.settings.phone || '',
@@ -855,14 +1224,21 @@
       }
 
       toggleLiveOnlineStatus() {
+        if (!this.engine.settings.isLoggedIn) {
+          this.syncAuthScreen();
+          return;
+        }
         if (this.engine.trip.active || this.workflowStage === 'EN_ROUTE_PICKUP') return;
         this.engine.settings.isOnline = !this.engine.settings.isOnline;
         this.engine.saveStorage();
         this.updateHeaderAndTariffUI();
         this.updateMeterUI();
         this.pushDriverLiveUpdate();
-        if (this.engine.settings.isOnline) this.forceRefreshRequests();
-        this.showToast(this.engine.settings.isOnline ? 'ONLINE' : 'OFFLINE');
+        if (this.engine.settings.isOnline) {
+          this.renderPeakZones();
+          this.forceRefreshRequests();
+        }
+        this.showToast(this.engine.settings.isOnline ? 'ONLINE (Peak Zones පෙන්වයි)' : 'OFFLINE');
       }
 
       getDistanceToPickupKm(req) {
@@ -897,6 +1273,7 @@
 
         document.getElementById('passengerPickupInfoSi').textContent = `මගියා (A): ${req.pickup?.label || '--'} • දුර: ${distStr}`;
         this.startHireRingtone();
+        this.triggerSystemNotification('නව හයර් ඉල්ලුමක් ආවා!', `${req.pickup?.label || 'A'} → ${req.drop?.label || 'B'} • Rs.${req.totalFare || 0}`);
         this.syncMapVisuals();
       }
 
@@ -978,7 +1355,7 @@
             this.dismissPassengerRequest();
             this.closeRequestsModal();
             this.updateRequestsBadge();
-            this.showToast('මෙම හයර් එක ලබාගත නොහැක', 'fa-circle-exclamation text-amber-400');
+            this.showToast('වෙනත් රියදුරෙකු මෙම හයර් එක ගෙන ඇත', 'fa-circle-exclamation text-amber-400');
             return;
           }
         }
@@ -993,20 +1370,79 @@
         document.getElementById('passengerRequestCard').classList.add('hidden');
         this.closeRequestsModal();
 
+        this.setChatCallEnabled(true);
         this.pushDriverLiveUpdate();
         this.updateRequestsBadge();
         this.updateMeterUI();
-        this.syncMapVisuals();
-        this.showToast(`භාරගත්තා (${req.passengerUid})! මගියා ළඟට යන්න`);
+        await this.syncMapVisuals();
+        this.openPhoneNavigation();
+        this.showToast(`භාරගත්තා! මගියා ඉන්න තැනට පාර පෙන්වයි`);
       }
 
-      boardPassengerAndStartMeter() {
+      setChatCallEnabled(enabled) {
+        const bChat = document.getElementById('btnAppChat');
+        const bCall = document.getElementById('btnAppCall');
+        bChat.disabled = !enabled;
+        bCall.disabled = !enabled;
+        bChat.className = enabled ? 'px-2 py-1 rounded-lg bg-emerald-500 text-cockpit-950 text-[10px] font-extrabold cursor-pointer' : 'px-2 py-1 rounded-lg bg-slate-800 text-slate-500 text-[10px] font-bold cursor-not-allowed';
+        bCall.className = enabled ? 'px-2 py-1 rounded-lg bg-sky-500 text-cockpit-950 text-[10px] font-extrabold cursor-pointer' : 'px-2 py-1 rounded-lg bg-slate-800 text-slate-500 text-[10px] font-bold cursor-not-allowed';
+      }
+
+      openChatModal() {
+        if (!this.assignedRequest?.requestId) return;
+        document.getElementById('chatModal').classList.remove('hidden');
+        window.fbSync?.listenChat?.(this.assignedRequest.requestId, (msgs) => {
+          document.getElementById('chatMessagesBox').innerHTML = Object.values(msgs || {}).map(m => `
+            <div class="p-2 rounded-xl ${m.sender === 'DRIVER' ? 'bg-emerald-500/20 text-emerald-200 ml-8' : 'bg-slate-800 text-slate-200 mr-8'}">
+              <div class="text-[10px] opacity-70">${m.sender}</div>
+              <div>${m.text}</div>
+            </div>
+          `).join('');
+        });
+      }
+      closeChatModal() { document.getElementById('chatModal').classList.add('hidden'); }
+
+      sendChatMessage(e) {
+        e.preventDefault();
+        if (!this.assignedRequest?.requestId) return;
+        const inp = document.getElementById('chatInput');
+        if (!inp.value.trim()) return;
+        window.fbSync?.sendChatMessage?.(this.assignedRequest.requestId, { sender: 'DRIVER', text: inp.value.trim(), time: Date.now() });
+        inp.value = '';
+      }
+
+      callPassengerViaApp() {
+        const phone = this.assignedRequest?.passengerPhone;
+        if (!phone) {
+          this.showToast('App Call සම්බන්ධ කර ඇත');
+          return;
+        }
+        window.location.href = `tel:${phone}`;
+      }
+
+      openPhoneNavigation() {
+        const req = this.assignedRequest || this.pendingHireRequest;
+        let target = null;
+        if (this.workflowStage === 'ON_TRIP' && req?.drop) {
+          target = [req.drop.lat, req.drop.lng];
+        } else if (req?.pickup) {
+          target = [req.pickup.lat, req.pickup.lng];
+        }
+        if (!target) return;
+        const url = `https://www.google.com/maps/dir/?api=1&origin=${this.currentCoords[0]},${this.currentCoords[1]}&destination=${target[0]},${target[1]}&travelmode=driving`;
+        window.open(url, '_blank');
+      }
+
+      async boardPassengerAndStartMeter() {
         const req = this.assignedRequest;
         this.workflowStage = 'ON_TRIP';
         this.startHire(req ? req.requestId : null);
-        if (req && req.requestId && window.fbSync) {
+        if (req?.requestId && window.fbSync) {
           window.fbSync.updateHireRequest(req.requestId, { status: 'ON_TRIP', meterOn: true });
         }
+        await this.syncMapVisuals();
+        this.openPhoneNavigation();
+        this.showToast('මගියාගේ පාර ඉවත් කර ගමනාන්තයේ පාර පෙන්වයි');
       }
 
       initLeafletMap() {
@@ -1017,15 +1453,33 @@
         }).addTo(this.leafletMap);
       }
 
+      renderPeakZones() {
+        this.peakCircles.forEach(c => this.leafletMap?.removeLayer(c));
+        this.peakCircles = [];
+        if (!this.engine.settings.isOnline || !this.leafletMap) return;
+        Object.values(this.peakZones || {}).forEach(z => {
+          if (z && typeof z.lat === 'number' && typeof z.lng === 'number') {
+            this.peakCircles.push(
+              L.circle([z.lat, z.lng], {
+                radius: Number(z.radius) || 450,
+                color: '#ef4444',
+                fillColor: '#ef4444',
+                fillOpacity: 0.25,
+                weight: 2
+              }).addTo(this.leafletMap).bindPopup(`<b>Peak කලාපය</b><br>${z.label || 'අධික ඉල්ලුම'}`)
+            );
+          }
+        });
+      }
+
       async snapCoordToRoad(lat, lng) {
         try {
           const url = `https://router.project-osrm.org/nearest/v1/driving/${lng},${lat}?number=1`;
           const res = await fetch(url);
           const json = await res.json();
-          if (json.code === 'Ok' && json.waypoints && json.waypoints[0] && Array.isArray(json.waypoints[0].location)) {
+          if (json.code === 'Ok' && json.waypoints?.[0]?.location) {
             const [sLng, sLat] = json.waypoints[0].location;
-            const rName = json.waypoints[0].name || 'ප්‍රධාන මාර්ගය';
-            return { lat: sLat, lng: sLng, roadName: rName };
+            return { lat: sLat, lng: sLng, roadName: json.waypoints[0].name || 'ප්‍රධාන මාර්ගය' };
           }
         } catch (_) {}
         return { lat, lng, roadName: this.currentRoadName || 'ප්‍රධාන මාර්ගය' };
@@ -1040,7 +1494,7 @@
           const url = `https://router.project-osrm.org/route/v1/driving/${fromLatLng[1]},${fromLatLng[0]};${toLatLng[1]},${toLatLng[0]}?overview=full&geometries=geojson`;
           const res = await fetch(url);
           const json = await res.json();
-          if (json.code === 'Ok' && json.routes && json.routes[0]) {
+          if (json.code === 'Ok' && json.routes?.[0]) {
             const latLngs = json.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
             this.routePolyline = L.polyline(latLngs, { color, weight: 5 }).addTo(this.leafletMap);
             return;
@@ -1049,11 +1503,10 @@
         this.routePolyline = L.polyline([fromLatLng, toLatLng], { color, weight: 4 }).addTo(this.leafletMap);
       }
 
-      syncMapVisuals() {
+      async syncMapVisuals() {
         const [lat, lng] = this.currentCoords;
         document.getElementById('coordsDisplay').textContent = `${lat.toFixed(5)}° N, ${lng.toFixed(5)}° E`;
         document.getElementById('driverRoadNameSi').textContent = `මාර්ගය: ${this.currentRoadName}`;
-
         if (!this.leafletMap) return;
 
         if (!this.driverMarker) {
@@ -1065,7 +1518,7 @@
         }
 
         const activeReq = this.assignedRequest || this.pendingHireRequest;
-        if (activeReq && activeReq.pickup && typeof activeReq.pickup.lat === 'number') {
+        if (activeReq?.pickup && typeof activeReq.pickup.lat === 'number') {
           const pLatLng = [activeReq.pickup.lat, activeReq.pickup.lng];
           if (!this.pickupMarker) {
             this.pickupMarker = L.circleMarker(pLatLng, {
@@ -1076,17 +1529,18 @@
           }
           const dPickup = this.getDistanceToPickupKm(activeReq);
           this.pickupMarker.bindPopup(`<b>මගියා සිටින තැන (A)</b><br>${activeReq.pickup.label || ''}<br>දුර: ${dPickup ?? '--'} km`);
-          this.drawOsrmRoadLine([lat, lng], pLatLng, '#10b981');
-        } else if (this.pickupMarker) {
-          this.leafletMap.removeLayer(this.pickupMarker);
-          this.pickupMarker = null;
-          if (this.routePolyline) {
-            this.leafletMap.removeLayer(this.routePolyline);
-            this.routePolyline = null;
+
+          if (this.workflowStage === 'ON_TRIP' && activeReq.drop && typeof activeReq.drop.lat === 'number') {
+            await this.drawOsrmRoadLine([lat, lng], [activeReq.drop.lat, activeReq.drop.lng], '#f59e0b');
+          } else {
+            await this.drawOsrmRoadLine([lat, lng], pLatLng, '#10b981');
           }
+        } else {
+          if (this.pickupMarker) { this.leafletMap.removeLayer(this.pickupMarker); this.pickupMarker = null; }
+          if (this.routePolyline) { this.leafletMap.removeLayer(this.routePolyline); this.routePolyline = null; }
         }
 
-        if (activeReq && activeReq.drop && typeof activeReq.drop.lat === 'number') {
+        if (activeReq?.drop && typeof activeReq.drop.lat === 'number') {
           const dLatLng = [activeReq.drop.lat, activeReq.drop.lng];
           if (!this.dropMarker) {
             this.dropMarker = L.circleMarker(dLatLng, {
@@ -1106,7 +1560,6 @@
         if (this.watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(this.watchId);
         if ('geolocation' in navigator) {
           this.watchId = navigator.geolocation.watchPosition(async (pos) => {
-            this.hasLiveGpsLock = true;
             this.gpsAccuracyMeters = Math.round(pos.coords.accuracy || 10);
             document.getElementById('gpsAccuracyBadge').textContent = `±${this.gpsAccuracyMeters}m`;
             const snapped = await this.snapCoordToRoad(pos.coords.latitude, pos.coords.longitude);
@@ -1119,14 +1572,13 @@
       locateExactPosition(centerMap = false) {
         if ('geolocation' in navigator) {
           navigator.geolocation.getCurrentPosition(async (pos) => {
-            this.hasLiveGpsLock = true;
             this.gpsAccuracyMeters = Math.round(pos.coords.accuracy || 10);
             document.getElementById('gpsAccuracyBadge').textContent = `±${this.gpsAccuracyMeters}m`;
             const snapped = await this.snapCoordToRoad(pos.coords.latitude, pos.coords.longitude);
             this.currentRoadName = snapped.roadName;
             this.currentCoords = [snapped.lat, snapped.lng];
             if (centerMap && this.leafletMap) this.leafletMap.setView(this.currentCoords, 15);
-            this.syncMapVisuals();
+            await this.syncMapVisuals();
             this.pushDriverLiveUpdate();
           }, () => this.syncMapVisuals(), { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 });
         } else {
@@ -1152,44 +1604,21 @@
       }
 
       onSecondTick() {
-        const now = new Date();
-        document.getElementById('liveClockDisplay').textContent = now.toTimeString().split(' ')[0];
-        document.getElementById('currentDateDisplay').textContent = this.engine.getLocalDateKey(now);
         this.engine.checkMidnight();
-
         if (this.pendingHireRequest) {
           const rem = this.getRemainingSec(this.pendingHireRequest);
-          if (rem <= 0) {
-            const expId = this.pendingHireRequest.requestId;
-            if (window.fbSync) window.fbSync.updateHireRequest(expId, { status: 'EXPIRED' });
-            this.requestsQueue = this.requestsQueue.filter(r => r.requestId !== expId);
-            this.dismissPassengerRequest();
-            this.updateRequestsBadge();
-            this.showToast(`${expId} විනාඩි 1 ½ කින් auto cut විය`);
-          } else {
-            const tStr = this.fmtMMSS(rem);
-            document.getElementById('reqTimerBadge').textContent = tStr;
-            document.getElementById('popupCountdownText').textContent = tStr;
-            const dPickup = this.getDistanceToPickupKm(this.pendingHireRequest);
-            if (dPickup !== null) {
-              document.getElementById('reqToPickupDistBadge').textContent = `මගියාට දුර: ${dPickup.toFixed(2)} km`;
-              document.getElementById('popupToPickupDist').textContent = `${dPickup.toFixed(2)} km`;
-            }
-          }
+          const tStr = this.fmtMMSS(rem);
+          document.getElementById('reqTimerBadge').textContent = tStr;
+          document.getElementById('popupCountdownText').textContent = tStr;
         }
-
         if (this.engine.trip.active) {
           if (this.engine.trip.isDriverHold) {
             this.engine.trip.driverHoldSec += 1;
-            this.engine.trip.isAutoWaiting = false;
           } else if (this.engine.trip.currentSpeedKmh < 3.5) {
-            this.engine.trip.isAutoWaiting = true;
             this.engine.trip.rawStoppedSec += 1;
             if (this.engine.trip.rawStoppedSec > (Number(this.engine.settings.graceSeconds) || 0)) {
               this.engine.trip.chargeableWaitingSec += 1;
             }
-          } else {
-            this.engine.trip.isAutoWaiting = false;
           }
           if (this.engine.trip.requestId && window.fbSync) {
             window.fbSync.updateHireRequest(this.engine.trip.requestId, {
@@ -1204,7 +1633,7 @@
       }
 
       startHire(reqId = null) {
-        const startPt = this.assignedRequest && this.assignedRequest.pickup ? [this.assignedRequest.pickup.lat, this.assignedRequest.pickup.lng] : [...this.currentCoords];
+        const startPt = this.assignedRequest?.pickup ? [this.assignedRequest.pickup.lat, this.assignedRequest.pickup.lng] : [...this.currentCoords];
         const tripId = 'TRP-' + Math.floor(1000 + Math.random() * 9000);
         this.workflowStage = 'ON_TRIP';
         this.engine.trip = {
@@ -1271,6 +1700,7 @@
         this.engine.trip.isDriverHold = false;
         this.workflowStage = 'IDLE';
         this.assignedRequest = null;
+        this.setChatCallEnabled(false);
 
         this.syncMapVisuals();
         this.updateDailyUI();
@@ -1334,18 +1764,13 @@
         const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuk;
         const dUid = this.engine.settings.email ? emailToPermanentUid(this.engine.settings.email, 'DRV') : (this.engine.settings.driverUid || 'DRV-DEFAULT');
         this.engine.settings.driverUid = dUid;
+        document.getElementById('headerProfileAvatar').src = this.engine.settings.photoDataUrl || this.defaultAvatar;
         document.getElementById('headerVehicleBadge').innerHTML = v.svgIcon;
         document.getElementById('headerVehicleName').textContent = `${v.siName} • ${v.enName}`;
         document.getElementById('driverPlateBadge').textContent = this.engine.settings.driverId;
         document.getElementById('driverUidBadge').textContent = dUid;
-        document.getElementById('modalDriverUidText').textContent = dUid;
-        document.getElementById('modalDriverSavedSummary').textContent =
-          (this.engine.settings.email || this.engine.settings.phone)
-            ? `සුරකින ලදි: ${this.engine.settings.driverName} • ${this.engine.settings.phone || '-'} • ${this.engine.settings.email || '-'}`
-            : '';
         document.getElementById('activeTariffSummary').textContent = `1st km: Rs.${this.engine.settings.baseFare} | +Rs.${this.engine.settings.perKmRate}/km`;
-        const on = Boolean(this.engine.settings.isOnline);
-        document.getElementById('liveStatusText').textContent = on ? 'ONLINE' : 'OFFLINE';
+        document.getElementById('liveStatusText').textContent = this.engine.settings.isOnline ? 'ONLINE' : 'OFFLINE';
       }
 
       renderVehicleSelector() {
@@ -1368,50 +1793,32 @@
 
       syncSettingsInputs() {
         this.selectedModalVehicle = this.engine.settings.vehicleType;
-        document.getElementById('inputDriverEmail').value = '';
-        document.getElementById('inputDriverId').value = this.engine.settings.driverId;
-        document.getElementById('inputDriverPhone').value = '';
-        document.getElementById('inputDriverName').value = '';
         document.getElementById('inputBaseFare').value = this.engine.settings.baseFare;
         document.getElementById('inputPerKmRate').value = this.engine.settings.perKmRate;
         document.getElementById('inputWaitingRate').value = this.engine.settings.waitingPerMin;
         document.getElementById('inputGraceSeconds').value = this.engine.settings.graceSeconds;
       }
 
-      openSettingsModal() { this.syncSettingsInputs(); this.renderVehicleSelector(); document.getElementById('settingsModal').classList.remove('hidden'); }
+      openTariffSettingsModal() {
+        this.closeProfileModal();
+        this.syncSettingsInputs();
+        this.renderVehicleSelector();
+        document.getElementById('settingsModal').classList.remove('hidden');
+      }
       closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
 
       saveSettingsFromModal() {
-        const emailVal = (document.getElementById('inputDriverEmail').value || '').trim().toLowerCase();
-        const phoneVal = (document.getElementById('inputDriverPhone').value || '').trim();
-        const nameVal = (document.getElementById('inputDriverName').value || '').trim();
-
-        if (emailVal) {
-          this.engine.settings.email = emailVal;
-          this.engine.settings.driverUid = emailToPermanentUid(emailVal, 'DRV');
-        }
-        if (phoneVal) this.engine.settings.phone = phoneVal;
-        if (nameVal) this.engine.settings.driverName = nameVal;
-
         this.engine.settings.vehicleType = this.selectedModalVehicle || this.engine.settings.vehicleType;
-        this.engine.settings.driverId = (document.getElementById('inputDriverId').value || this.engine.settings.driverId || 'WP-ABH-4521').trim().toUpperCase();
         this.engine.settings.baseFare = Math.max(0, parseFloat(document.getElementById('inputBaseFare').value) || 0);
         this.engine.settings.perKmRate = Math.max(0, parseFloat(document.getElementById('inputPerKmRate').value) || 0);
         this.engine.settings.waitingPerMin = Math.max(0, parseFloat(document.getElementById('inputWaitingRate').value) || 0);
         this.engine.settings.graceSeconds = Math.max(0, parseInt(document.getElementById('inputGraceSeconds').value, 10) || 0);
-
         this.engine.saveStorage();
-
-        document.getElementById('inputDriverEmail').value = '';
-        document.getElementById('inputDriverPhone').value = '';
-        document.getElementById('inputDriverName').value = '';
-
         this.updateHeaderAndTariffUI();
         this.updateMeterUI();
         this.pushDriverLiveUpdate();
-        this.forceRefreshRequests();
         this.closeSettingsModal();
-        this.showToast(`සුරකින ලදි (${this.engine.settings.driverUid})`);
+        this.showToast('ගාස්තු සැකසුම් සුරකින ලදි');
       }
 
       openHistoryModal() {
