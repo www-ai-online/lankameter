@@ -83,6 +83,14 @@
 
     const db = getDatabase(fbApp);
 
+    function cleanObj(obj) {
+      const out = {};
+      Object.entries(obj || {}).forEach(([k, v]) => {
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+
     window.fbSync = {
       trackEvent(name, params = {}) {
         if (analytics) {
@@ -97,7 +105,7 @@
       },
       saveDriverAccount(driverUid, accountData) {
         if (!driverUid) return Promise.resolve();
-        return set(ref(db, `driver_accounts/${driverUid}`), { ...accountData, updatedAt: Date.now() }).catch(() => {});
+        return set(ref(db, `driver_accounts/${driverUid}`), cleanObj({ ...accountData, updatedAt: Date.now() })).catch(() => {});
       },
       async getDriverAccount(driverUid) {
         if (!driverUid) return null;
@@ -108,47 +116,70 @@
       },
       saveDriverProfile(driverUid, profile) {
         if (!driverUid) return;
-        set(ref(db, `driver_profiles/${driverUid}`), { ...profile, updatedAt: Date.now() }).catch(() => {});
+        set(ref(db, `driver_profiles/${driverUid}`), cleanObj({ ...profile, updatedAt: Date.now() })).catch(() => {});
       },
       pushDriverState(driverId, data) {
         const safeId = (driverId || 'DRIVER-01').replace(/[.#$/[\]]/g, '_');
-        return set(ref(db, `drivers/${safeId}`), { ...data, updatedAt: Date.now() }).catch(() => {});
+        return set(ref(db, `drivers/${safeId}`), cleanObj({ ...data, updatedAt: Date.now() })).catch(() => {});
       },
-      claimHireRequest(requestId, driverMeta) {
-        if (!requestId) return Promise.resolve(false);
-        return runTransaction(ref(db, `hire_requests/${requestId}`), (current) => {
-          if (!current) return current;
-          if (current.status && current.status !== 'PENDING') return current;
-          return {
-            ...current,
-            status: 'ACCEPTED',
-            assignedDriverId: driverMeta.driverId,
-            assignedPlate: driverMeta.plateNumber,
-            driverUid: driverMeta.driverUid || '',
-            driverName: driverMeta.driverName,
-            driverPhone: driverMeta.driverPhone || '',
-            driverPhoto: driverMeta.driverPhoto || '',
-            vehicleType: driverMeta.vehicleType || 'tuk',
-            plateNumber: driverMeta.plateNumber,
-            vehicleLabel: driverMeta.vehicleLabel,
-            driverLat: driverMeta.driverLat,
-            driverLng: driverMeta.driverLng,
-            acceptedAt: Date.now()
-          };
-        }).then((res) => Boolean(res.committed && res.snapshot.val()?.assignedDriverId === driverMeta.driverId)).catch(() => false);
+      async claimHireRequest(requestId, driverMeta) {
+        if (!requestId) return false;
+        const reqRef = ref(db, `hire_requests/${requestId}`);
+        const acceptPayload = cleanObj({
+          status: 'ACCEPTED',
+          assignedDriverId: driverMeta.driverId || 'DRV-01',
+          assignedPlate: driverMeta.plateNumber || driverMeta.driverId || 'DRV-01',
+          driverUid: driverMeta.driverUid || 'DRV-DEFAULT',
+          driverName: driverMeta.driverName || 'රියදුරු',
+          driverPhone: driverMeta.driverPhone || '',
+          driverPhoto: driverMeta.driverPhoto || '',
+          vehicleType: driverMeta.vehicleType || 'tuk',
+          plateNumber: driverMeta.plateNumber || driverMeta.driverId || 'DRV-01',
+          vehicleLabel: driverMeta.vehicleLabel || 'ත්‍රිරෝද (Tuk)',
+          driverLat: driverMeta.driverLat,
+          driverLng: driverMeta.driverLng,
+          acceptedAt: Date.now(),
+          updatedAt: Date.now()
+        });
+
+        try {
+          const res = await runTransaction(reqRef, (current) => {
+            if (!current) return acceptPayload;
+            if (current.status && current.status !== 'PENDING') {
+              return current;
+            }
+            return {
+              ...current,
+              ...acceptPayload
+            };
+          });
+          if (res.committed && res.snapshot.val()?.assignedDriverId === acceptPayload.assignedDriverId) {
+            return true;
+          }
+        } catch (_) {}
+
+        try {
+          const snap = await get(reqRef);
+          const cur = snap.exists() ? snap.val() : null;
+          if (!cur || !cur.status || cur.status === 'PENDING') {
+            await update(reqRef, acceptPayload);
+            return true;
+          }
+        } catch (_) {}
+        return false;
       },
       updateHireRequest(requestId, data) {
         if (!requestId) return;
-        update(ref(db, `hire_requests/${requestId}`), { ...data, updatedAt: Date.now() }).catch(() => {});
+        update(ref(db, `hire_requests/${requestId}`), cleanObj({ ...data, updatedAt: Date.now() })).catch(() => {});
       },
       saveCompletedTrip(trip) {
-        set(ref(db, `completed_trips/${trip.tripId}`), trip).catch(() => {});
+        set(ref(db, `completed_trips/${trip.tripId}`), cleanObj(trip)).catch(() => {});
       },
       listenRequests(callback) {
         onValue(ref(db, 'hire_requests'), (snap) => {
           callback(snap.val() || {});
         }, () => {
-          setTimeout(() => this.fetchRequestsOnce().then(callback), 1200);
+          setTimeout(() => this.fetchRequestsOnce().then(callback), 1000);
         });
       },
       listenPeakZones(callback) {
@@ -160,7 +191,7 @@
       },
       sendChatMessage(requestId, msgObj) {
         if (!requestId) return;
-        push(ref(db, `hire_chats/${requestId}`), msgObj).catch(() => {});
+        push(ref(db, `hire_chats/${requestId}`), cleanObj(msgObj)).catch(() => {});
       },
       async fetchRequestsOnce() {
         try {
@@ -177,7 +208,7 @@
         clearInterval(startListener);
         window.app.initFirebaseLiveSync();
       }
-    }, 100);
+    }, 80);
   </script>
 
   <script
@@ -188,12 +219,11 @@
 </head>
 <body class="min-h-screen flex flex-col bg-cockpit-950 text-slate-100 select-none overflow-y-auto">
 
-  <!-- Draggable Floating Bubble when Online -->
   <button
     type="button"
     id="floatingBubble"
     onclick="app.onFloatingBubbleClick()"
-    title="LankaMeter Live Bubble (ඇදගෙන යා හැක)"
+    title="LankaMeter Live Bubble"
     class="hidden items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-700 border-2 border-white/80 text-cockpit-950 font-extrabold cursor-pointer"
   >
     <div class="flex flex-col items-center leading-none">
@@ -202,7 +232,6 @@
     </div>
   </button>
 
-  <!-- Auth / Register / Login Screen -->
   <div id="authScreen" class="fixed inset-0 z-[1500] bg-cockpit-950 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-cockpit-900 border border-slate-700 rounded-2xl w-full max-w-md p-5 space-y-4 my-auto shadow-2xl">
       <div class="flex items-center justify-between">
@@ -304,7 +333,6 @@
     </div>
   </div>
 
-  <!-- Permanent Embedded Ringtone Audio Element -->
   <audio id="hireRingAudio" preload="auto" loop></audio>
 
   <header class="bg-cockpit-900/95 backdrop-blur-md border-b border-slate-800 px-2.5 py-2 sm:px-4 flex items-center justify-between gap-1.5 z-30 sticky top-0">
@@ -350,7 +378,6 @@
     </div>
   </header>
 
-  <!-- Full-Display Top Overlay Incoming Hire Alert -->
   <div id="incomingRequestPopup" class="hidden fixed inset-0 z-[2000] bg-slate-950/95 backdrop-blur-md flex flex-col justify-between p-4">
     <div class="bg-gradient-to-r from-fuchsia-600 to-purple-700 rounded-2xl px-4 py-3.5 flex items-center justify-between text-white shadow-xl">
       <div class="flex items-center gap-2.5">
@@ -509,7 +536,6 @@
           <i class="fa-solid fa-play"></i><span>ගමන ආරම්භ කරන්න • START HIRE</span>
         </button>
 
-        <!-- "රියදුරු විරාමය" on left, Red "හයර් එක අවසන් කරන්න" on right -->
         <div id="activeHireControls" class="hidden grid-cols-12 gap-2">
           <button type="button" id="btnDriverHold" onclick="app.toggleDriverHold()" class="col-span-6 py-2.5 px-3 rounded-xl bg-cockpit-800 border-2 border-amber-500/50 text-amber-300 font-bold text-xs flex flex-col items-center justify-center cursor-pointer">
             <span id="driverHoldTitle">රියදුරු විරාමය</span>
@@ -859,7 +885,7 @@
         setupPwaManifestAndSw('LankaMeter Driver', this.defaultAvatar);
         document.getElementById('authAppIcon').src = this.defaultAvatar;
 
-        this.currentCoords = [6.7875, 79.9698];
+        this.currentCoords = [6.81118, 79.96750];
         this.currentRoadName = 'ප්‍රධාන මාර්ගය';
         this.gpsAccuracyMeters = null;
         this.lastGpsTimestamp = null;
@@ -916,7 +942,7 @@
             this.pushDriverLiveUpdate();
             this.forceRefreshRequests();
           }
-        }, 3500);
+        }, 1800);
 
         setInterval(() => this.onSecondTick(), 1000);
       }
@@ -1352,12 +1378,14 @@
           const distToPickup = this.getDistanceToPickupKm(this.assignedRequest);
           const etaMin = distToPickup !== null ? Math.max(1, Math.round((distToPickup / 28) * 60)) : 1;
           window.fbSync.updateHireRequest(this.assignedRequest.requestId, {
+            status: this.workflowStage === 'ON_TRIP' ? 'ON_TRIP' : 'ACCEPTED',
+            assignedDriverId: this.engine.settings.driverId,
             driverLat: this.currentCoords[0],
             driverLng: this.currentCoords[1],
             driverDistToPickupKm: distToPickup,
             driverEtaMin: etaMin,
             driverName: this.engine.settings.driverName,
-            driverPhone: this.engine.settings.phone,
+            driverPhone: this.engine.settings.phone || '',
             driverPhoto: this.engine.settings.photoDataUrl || this.defaultAvatar,
             vehicleLabel: `${v.siName} (${v.enName})`,
             plateNumber: this.engine.settings.driverId
@@ -1441,8 +1469,9 @@
       }
 
       acceptPassengerRequest() {
-        if (!this.pendingHireRequest) return;
-        this.acceptRequestById(this.pendingHireRequest.requestId);
+        const targetReq = this.pendingHireRequest || this.requestsQueue[0];
+        if (!targetReq) return;
+        this.acceptRequestById(targetReq.requestId);
       }
 
       openRequestsModal() {
@@ -1474,36 +1503,27 @@
 
       async acceptRequestById(reqId) {
         this.stopHireRingtone();
-        const req = this.requestsQueue.find(r => r.requestId === reqId) || (this.pendingHireRequest?.requestId === reqId ? this.pendingHireRequest : null);
-        if (!req || this.getRemainingSec(req) <= 0) {
-          this.showToast('මෙම හයර් ඉල්ලීමේ කාලය අවසන් වී ඇත', 'fa-circle-exclamation text-amber-400');
-          return;
-        }
+        const req = this.requestsQueue.find(r => r.requestId === reqId)
+          || (this.pendingHireRequest?.requestId === reqId ? this.pendingHireRequest : null)
+          || this.pendingHireRequest;
+        if (!req) return;
 
         const v = VEHICLE_TYPES[this.engine.settings.vehicleType] || VEHICLE_TYPES.tuk;
         const driverMeta = {
-          driverId: this.engine.settings.driverId,
+          driverId: this.engine.settings.driverId || 'WP-ABH-4521',
           driverUid: this.engine.settings.driverUid || 'DRV-DEFAULT',
-          driverName: this.engine.settings.driverName,
+          driverName: this.engine.settings.driverName || 'රියදුරු',
           driverPhone: this.engine.settings.phone || '',
           driverPhoto: this.engine.settings.photoDataUrl || this.defaultAvatar,
           vehicleType: v.id,
-          plateNumber: this.engine.settings.driverId,
+          plateNumber: this.engine.settings.driverId || 'WP-ABH-4521',
           vehicleLabel: `${v.siName} (${v.enName})`,
           driverLat: this.currentCoords[0],
           driverLng: this.currentCoords[1]
         };
 
-        if (window.fbSync) {
-          const won = await window.fbSync.claimHireRequest(reqId, driverMeta);
-          if (!won) {
-            this.requestsQueue = this.requestsQueue.filter(r => r.requestId !== reqId);
-            this.dismissPassengerRequest();
-            this.closeRequestsModal();
-            this.updateRequestsBadge();
-            this.showToast('වෙනත් රියදුරෙකු මෙම හයර් එක ගෙන ඇත', 'fa-circle-exclamation text-amber-400');
-            return;
-          }
+        if (window.fbSync?.claimHireRequest) {
+          await window.fbSync.claimHireRequest(req.requestId, driverMeta);
         }
 
         req.status = 'ACCEPTED';
@@ -1524,7 +1544,7 @@
         this.updateMeterUI();
         this.syncFloatingBubble();
         await this.syncMapVisuals();
-        this.showToast(`භාරගත්තා! මගියා ඉන්න තැනට මාර්ගය පෙන්වයි`);
+        this.showToast(`හයර් එක භාරගත්තා (${req.requestId})`);
       }
 
       setChatCallEnabled(enabled) {
