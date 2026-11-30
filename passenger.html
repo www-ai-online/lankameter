@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#070d19" />
-  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="LankaPassenger" />
   <title>LankaPassenger • Cash Ride Booking</title>
@@ -24,59 +23,41 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Sinhala", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.45; }
-    .app { max-width: 540px; margin: 0 auto; padding: 12px 12px 44px; }
+    .app { max-width: 520px; margin: 0 auto; padding: 12px 12px 36px; }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; margin-bottom: 10px; }
-    .brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-icon { width: 40px; height: 40px; border-radius: 12px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
     .brand-icon img { width: 100%; height: 100%; object-fit: cover; }
-    .brand-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-    .pill-cash { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
-    .uid-pill { font-family: monospace; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(56, 189, 248, 0.15); color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .brand-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pill-cash { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .uid-pill { font-family: monospace; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(56, 189, 248, 0.15); color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.35); }
     .sub-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 2px; }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; }
     .dot.offline { background: var(--red); }
-    .btn-icon { width: 36px; height: 36px; border-radius: 50%; background: var(--card); border: 1px solid var(--emerald); color: var(--text); cursor: pointer; overflow: hidden; display: grid; place-items: center; flex-shrink: 0; }
+    .btn-icon { width: 38px; height: 38px; border-radius: 50%; background: var(--card); border: 1px solid var(--emerald); color: var(--text); cursor: pointer; overflow: hidden; display: grid; place-items: center; }
     .btn-icon img { width: 100%; height: 100%; object-fit: cover; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; position: relative; }
-    .card-label { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-
-    .trip-type-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    .trip-tab-btn { padding: 9px 10px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer; text-align: center; }
-    .trip-tab-btn.active { border-color: var(--emerald); background: rgba(16, 185, 129, 0.16); color: #34d399; }
-
-    .loc-block { position: relative; margin-bottom: 9px; }
-    .loc-block:last-child { margin-bottom: 0; }
-    .loc-row { display: flex; align-items: center; gap: 7px; }
-    .badge-loc { padding: 4px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
-    .badge-start { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.4); }
-    .badge-stop { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
-    .badge-end { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); }
-
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+    .card-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .loc-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .loc-row:last-child { margin-bottom: 0; }
+    .badge-a, .badge-b { width: 26px; height: 26px; border-radius: 50%; font-size: 12px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+    .badge-a { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.45); }
+    .badge-b { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.45); }
     .loc-input { width: 100%; flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 9px 10px; color: var(--text); font-size: 12.5px; outline: none; }
-    .loc-input:focus { border-color: var(--emerald); }
-    .loc-input[readonly] { color: #cbd5e1; background: rgba(14, 23, 41, 0.7); }
-
-    .suggest-box { position: absolute; left: 0; right: 0; top: 42px; background: #0b1324; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; max-height: 220px; overflow-y: auto; z-index: 950; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65); display: none; }
-    .suggest-box.show { display: block; }
-    .suggest-item { padding: 9px 11px; border-bottom: 1px solid rgba(148, 163, 184, 0.1); cursor: pointer; font-size: 12px; }
-    .suggest-item:last-child { border-bottom: none; }
-    .suggest-item:hover { background: rgba(16, 185, 129, 0.14); }
-    .suggest-title { font-weight: 700; color: #f8fafc; }
-    .suggest-sub { font-size: 10.5px; color: #94a3b8; margin-top: 1px; }
-
-    .btn-mini { background: var(--card-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-    .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; position: relative; }
-    #map { width: 100%; height: 270px; z-index: 1; }
+    .btn-mini { background: var(--card-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px 11px; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; }
+    #map { width: 100%; height: 265px; z-index: 1; }
     .map-footer-si { padding: 7px 10px; font-size: 11px; color: #cbd5e1; background: #0b1322; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-
     .vehicles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
     .veh-btn { background: var(--surface); border: 1.5px solid var(--border); border-radius: 13px; padding: 9px 6px; color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
     .veh-btn.selected { border-color: var(--emerald); background: rgba(16, 185, 129, 0.16); }
     .veh-emoji { font-size: 20px; }
     .veh-si { font-size: 11.5px; font-weight: 700; }
     .veh-en { font-size: 10px; color: var(--muted); }
-    .veh-price { font-family: monospace; font-size: 11px; font-weight: 800; color: #34d399; margin-top: 2px; }
-
+    .nearby-list { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; }
+    .nearby-item { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+    .plate-tag { font-family: monospace; font-weight: 800; font-size: 11px; padding: 2px 6px; border-radius: 6px; background: rgba(56, 189, 248, 0.15); color: var(--sky); }
+    .dist-tag { font-family: monospace; font-size: 11.5px; font-weight: 800; color: #34d399; }
     .summary-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
     .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .metric { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
@@ -85,30 +66,20 @@
     .metric-val.fare { color: #34d399; }
     .tariff-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; flex-wrap: wrap; }
     .cash-tag { color: #34d399; font-weight: 700; }
-
+    .hint-msg { font-size: 12px; color: var(--muted); text-align: center; padding: 6px 4px 2px; }
     .btn-request { width: 100%; border: none; border-radius: 15px; padding: 14px 16px; font-size: 14px; font-weight: 800; background: var(--emerald); color: #04130d; cursor: pointer; }
     .btn-request:disabled { background: #1e293b; color: #64748b; cursor: not-allowed; }
-
     .status-card { margin-top: 10px; background: var(--card); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 16px; padding: 12px; display: none; }
     .status-card.show { display: block; }
-    .status-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .status-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
     .status-badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .status-badge.accepted { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-
-    .driver-assigned-box { background: var(--surface); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 14px; padding: 11px; margin-top: 8px; display: none; }
-    .driver-assigned-box.show { display: block; }
-    .driver-card-row { display: flex; align-items: center; gap: 10px; }
-    .driver-card-row img { width: 54px; height: 54px; border-radius: 12px; object-fit: cover; border: 1.5px solid var(--emerald); }
-    .live-eta-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-    .live-eta-cell { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; font-size: 11.5px; }
-
     .btn-cancel-req { margin-top: 8px; width: 100%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; border-radius: 11px; padding: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
-    .hist-item { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 10px; margin-bottom: 8px; font-size: 12px; }
-    .hist-map { width: 100%; height: 140px; border-radius: 10px; margin-top: 8px; overflow: hidden; border: 1px solid var(--border); }
 
+    /* Auth & Profile Modals */
     .overlay-modal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.9); z-index: 2500; display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto; }
     .overlay-modal.hidden { display: none; }
-    .modal-box { width: 100%; max-width: 460px; max-height: 88vh; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
+    .modal-box { width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
     .modal-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
     .field-group { margin-bottom: 9px; }
     .field-label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
@@ -146,21 +117,13 @@
 
     const db = getDatabase(fbApp);
 
-    function cleanObj(obj) {
-      const out = {};
-      Object.entries(obj || {}).forEach(([k, v]) => {
-        if (v !== undefined) out[k] = v;
-      });
-      return out;
-    }
-
     window.passengerFb = {
       trackEvent(name, params = {}) {
         if (analytics) { try { logEvent(analytics, name, params); } catch (_) {} }
       },
       savePassengerAccount(uid, acc) {
         if (!uid) return Promise.resolve();
-        return set(ref(db, `passenger_accounts/${uid}`), cleanObj({ ...acc, updatedAt: Date.now() })).catch(() => {});
+        return set(ref(db, `passenger_accounts/${uid}`), { ...acc, updatedAt: Date.now() }).catch(() => {});
       },
       async getPassengerAccount(uid) {
         if (!uid) return null;
@@ -171,10 +134,10 @@
       },
       savePassengerProfile(uid, profile) {
         if (!uid) return Promise.resolve();
-        return set(ref(db, `passengers/${uid}`), cleanObj({ ...profile, updatedAt: Date.now() })).catch(() => {});
+        return set(ref(db, `passengers/${uid}`), { ...profile, updatedAt: Date.now() }).catch(() => {});
       },
       sendRequest(reqId, payload) {
-        return set(ref(db, `hire_requests/${reqId}`), cleanObj(payload));
+        return set(ref(db, `hire_requests/${reqId}`), payload);
       },
       cancelRequest(reqId, status = "CANCELLED") {
         if (!reqId) return Promise.resolve();
@@ -196,16 +159,13 @@
       },
       sendChat(reqId, msg) {
         if (!reqId) return;
-        push(ref(db, `hire_chats/${reqId}`), cleanObj(msg)).catch(() => {});
-      },
-      savePassengerTripHistory(uid, trip) {
-        if (!uid || !trip?.tripId) return Promise.resolve();
-        return set(ref(db, `passenger_history/${uid}/${trip.tripId}`), cleanObj(trip)).catch(() => {});
+        push(ref(db, `hire_chats/${reqId}`), msg).catch(() => {});
       }
     };
   </script>
 </head>
 <body>
+  <!-- Passenger Register / Login Modal -->
   <div class="overlay-modal" id="pAuthModal">
     <div class="modal-box">
       <div class="modal-title">
@@ -261,26 +221,7 @@
     </div>
   </div>
 
-  <div class="overlay-modal hidden" id="confirmTripModal">
-    <div class="modal-box">
-      <div class="modal-title">
-        <span>ගමනාරම්භය තහවුරු කරන්න</span>
-        <button type="button" class="btn-mini" id="btnCloseConfirmModal">✕</button>
-      </div>
-      <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:11px; font-size:12.5px; margin-bottom:10px;">
-        <div style="color:#34d399; font-weight:700;" id="confirmStartText">ආරම්භය: --</div>
-        <div style="color:#38bdf8; font-weight:700; margin-top:4px; display:none;" id="confirmStopText">නැවතුම: --</div>
-        <div style="color:#fbbf24; font-weight:700; margin-top:4px;" id="confirmEndText">අවසානය: --</div>
-        <div style="color:#cbd5e1; margin-top:8px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between;">
-          <span id="confirmDistText">දුර: -- km</span>
-          <span style="color:#34d399; font-weight:800;" id="confirmFareText">මුදල: Rs. --</span>
-        </div>
-      </div>
-      <button type="button" class="btn-primary" id="btnConfirmAndSearchDrivers">ගමනාරම්භය තහවුරු කරන්න</button>
-      <button type="button" class="btn-secondary" id="btnCancelConfirmModal">ආපසු</button>
-    </div>
-  </div>
-
+  <!-- Passenger Profile Modal -->
   <div class="overlay-modal hidden" id="pProfileModal">
     <div class="modal-box">
       <div class="modal-title">
@@ -299,20 +240,8 @@
         <label class="field-label">Profile Photo වෙනස් කරන්න</label>
         <input type="file" accept="image/*" id="pChangePhotoInput" class="loc-input" />
       </div>
-      <button type="button" class="btn-primary" id="btnInstallPassengerApp">Chrome / Phone හි App Install කරන්න</button>
-      <button type="button" class="btn-secondary" id="btnOpenPHistory">ගමන් ඉතිහාසය (Trip History)</button>
       <button type="button" class="btn-secondary" id="btnPNotifPerm">Notification Alert අවසරය</button>
       <button type="button" class="btn-danger" id="btnPLogout">Logout</button>
-    </div>
-  </div>
-
-  <div class="overlay-modal hidden" id="pHistoryModal">
-    <div class="modal-box">
-      <div class="modal-title">
-        <span>මගේ ගමන් ඉතිහාසය (History)</span>
-        <button type="button" class="btn-mini" id="btnClosePHistory">Close</button>
-      </div>
-      <div id="pHistoryList"></div>
     </div>
   </div>
 
@@ -323,18 +252,17 @@
         <div>
           <div class="brand-title">
             <span>LankaPassenger</span>
-            <span class="pill-cash">CASH</span>
+            <span class="pill-cash">CASH ONLY</span>
             <span class="uid-pill" id="headerPassengerUid">PAS-DEFAULT</span>
           </div>
           <div class="sub-status">
             <span class="dot offline" id="driverStatusDot"></span>
-            <span id="driverStatusText">සූදානම්</span>
+            <span id="driverStatusText">Online රියදුරන් පරීක්ෂා කරමින්...</span>
           </div>
         </div>
       </div>
-      <div style="display:flex; gap:5px; align-items:center;">
-        <button type="button" class="btn-mini" id="btnTopHistory" title="History">📜</button>
-        <button type="button" class="btn-mini" id="btnLocateTop" title="GPS">📍</button>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="btn-mini" id="btnLocateTop">📍</button>
         <button type="button" class="btn-icon" id="btnOpenPProfile" title="Profile">
           <img id="pHeaderAvatar" alt="Profile" />
         </button>
@@ -344,138 +272,68 @@
     <section class="map-card">
       <div id="map"></div>
       <div class="map-footer-si">
-        <span id="mapRoadInfoSi">මාර්ගය සූදානම්</span>
-        <span id="mapLiveEtaSi" style="color:#34d399; font-weight:700;">--</span>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="trip-type-tabs">
-        <button type="button" class="trip-tab-btn active" id="tabOneWay">යෑමට</button>
-        <button type="button" class="trip-tab-btn" id="tabRoundTrip">යෑමට සහ පැමිණිමට</button>
-      </div>
-
-      <div id="oneWayInputs">
-        <div class="loc-block">
-          <div class="loc-row">
-            <span class="badge-start">ඔබ ඉන්න තැන</span>
-            <input type="text" class="loc-input" id="oneWayStartInput" readonly placeholder="ඔබ සිටින තැන ලබා ගනිමින්..." />
-            <button type="button" class="btn-mini" id="btnRefreshGpsOneWay">📍 GPS</button>
-          </div>
-        </div>
-
-        <div class="loc-block">
-          <div class="loc-row">
-            <span class="badge-end">අවසානය</span>
-            <input type="text" class="loc-input" id="oneWayEndInput" autocomplete="off" placeholder="යන්න ඕනෑ තැන ලියා Enter ඔබන්න..." />
-          </div>
-          <div class="suggest-box" id="oneWayEndSuggestBox"></div>
-        </div>
-      </div>
-
-      <div id="roundTripInputs" style="display:none;">
-        <div class="loc-block">
-          <div class="loc-row">
-            <span class="badge-start">ඇරඹුම</span>
-            <input type="text" class="loc-input" id="roundStartInput" readonly placeholder="Your Location" />
-            <button type="button" class="btn-mini" id="btnRefreshGpsRound">📍 GPS</button>
-          </div>
-        </div>
-
-        <div class="loc-block">
-          <div class="loc-row">
-            <span class="badge-stop">නැවතුම</span>
-            <input type="text" class="loc-input" id="roundStopInput" autocomplete="off" placeholder="යන්න ඕනෑ තැන ලියා Enter ඔබන්න..." />
-          </div>
-          <div class="suggest-box" id="roundStopSuggestBox"></div>
-        </div>
-
-        <div class="loc-block">
-          <div class="loc-row">
-            <span class="badge-end">අවසානය</span>
-            <input type="text" class="loc-input" id="roundEndInput" readonly placeholder="ආරම්භක ස්ථානයටම" />
-          </div>
-        </div>
+        <span id="mapRoadInfoSi">ප්‍රධාන මාර්ග ඔස්සේ ගමන් මාර්ගය</span>
+        <span id="mapPickupDistSi" style="color:#34d399; font-weight:700;">මගියා සිටින තැන: --</span>
       </div>
     </section>
 
     <section class="card">
       <div class="card-label">
-        <span>වාහන තෝරන්න</span>
+        <span>ස්ථාන • GPS / සිටින තැන (A) &amp; යන තැන (B)</span>
+        <span style="color:#34d399;">පාර ඔස්සේ ගමන් මාර්ගය</span>
+      </div>
+      <div class="loc-row">
+        <span class="badge-a">A</span>
+        <input type="text" class="loc-input" id="pickupInput" placeholder="GPS ඔබන්න හෝ සිටින තැන type කරන්න" />
+        <button type="button" class="btn-mini" id="btnUseGps">GPS</button>
+        <button type="button" class="btn-mini" id="btnFindPickup">A සොයන්න</button>
+      </div>
+      <div class="loc-row">
+        <span class="badge-b">B</span>
+        <input type="text" class="loc-input" id="dropInput" placeholder="යන්න ඕනෑ තැන type කරන්න" />
+        <button type="button" class="btn-mini" id="btnFindDrop">B සොයන්න</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-label">
+        <span>වාහන කාණ්ඩය (Online වාහන • අඩුම Rate මුලින්)</span>
         <span id="selectedVehicleLabel" style="color:#34d399;">ත්‍රිරෝද (Tuk)</span>
       </div>
       <div class="vehicles" id="vehicleGrid">
-        <button type="button" class="veh-btn selected" data-veh="tuk">
-          <span class="veh-emoji">🛺</span>
-          <span class="veh-si">ත්‍රිරෝද</span>
-          <span class="veh-en">Tuk</span>
-          <span class="veh-price" id="price-tuk">Rs. --</span>
-        </button>
-        <button type="button" class="veh-btn" data-veh="bike">
-          <span class="veh-emoji">🏍️</span>
-          <span class="veh-si">බයික්</span>
-          <span class="veh-en">Bike</span>
-          <span class="veh-price" id="price-bike">Rs. --</span>
-        </button>
-        <button type="button" class="veh-btn" data-veh="car">
-          <span class="veh-emoji">🚗</span>
-          <span class="veh-si">කාර්</span>
-          <span class="veh-en">Car</span>
-          <span class="veh-price" id="price-car">Rs. --</span>
-        </button>
-        <button type="button" class="veh-btn" data-veh="van">
-          <span class="veh-emoji">🚐</span>
-          <span class="veh-si">වෑන්</span>
-          <span class="veh-en">Van</span>
-          <span class="veh-price" id="price-van">Rs. --</span>
-        </button>
+        <button type="button" class="veh-btn selected" data-veh="tuk"><span class="veh-emoji">🛺</span><span class="veh-si">ත්‍රිරෝද</span><span class="veh-en">Tuk</span></button>
+        <button type="button" class="veh-btn" data-veh="bike"><span class="veh-emoji">🏍️</span><span class="veh-si">බයික්</span><span class="veh-en">Bike</span></button>
+        <button type="button" class="veh-btn" data-veh="car"><span class="veh-emoji">🚗</span><span class="veh-si">කාර්</span><span class="veh-en">Car</span></button>
+        <button type="button" class="veh-btn" data-veh="van"><span class="veh-emoji">🚐</span><span class="veh-si">වෑන්</span><span class="veh-en">Van</span></button>
+      </div>
+      <div class="nearby-list" id="nearbyDriversList">
+        <div class="nearby-item"><span style="color:#94a3b8;">Online වාහන පරීක්ෂා කරමින්...</span></div>
       </div>
     </section>
 
     <section class="summary-box">
       <div class="metrics-grid">
-        <div class="metric"><div class="metric-title">දුර</div><div class="metric-val" id="distDisplay">-- km</div></div>
-        <div class="metric"><div class="metric-title">ගමන් මුදල</div><div class="metric-val fare" id="fareDisplay">Rs. --</div></div>
+        <div class="metric"><div class="metric-title">පාරේ දුර</div><div class="metric-val" id="distDisplay">-- km</div></div>
+        <div class="metric"><div class="metric-title">මුළු මුදල</div><div class="metric-val fare" id="fareDisplay">Rs. --</div></div>
       </div>
       <div class="tariff-line">
         <span id="tariffBreakdown">1st km: Rs. 100 | +Rs. 70/km</span>
-        <span class="cash-tag">Cash</span>
+        <span class="cash-tag">💵 මුදලින් පමණි (Cash)</span>
       </div>
+      <div class="hint-msg" id="calcHint">GPS ඔබන්න හෝ A සහ B ස්ථාන type කර සොයන්න.</div>
     </section>
 
-    <button type="button" class="btn-request" id="btnBookNow" disabled>දැන්ම වෙන්කරන්න</button>
+    <button type="button" class="btn-request" id="btnRequestHire" disabled>ONLINE වාහන වලට හයර් යවන්න</button>
 
     <section class="status-card" id="requestStatusCard">
       <div class="status-top">
-        <strong id="reqStatusTitle">අවට රියදුරන් සොයමින්...</strong>
+        <strong id="reqIdText">Request #--</strong>
         <span class="status-badge" id="reqStatusBadge">01:30</span>
       </div>
-      <div style="font-size:12px; color:#cbd5e1;" id="reqSummaryText"></div>
-
-      <div class="driver-assigned-box" id="assignedDriverBox">
-        <div class="driver-card-row">
-          <img id="assignedDriverPhoto" alt="Driver Photo" />
-          <div style="min-width:0; flex:1;">
-            <div style="font-weight:800; font-size:14px; color:#f8fafc;" id="assignedDriverName">--</div>
-            <div style="font-size:11.5px; color:#34d399; font-weight:700;" id="assignedDriverVehicle">--</div>
-            <div style="font-family:monospace; font-size:12.5px; color:#38bdf8; font-weight:800; margin-top:2px;" id="assignedDriverPlate">--</div>
-          </div>
-        </div>
-        <div class="live-eta-strip">
-          <div class="live-eta-cell">
-            <div style="color:var(--muted); font-size:10px;">ළඟට ඒමට දුර</div>
-            <div style="font-family:monospace; font-weight:800; color:#34d399; font-size:13px;" id="liveDriverDistText">-- km</div>
-          </div>
-          <div class="live-eta-cell">
-            <div style="color:var(--muted); font-size:10px;">පැමිණීමට ගතවන කාලය</div>
-            <div style="font-family:monospace; font-weight:800; color:#fbbf24; font-size:13px;" id="liveDriverEtaText">-- min</div>
-          </div>
-        </div>
-      </div>
-
+      <div style="font-size:12.5px; color:#cbd5e1;" id="reqSummaryText"></div>
       <div id="pConnectControls" style="display:none; gap:8px; margin-top:8px;">
         <button type="button" class="btn-mini" style="flex:1; background:rgba(16,185,129,0.2); color:#34d399;" id="btnPOpenChat">💬 App Chat</button>
-        <button type="button" class="btn-mini" style="flex:1; background:rgba(56,189,248,0.2); color:#38bdf8;" id="btnPCallTrigger">📞 App Call</button>
+        <a id="btnPCallLink" href="#" class="btn-mini" style="flex:1; text-align:center; text-decoration:none; background:rgba(56,189,248,0.2); color:#38bdf8;">📞 App Call</a>
       </div>
       <div id="pChatPanel" style="display:none; margin-top:8px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:8px;">
         <div id="pChatMsgs" style="max-height:130px; overflow-y:auto; font-size:12px; margin-bottom:6px;"></div>
@@ -484,7 +342,7 @@
           <button type="button" class="btn-mini" id="btnPSendChat">යවන්න</button>
         </div>
       </div>
-      <button type="button" class="btn-cancel-req" id="btnCancelRequest">අවලංගු කරන්න</button>
+      <button type="button" class="btn-cancel-req" id="btnCancelRequest">ඉල්ලීම අවලංගු කරන්න</button>
     </section>
   </div>
 
@@ -520,29 +378,6 @@
       document.getElementById("pHeaderAppIcon").src = pIconUrl;
       document.getElementById("pHeaderAvatar").src = pIconUrl;
       document.getElementById("pModalAvatar").src = pIconUrl;
-      document.getElementById("assignedDriverPhoto").src = pIconUrl;
-
-      let deferredInstallPrompt = null;
-      window.addEventListener("beforeinstallprompt", (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-      });
-
-      try {
-        const manifest = {
-          name: "LankaPassenger Cash Ride",
-          short_name: "LankaPassenger",
-          start_url: "./",
-          display: "standalone",
-          background_color: "#070d19",
-          theme_color: "#070d19",
-          icons: [{ src: pIconUrl, sizes: "192x192", type: "image/svg+xml" }]
-        };
-        const mLink = document.createElement("link");
-        mLink.rel = "manifest";
-        mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/json" }));
-        document.head.appendChild(mLink);
-      } catch (_) {}
 
       if ("serviceWorker" in navigator) {
         const swCode = `
@@ -570,14 +405,7 @@
         return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
       }
 
-      function fmtDuration(startIso, endIso) {
-        if (!startIso) return "--";
-        const diffSec = Math.max(1, Math.round(((endIso ? new Date(endIso).getTime() : Date.now()) - new Date(startIso).getTime()) / 1000));
-        return fmtMMSS(diffSec);
-      }
-
       const savedProfile = JSON.parse(localStorage.getItem("lp_passenger_profile") || "{}");
-      const savedHistory = JSON.parse(localStorage.getItem("lp_passenger_history") || "[]");
 
       const state = {
         isLoggedIn: Boolean(savedProfile.isLoggedIn),
@@ -588,46 +416,38 @@
         passengerPhone: savedProfile.phone || "",
         password: savedProfile.password || "",
         photoDataUrl: savedProfile.photoDataUrl || pIconUrl,
-        tripMode: "ONE_WAY",
         vehicle: "tuk",
-        startPoint: null,
-        stopOrEndPoint: null,
-        routeCoords: [],
+        pickup: null,
+        drop: null,
         roadDistanceKm: null,
-        fareByVehicle: { tuk: null, bike: null, car: null, van: null },
+        totalFare: null,
         activeRequestId: null,
-        activeRequestStartedAt: null,
-        requestStatus: "IDLE",
-        assignedDriverPhone: "",
         requestDeadlineMs: null,
         requestAutoCutTimer: null,
         driversMap: {},
-        history: Array.isArray(savedHistory) ? savedHistory : [],
+        matchedDrivers: [],
         pendingReg: null,
         pendingOtp: ""
       };
 
       const headerPassengerUid = document.getElementById("headerPassengerUid");
-      const oneWayStartInput = document.getElementById("oneWayStartInput");
-      const oneWayEndInput = document.getElementById("oneWayEndInput");
-      const oneWayEndSuggestBox = document.getElementById("oneWayEndSuggestBox");
-      const roundStartInput = document.getElementById("roundStartInput");
-      const roundStopInput = document.getElementById("roundStopInput");
-      const roundEndInput = document.getElementById("roundEndInput");
-      const roundStopSuggestBox = document.getElementById("roundStopSuggestBox");
+      const pickupInput = document.getElementById("pickupInput");
+      const dropInput = document.getElementById("dropInput");
       const selectedVehicleLabel = document.getElementById("selectedVehicleLabel");
+      const nearbyDriversList = document.getElementById("nearbyDriversList");
       const driverStatusDot = document.getElementById("driverStatusDot");
       const driverStatusText = document.getElementById("driverStatusText");
       const distDisplay = document.getElementById("distDisplay");
       const fareDisplay = document.getElementById("fareDisplay");
       const tariffBreakdown = document.getElementById("tariffBreakdown");
-      const btnBookNow = document.getElementById("btnBookNow");
+      const calcHint = document.getElementById("calcHint");
+      const btnRequestHire = document.getElementById("btnRequestHire");
       const requestStatusCard = document.getElementById("requestStatusCard");
-      const reqStatusTitle = document.getElementById("reqStatusTitle");
+      const reqIdText = document.getElementById("reqIdText");
       const reqStatusBadge = document.getElementById("reqStatusBadge");
       const reqSummaryText = document.getElementById("reqSummaryText");
       const mapRoadInfoSi = document.getElementById("mapRoadInfoSi");
-      const mapLiveEtaSi = document.getElementById("mapLiveEtaSi");
+      const mapPickupDistSi = document.getElementById("mapPickupDistSi");
       const toastEl = document.getElementById("toast");
 
       function showToast(msg) {
@@ -650,26 +470,12 @@
         }));
       }
 
-      function persistHistory() {
-        localStorage.setItem("lp_passenger_history", JSON.stringify(state.history.slice(0, 50)));
-      }
-
       function syncPassengerHeaderAndAuth() {
         headerPassengerUid.textContent = state.passengerUid;
         document.getElementById("pHeaderAvatar").src = state.photoDataUrl || pIconUrl;
         document.getElementById("pModalAvatar").src = state.photoDataUrl || pIconUrl;
         document.getElementById("pAuthModal").classList.toggle("hidden", state.isLoggedIn);
       }
-
-      document.getElementById("btnInstallPassengerApp").addEventListener("click", async () => {
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          await deferredInstallPrompt.userChoice.catch(() => {});
-          deferredInstallPrompt = null;
-        } else {
-          showToast("Chrome Menu (⋮) → 'Add to Home screen' / 'Install app' ඔබන්න");
-        }
-      });
 
       document.getElementById("btnTogglePAuthMode").addEventListener("click", () => {
         const regForm = document.getElementById("pRegisterForm");
@@ -758,52 +564,6 @@
       });
       document.getElementById("btnClosePProfile").addEventListener("click", () => document.getElementById("pProfileModal").classList.add("hidden"));
 
-      function renderPassengerHistoryModal() {
-        const container = document.getElementById("pHistoryList");
-        if (!state.history.length) {
-          container.innerHTML = `<div style="text-align:center; padding:18px; color:var(--muted);">ගමන් වාර්තා තවම නැත.</div>`;
-        } else {
-          container.innerHTML = state.history.map((h, idx) => `
-            <div class="hist-item">
-              <div style="display:flex; justify-content:space-between; font-weight:800;">
-                <span>#${h.tripId || h.requestId || "TRIP"}</span>
-                <span style="color:#34d399;">Rs. ${Number(h.totalFare || 0).toFixed(2)}</span>
-              </div>
-              <div style="color:#cbd5e1; margin-top:3px;"><b>පටන් ගත් තැන:</b> ${h.pickupLabel || "--"}</div>
-              <div style="color:#fbbf24;"><b>අවසන් කළ තැන:</b> ${h.dropLabel || "--"}</div>
-              <div style="color:var(--muted); margin-top:3px;">
-                දුර: <b>${Number(h.distanceKm || 0).toFixed(2)} km</b> •
-                කාලය: <b>${h.durationStr || "--"}</b> •
-                ${h.dateStr || ""} ${h.timeStr || ""}
-              </div>
-              <div class="hist-map" id="phistMap_${idx}"></div>
-            </div>
-          `).join("");
-        }
-        document.getElementById("pHistoryModal").classList.remove("hidden");
-        setTimeout(() => {
-          state.history.forEach((h, idx) => {
-            const el = document.getElementById(`phistMap_${idx}`);
-            if (!el || typeof L === "undefined") return;
-            const a = h.pickupCoords || [6.81118, 79.96750];
-            const b = h.dropCoords || a;
-            const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(a, 13);
-            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(m);
-            L.circleMarker(a, { radius: 5, color: "#10b981", fillOpacity: 1 }).addTo(m);
-            L.circleMarker(b, { radius: 5, color: "#f59e0b", fillOpacity: 1 }).addTo(m);
-            const line = L.polyline(Array.isArray(h.routeCoords) && h.routeCoords.length > 1 ? h.routeCoords : [a, b], { color: "#10b981", weight: 3 }).addTo(m);
-            m.fitBounds(line.getBounds(), { padding: [12, 12] });
-          });
-        }, 120);
-      }
-
-      document.getElementById("btnOpenPHistory").addEventListener("click", () => {
-        document.getElementById("pProfileModal").classList.add("hidden");
-        renderPassengerHistoryModal();
-      });
-      document.getElementById("btnTopHistory").addEventListener("click", renderPassengerHistoryModal);
-      document.getElementById("btnClosePHistory").addEventListener("click", () => document.getElementById("pHistoryModal").classList.add("hidden"));
-
       document.getElementById("pChangePhotoInput").addEventListener("change", (e) => {
         const f = e.target.files?.[0];
         if (!f) return;
@@ -851,150 +611,58 @@
         return { lat, lng, roadName: "ප්‍රධාන මාර්ගය" };
       }
 
-      const map = L.map("map").setView([6.81118, 79.96750], 14);
+      const map = L.map("map").setView([6.7875, 79.9698], 14);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
-      let markerStart = null, markerStop = null, roadRouteLayer = null;
-      let nearbyDriverMarkers = {};
-      let assignedDriverMarker = null, driverApproachLine = null;
+      let markerA = null, markerB = null, roadRouteLayer = null;
 
-      function setTripMode(mode) {
-        state.tripMode = mode;
-        const isOneWay = mode === "ONE_WAY";
-        document.getElementById("tabOneWay").classList.toggle("active", isOneWay);
-        document.getElementById("tabRoundTrip").classList.toggle("active", !isOneWay);
-        document.getElementById("oneWayInputs").style.display = isOneWay ? "block" : "none";
-        document.getElementById("roundTripInputs").style.display = isOneWay ? "none" : "block";
-        if (!isOneWay && state.startPoint) {
-          roundStartInput.value = state.startPoint.label;
-          roundEndInput.value = `${state.startPoint.label} (ආරම්භක ස්ථානයටම)`;
+      async function geocodePlace(query) {
+        const trimmed = (query || "").trim();
+        if (!trimmed) return null;
+        const q = encodeURIComponent(`${trimmed}, Sri Lanka`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          const snapped = await snapToNearestRoad(parseFloat(data[0].lat), parseFloat(data[0].lon));
+          return { lat: snapped.lat, lng: snapped.lng, label: trimmed };
         }
-        updateRouteAndFares();
+        return null;
       }
 
-      document.getElementById("tabOneWay").addEventListener("click", () => setTripMode("ONE_WAY"));
-      document.getElementById("tabRoundTrip").addEventListener("click", () => setTripMode("ROUND_TRIP"));
-
-      async function searchPlacesList(query) {
-        const trimmed = (query || "").trim();
-        if (trimmed.length < 2) return [];
-        const bias = map.getCenter();
-        const results = [];
+      async function drawRoadRoute(a, b) {
+        if (roadRouteLayer) { map.removeLayer(roadRouteLayer); roadRouteLayer = null; }
         try {
-          const viewbox = `${(bias.lng - 0.5).toFixed(4)},${(bias.lat + 0.4).toFixed(4)},${(bias.lng + 0.5).toFixed(4)},${(bias.lat - 0.4).toFixed(4)}`;
-          const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&namedetails=1&limit=7&countrycodes=lk&viewbox=${encodeURIComponent(viewbox)}&q=${encodeURIComponent(trimmed)}`;
-          const res = await fetch(url, { headers: { "Accept-Language": "si,en" } });
-          const data = await res.json();
-          if (Array.isArray(data)) {
-            data.forEach((item) => {
-              const nameSi = item.namedetails?.["name:si"] || item.namedetails?.name || item.display_name.split(",")[0];
-              const nameEn = item.namedetails?.["name:en"] || "";
-              const title = nameEn && nameEn !== nameSi ? `${nameSi} (${nameEn})` : nameSi;
-              results.push({
-                title,
-                subtitle: item.display_name,
-                lat: parseFloat(item.lat),
-                lng: parseFloat(item.lon)
-              });
-            });
+          const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+          const res = await fetch(url);
+          const json = await res.json();
+          if (json.code === "Ok" && json.routes?.[0]) {
+            const route = json.routes[0];
+            roadRouteLayer = L.polyline(route.geometry.coordinates.map(c => [c[1], c[0]]), { color: "#10b981", weight: 5 }).addTo(map);
+            map.fitBounds(roadRouteLayer.getBounds(), { padding: [24, 24] });
+            mapRoadInfoSi.textContent = `මාර්ගය: ${route.legs?.[0]?.summary || "ප්‍රධාන මාර්ගය"}`;
+            return Number((route.distance / 1000).toFixed(2));
           }
         } catch (_) {}
-
-        if (results.length < 3) {
-          try {
-            const pUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed + " Sri Lanka")}&lat=${bias.lat}&lon=${bias.lng}&limit=6`;
-            const pRes = await fetch(pUrl);
-            const pJson = await pRes.json();
-            if (Array.isArray(pJson?.features)) {
-              pJson.features.forEach((f) => {
-                const coords = f.geometry?.coordinates;
-                const props = f.properties || {};
-                if (!coords || coords.length < 2) return;
-                const name = props.name || trimmed;
-                const sub = [props.street, props.city || props.county || props.state, "Sri Lanka"].filter(Boolean).join(", ");
-                if (!results.some(r => Math.abs(r.lat - coords[1]) < 0.0005 && Math.abs(r.lng - coords[0]) < 0.0005)) {
-                  results.push({ title: name, subtitle: sub, lat: coords[1], lng: coords[0] });
-                }
-              });
-            }
-          } catch (_) {}
-        }
-        return results;
+        const fb = Math.max(0.2, Number((haversineKm(a.lat, a.lng, b.lat, b.lng) * 1.25).toFixed(2)));
+        roadRouteLayer = L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: "#10b981", weight: 4 }).addTo(map);
+        return fb;
       }
 
-      async function geocodeAndSelectFirst(query, boxEl, inputEl) {
-        const list = await searchPlacesList(query);
-        if (!list.length) {
-          showToast("ස්ථානය හමු නොවීය; වෙනත් නමක් උත්සාහ කරන්න");
-          return;
-        }
-        boxEl.classList.remove("show");
-        const snapped = await snapToNearestRoad(list[0].lat, list[0].lng);
-        map.setView([snapped.lat, snapped.lng], 15);
-        inputEl.value = list[0].title;
-        setDestinationPoint(snapped.lat, snapped.lng, list[0].title);
-      }
-
-      function attachDestinationSearch(inputEl, boxEl) {
-        let deb = null;
-        inputEl.addEventListener("input", () => {
-          clearTimeout(deb);
-          const q = inputEl.value.trim();
-          if (q.length < 2) { boxEl.classList.remove("show"); return; }
-          deb = setTimeout(async () => {
-            const list = await searchPlacesList(q);
-            if (!list.length) { boxEl.classList.remove("show"); return; }
-            boxEl.innerHTML = list.map((it, i) => `
-              <div class="suggest-item" data-idx="${i}">
-                <div class="suggest-title">${it.title}</div>
-                <div class="suggest-sub">${it.subtitle}</div>
-              </div>
-            `).join("");
-            boxEl.classList.add("show");
-            boxEl.querySelectorAll(".suggest-item").forEach((el) => {
-              el.addEventListener("click", async () => {
-                const chosen = list[Number(el.dataset.idx)];
-                boxEl.classList.remove("show");
-                inputEl.value = chosen.title;
-                const snapped = await snapToNearestRoad(chosen.lat, chosen.lng);
-                map.setView([snapped.lat, snapped.lng], 15);
-                setDestinationPoint(snapped.lat, snapped.lng, chosen.title);
-              });
-            });
-          }, 260);
-        });
-
-        inputEl.addEventListener("keydown", async (e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            await geocodeAndSelectFirst(inputEl.value, boxEl, inputEl);
-          }
-        });
-
-        document.addEventListener("click", (ev) => {
-          if (!boxEl.contains(ev.target) && ev.target !== inputEl) boxEl.classList.remove("show");
-        });
-      }
-
-      attachDestinationSearch(oneWayEndInput, oneWayEndSuggestBox);
-      attachDestinationSearch(roundStopInput, roundStopSuggestBox);
-
-      function setStartPoint(lat, lng, labelText) {
-        const pt = { lat: Number(lat), lng: Number(lng), label: labelText || "Your Location" };
-        state.startPoint = pt;
-        oneWayStartInput.value = pt.label;
-        roundStartInput.value = pt.label;
-        roundEndInput.value = `${pt.label} (ආරම්භක ස්ථානයටම)`;
-        if (markerStart) map.removeLayer(markerStart);
-        markerStart = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#10b981", fillOpacity: 1, weight: 2 }).addTo(map).bindPopup(`<b>ඔබ ඉන්න තැන</b><br>${pt.label}`);
-        updateRouteAndFares();
-      }
-
-      function setDestinationPoint(lat, lng, labelText) {
+      function setPoint(type, lat, lng, labelText) {
         const pt = { lat: Number(lat), lng: Number(lng), label: labelText || `${lat.toFixed(5)}, ${lng.toFixed(5)}` };
-        state.stopOrEndPoint = pt;
-        if (markerStop) map.removeLayer(markerStop);
-        markerStop = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2 }).addTo(map).bindPopup(`<b>යන තැන</b><br>${pt.label}`);
-        updateRouteAndFares();
+        if (type === "A") {
+          state.pickup = pt;
+          pickupInput.value = pt.label;
+          if (markerA) map.removeLayer(markerA);
+          markerA = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#10b981", fillOpacity: 1, weight: 2 }).addTo(map).bindPopup(`<b>මගියා සිටින තැන (A)</b><br>${pt.label}`);
+          mapPickupDistSi.textContent = `මගියා (A): ${pt.lat.toFixed(4)}° N, ${pt.lng.toFixed(4)}° E`;
+        } else {
+          state.drop = pt;
+          dropInput.value = pt.label;
+          if (markerB) map.removeLayer(markerB);
+          markerB = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2 }).addTo(map).bindPopup(`<b>යන තැන (B)</b><br>${pt.label}`);
+        }
+        updateRouteAndFare();
+        refreshNearbyDrivers();
       }
 
       function fetchGpsLocation() {
@@ -1002,13 +670,20 @@
         navigator.geolocation.getCurrentPosition(async (pos) => {
           const snapped = await snapToNearestRoad(pos.coords.latitude, pos.coords.longitude);
           map.setView([snapped.lat, snapped.lng], 15);
-          setStartPoint(snapped.lat, snapped.lng, snapped.roadName || "Your Location");
+          setPoint("A", snapped.lat, snapped.lng, `${snapped.roadName} (${snapped.lat.toFixed(5)}, ${snapped.lng.toFixed(5)})`);
         }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
       }
 
-      document.getElementById("btnRefreshGpsOneWay").addEventListener("click", fetchGpsLocation);
-      document.getElementById("btnRefreshGpsRound").addEventListener("click", fetchGpsLocation);
+      document.getElementById("btnUseGps").addEventListener("click", fetchGpsLocation);
       document.getElementById("btnLocateTop").addEventListener("click", fetchGpsLocation);
+      document.getElementById("btnFindPickup").addEventListener("click", async () => {
+        const f = await geocodePlace(pickupInput.value);
+        if (f) { map.setView([f.lat, f.lng], 15); setPoint("A", f.lat, f.lng, f.label); }
+      });
+      document.getElementById("btnFindDrop").addEventListener("click", async () => {
+        const f = await geocodePlace(dropInput.value);
+        if (f) { map.setView([f.lat, f.lng], 15); setPoint("B", f.lat, f.lng, f.label); }
+      });
 
       document.querySelectorAll(".veh-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1016,149 +691,56 @@
           btn.classList.add("selected");
           state.vehicle = btn.dataset.veh;
           selectedVehicleLabel.textContent = `${TARIFFS[state.vehicle].nameSi} (${TARIFFS[state.vehicle].nameEn})`;
-          syncSelectedVehicleSummary();
+          updateRouteAndFare();
+          refreshNearbyDrivers();
         });
       });
 
-      function getVehicleTariff(vehKey) {
-        const base = TARIFFS[vehKey];
-        const onlineMatches = Object.values(state.driversMap || {})
-          .filter(d => d && d.online && (d.vehicleType || "tuk").toLowerCase() === vehKey)
-          .sort((a, b) => ((Number(a.firstKmRate) || 9999) + (Number(a.perKmRate) || 9999)) - ((Number(b.firstKmRate) || 9999) + (Number(b.perKmRate) || 9999)));
-        if (onlineMatches.length > 0) {
-          const lowest = onlineMatches[0];
-          return {
-            ...base,
-            firstKm: Number(lowest.firstKmRate) || base.firstKm,
-            perKm: Number(lowest.perKmRate) || base.perKm
-          };
+      function getEffectiveTariff() {
+        const base = TARIFFS[state.vehicle];
+        if (state.matchedDrivers.length > 0) {
+          const lowest = state.matchedDrivers[0];
+          return { ...base, firstKm: Number(lowest.firstKmRate) || base.firstKm, perKm: Number(lowest.perKmRate) || base.perKm };
         }
         return base;
       }
 
-      async function drawRoadPolyline(waypoints) {
-        if (roadRouteLayer) { map.removeLayer(roadRouteLayer); roadRouteLayer = null; }
-        if (!waypoints || waypoints.length < 2) return null;
-
-        let totalKm = 0;
-        const fullCoords = [];
-        for (let i = 0; i < waypoints.length - 1; i++) {
-          const a = waypoints[i], b = waypoints[i + 1];
-          try {
-            const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
-            const res = await fetch(url);
-            const json = await res.json();
-            if (json.code === "Ok" && json.routes?.[0]) {
-              const segCoords = json.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-              fullCoords.push(...segCoords);
-              totalKm += (json.routes[0].distance / 1000);
-              if (i === 0) mapRoadInfoSi.textContent = `මාර්ගය: ${json.routes[0].legs?.[0]?.summary || "ප්‍රධාන මාර්ගය"}`;
-              continue;
-            }
-          } catch (_) {}
-          fullCoords.push([a.lat, a.lng], [b.lat, b.lng]);
-          totalKm += haversineKm(a.lat, a.lng, b.lat, b.lng) * 1.25;
-        }
-
-        const roundedKm = Math.max(0.2, Number(totalKm.toFixed(2)));
-        state.routeCoords = fullCoords;
-        roadRouteLayer = L.polyline(fullCoords, { color: "#10b981", weight: 5 }).addTo(map);
-        map.fitBounds(roadRouteLayer.getBounds(), { padding: [24, 24] });
-        return roundedKm;
-      }
-
-      function syncSelectedVehicleSummary() {
-        const t = getVehicleTariff(state.vehicle);
+      async function updateRouteAndFare() {
+        const t = getEffectiveTariff();
         tariffBreakdown.textContent = `1st km: Rs. ${t.firstKm} | +Rs. ${t.perKm}/km`;
-        const fare = state.fareByVehicle[state.vehicle];
-        fareDisplay.textContent = fare !== null && fare !== undefined ? `Rs. ${fare}` : "Rs. --";
-        btnBookNow.disabled = !(state.startPoint && state.stopOrEndPoint && state.roadDistanceKm !== null);
-      }
-
-      async function updateRouteAndFares() {
-        if (!state.startPoint || !state.stopOrEndPoint) {
-          state.roadDistanceKm = null;
-          state.fareByVehicle = { tuk: null, bike: null, car: null, van: null };
-          distDisplay.textContent = "-- km";
-          ["tuk", "bike", "car", "van"].forEach(k => {
-            document.getElementById(`price-${k}`).textContent = "Rs. --";
-          });
-          syncSelectedVehicleSummary();
+        if (!state.pickup || !state.drop) {
+          distDisplay.textContent = "-- km"; fareDisplay.textContent = "Rs. --"; btnRequestHire.disabled = true;
           return;
         }
-
-        const waypoints = state.tripMode === "ROUND_TRIP"
-          ? [state.startPoint, state.stopOrEndPoint, state.startPoint]
-          : [state.startPoint, state.stopOrEndPoint];
-
-        const roadKm = await drawRoadPolyline(waypoints);
-        state.roadDistanceKm = roadKm;
-        distDisplay.textContent = `${roadKm.toFixed(2)} km`;
-
-        ["tuk", "bike", "car", "van"].forEach((vehKey) => {
-          const t = getVehicleTariff(vehKey);
-          const calc = Math.max(t.minFare, Math.round(roadKm <= 1 ? t.firstKm : t.firstKm + ((roadKm - 1) * t.perKm)));
-          state.fareByVehicle[vehKey] = calc;
-          document.getElementById(`price-${vehKey}`).textContent = `Rs. ${calc}`;
-        });
-
-        syncSelectedVehicleSummary();
+        const roadKm = await drawRoadRoute(state.pickup, state.drop);
+        const total = Math.max(t.minFare, Math.round(roadKm <= 1 ? t.firstKm : t.firstKm + ((roadKm - 1) * t.perKm)));
+        state.roadDistanceKm = roadKm; state.totalFare = total;
+        distDisplay.textContent = `${roadKm.toFixed(2)} km`; fareDisplay.textContent = `Rs. ${total}`;
+        btnRequestHire.disabled = state.matchedDrivers.length === 0;
+        calcHint.textContent = state.matchedDrivers.length > 0 ? `${state.matchedDrivers.length} වාහනයක් Online ඇත • මුදලින් පමණි` : "තෝරාගත් වාහනය online නැත";
       }
 
-      function renderNearbyDriversOnMap() {
-        const showNearby = (state.requestStatus === "IDLE" || state.requestStatus === "SEARCHING");
-        const activeIds = new Set();
+      function refreshNearbyDrivers() {
+        const refPt = state.pickup || map.getCenter();
+        const allOnline = Object.values(state.driversMap || {})
+          .filter(d => d && d.online && typeof d.lat === "number" && typeof d.lng === "number")
+          .map(d => ({ ...d, distKm: haversineKm(refPt.lat, refPt.lng, d.lat, d.lng) }));
 
-        if (showNearby) {
-          Object.entries(state.driversMap || {}).forEach(([key, d]) => {
-            if (!d || !d.online || typeof d.lat !== "number" || typeof d.lng !== "number") return;
-            activeIds.add(key);
-            if (!nearbyDriverMarkers[key]) {
-              nearbyDriverMarkers[key] = L.circleMarker([d.lat, d.lng], {
-                radius: 7, color: "#fff", fillColor: "#38bdf8", fillOpacity: 0.95, weight: 2
-              }).addTo(map);
-            } else {
-              nearbyDriverMarkers[key].setLatLng([d.lat, d.lng]);
-            }
-          });
+        driverStatusDot.classList.toggle("offline", allOnline.length === 0);
+        driverStatusText.textContent = allOnline.length > 0 ? `${allOnline.length} රියදුරෙකු Online ඇත` : "Online රියදුරන් නැත";
+
+        const matching = allOnline.filter(d => (d.vehicleType || "tuk").toLowerCase() === state.vehicle)
+          .sort((a, b) => ((Number(a.firstKmRate) || 9999) + (Number(a.perKmRate) || 9999)) - ((Number(b.firstKmRate) || 9999) + (Number(b.perKmRate) || 9999)) || a.distKm - b.distKm);
+        state.matchedDrivers = matching;
+
+        nearbyDriversList.innerHTML = matching.length === 0
+          ? `<div class="nearby-item"><span style="color:#f87171; font-weight:700;">Offline • ${TARIFFS[state.vehicle].nameSi} නැත</span><span class="dist-tag">දුර: -- km</span></div>`
+          : matching.map((d) => `<div class="nearby-item"><div><span class="plate-tag">${d.plateNumber || d.driverId || "VEHICLE"}</span> <span style="font-size:11px; color:#34d399; font-weight:700;">Online</span></div><div class="dist-tag">${d.distKm.toFixed(2)} km</div></div>`).join("");
+
+        if (state.pickup && state.drop && state.roadDistanceKm !== null) {
+          updateRouteAndFare();
         }
-
-        Object.keys(nearbyDriverMarkers).forEach((key) => {
-          if (!activeIds.has(key)) {
-            map.removeLayer(nearbyDriverMarkers[key]);
-            delete nearbyDriverMarkers[key];
-          }
-        });
-
-        const onlineCount = Object.values(state.driversMap || {}).filter(d => d && d.online).length;
-        driverStatusDot.classList.toggle("offline", onlineCount === 0);
-        driverStatusText.textContent = state.requestStatus === "SEARCHING"
-          ? "අවට රියදුරන් සොයමින්..."
-          : (onlineCount > 0 ? "රියදුරන් සූදානම්" : "සූදානම්");
       }
-
-      btnBookNow.addEventListener("click", () => {
-        if (!state.isLoggedIn) { syncPassengerHeaderAndAuth(); return; }
-        if (!state.startPoint || !state.stopOrEndPoint || state.roadDistanceKm === null) return;
-
-        const fare = state.fareByVehicle[state.vehicle];
-        document.getElementById("confirmStartText").textContent = `ආරම්භය: ${state.startPoint.label}`;
-        const stopEl = document.getElementById("confirmStopText");
-        if (state.tripMode === "ROUND_TRIP") {
-          stopEl.style.display = "block";
-          stopEl.textContent = `නැවතුම: ${state.stopOrEndPoint.label}`;
-          document.getElementById("confirmEndText").textContent = `අවසානය: ${state.startPoint.label} (ආරම්භක ස්ථානයටම)`;
-        } else {
-          stopEl.style.display = "none";
-          document.getElementById("confirmEndText").textContent = `අවසානය: ${state.stopOrEndPoint.label}`;
-        }
-        document.getElementById("confirmDistText").textContent = `දුර: ${state.roadDistanceKm.toFixed(2)} km`;
-        document.getElementById("confirmFareText").textContent = `මුදල: Rs. ${fare}`;
-        document.getElementById("confirmTripModal").classList.remove("hidden");
-      });
-
-      document.getElementById("btnCloseConfirmModal").addEventListener("click", () => document.getElementById("confirmTripModal").classList.add("hidden"));
-      document.getElementById("btnCancelConfirmModal").addEventListener("click", () => document.getElementById("confirmTripModal").classList.add("hidden"));
 
       function clearRequestTimer() {
         if (state.requestAutoCutTimer) clearInterval(state.requestAutoCutTimer);
@@ -1172,131 +754,38 @@
         reqStatusBadge.className = "status-badge";
         reqStatusBadge.textContent = fmtMMSS(REQUEST_TTL_SEC);
         state.requestAutoCutTimer = setInterval(() => {
-          if (state.requestStatus !== "SEARCHING") {
-            clearRequestTimer();
-            return;
-          }
           const remSec = Math.ceil((state.requestDeadlineMs - Date.now()) / 1000);
           if (remSec <= 0) {
             clearRequestTimer();
             window.passengerFb?.cancelRequest?.(reqId, "EXPIRED");
             reqStatusBadge.textContent = "AUTO CUT";
-            state.requestStatus = "IDLE";
             state.activeRequestId = null;
-            renderNearbyDriversOnMap();
           } else {
             reqStatusBadge.textContent = fmtMMSS(remSec);
           }
         }, 1000);
       }
 
-      function recordPassengerHistory(data, payloadSnapshot) {
-        const tripId = data.tripId || data.requestId || state.activeRequestId;
-        if (!tripId || state.history.some(x => x.tripId === tripId)) return;
-        const nowObj = new Date();
-        const entry = {
-          tripId,
-          requestId: state.activeRequestId,
-          pickupLabel: state.startPoint?.label || payloadSnapshot?.pickup?.label || "--",
-          dropLabel: state.stopOrEndPoint?.label || payloadSnapshot?.drop?.label || "--",
-          pickupCoords: state.startPoint ? [state.startPoint.lat, state.startPoint.lng] : null,
-          dropCoords: state.stopOrEndPoint ? [state.stopOrEndPoint.lat, state.stopOrEndPoint.lng] : null,
-          routeCoords: state.routeCoords.length ? state.routeCoords : null,
-          distanceKm: Number(data.liveDistanceKm || data.distanceKm || state.roadDistanceKm || 0),
-          totalFare: Number(data.finalFare || data.liveFare || data.totalFare || payloadSnapshot?.totalFare || 0),
-          durationStr: fmtDuration(state.activeRequestStartedAt, Date.now()),
-          dateStr: nowObj.toLocaleDateString("si-LK"),
-          timeStr: nowObj.toLocaleTimeString("si-LK", { hour: "2-digit", minute: "2-digit" }),
-          driverName: data.driverName || ""
-        };
-        state.history.unshift(entry);
-        persistHistory();
-        window.passengerFb?.savePassengerTripHistory?.(state.passengerUid, entry);
-      }
+      btnRequestHire.addEventListener("click", async () => {
+        if (!state.isLoggedIn) { syncPassengerHeaderAndAuth(); return; }
+        if (!state.pickup || !state.drop || state.totalFare === null || state.matchedDrivers.length === 0) return;
 
-      function updateAssignedDriverLiveTracking(data) {
-        if (typeof data.driverLat === "number" && typeof data.driverLng === "number" && state.startPoint) {
-          const dLatLng = [data.driverLat, data.driverLng];
-          if (!assignedDriverMarker) {
-            assignedDriverMarker = L.circleMarker(dLatLng, {
-              radius: 9, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2.5
-            }).addTo(map).bindPopup("<b>පැමිණෙන රියදුරා</b>");
-          } else {
-            assignedDriverMarker.setLatLng(dLatLng);
-          }
-
-          if (driverApproachLine) {
-            map.removeLayer(driverApproachLine);
-            driverApproachLine = null;
-          }
-          driverApproachLine = L.polyline([dLatLng, [state.startPoint.lat, state.startPoint.lng]], {
-            color: "#38bdf8", weight: 4, dashArray: "6,6"
-          }).addTo(map);
-
-          const distKm = typeof data.driverDistToPickupKm === "number"
-            ? Number(data.driverDistToPickupKm).toFixed(2)
-            : haversineKm(data.driverLat, data.driverLng, state.startPoint.lat, state.startPoint.lng).toFixed(2);
-          const etaMin = data.driverEtaMin || Math.max(1, Math.round((Number(distKm) / 28) * 60));
-
-          document.getElementById("liveDriverDistText").textContent = `${distKm} km`;
-          document.getElementById("liveDriverEtaText").textContent = `${etaMin} min`;
-          mapLiveEtaSi.textContent = `රියදුරාට දුර: ${distKm} km • ${etaMin} min`;
-        }
-      }
-
-      function applyAcceptedDriverUi(data, totalFare, defaultVehName) {
-        clearRequestTimer();
-        state.requestStatus = data.status || "ACCEPTED";
-        renderNearbyDriversOnMap();
-
-        reqStatusTitle.textContent = data.status === "ON_TRIP"
-          ? "ගමන සිදුවෙමින් පවතී"
-          : (data.status === "COMPLETED" ? "ගමන අවසන් විය" : "රියදුරෙකු හයර් එක භාරගත්තා");
-        reqStatusBadge.textContent = data.status === "ON_TRIP" ? "ON TRIP" : (data.status === "COMPLETED" ? "DONE" : "ACCEPTED");
-        reqStatusBadge.className = "status-badge accepted";
-        reqSummaryText.textContent = `${data.vehicleLabel || defaultVehName} • ගාස්තුව: Rs. ${data.liveFare || data.finalFare || totalFare}`;
-
-        const box = document.getElementById("assignedDriverBox");
-        box.classList.add("show");
-        document.getElementById("assignedDriverPhoto").src = data.driverPhoto || pIconUrl;
-        document.getElementById("assignedDriverName").textContent = data.driverName || "රියදුරු";
-        document.getElementById("assignedDriverVehicle").textContent = data.vehicleLabel || defaultVehName;
-        document.getElementById("assignedDriverPlate").textContent = data.plateNumber || data.assignedPlate || data.assignedDriverId || "--";
-
-        updateAssignedDriverLiveTracking(data);
-
-        state.assignedDriverPhone = data.driverPhone || data.phone || "";
-        document.getElementById("pConnectControls").style.display = "flex";
-      }
-
-      document.getElementById("btnConfirmAndSearchDrivers").addEventListener("click", async () => {
-        document.getElementById("confirmTripModal").classList.add("hidden");
-        const t = getVehicleTariff(state.vehicle);
-        const totalFare = state.fareByVehicle[state.vehicle];
+        const t = getEffectiveTariff();
         const reqId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
         const now = Date.now();
-        state.activeRequestStartedAt = now;
-        state.requestStatus = "SEARCHING";
-
-        const dropPayload = state.tripMode === "ROUND_TRIP"
-          ? { lat: state.startPoint.lat, lng: state.startPoint.lng, label: `${state.stopOrEndPoint.label} → ${state.startPoint.label}` }
-          : { lat: state.stopOrEndPoint.lat, lng: state.stopOrEndPoint.lng, label: state.stopOrEndPoint.label };
-
         const payload = {
           requestId: reqId,
           passengerUid: state.passengerUid,
-          passengerEmail: state.email || "",
+          passengerEmail: state.email,
           passengerName: state.passengerName || "මගියා",
-          passengerPhone: state.passengerPhone || "",
-          tripMode: state.tripMode,
+          passengerPhone: state.passengerPhone,
           vehicle: state.vehicle,
           vehicleLabel: `${t.nameSi} (${t.nameEn})`,
           targetVehicles: [state.vehicle],
-          pickup: { lat: state.startPoint.lat, lng: state.startPoint.lng, label: state.startPoint.label },
-          stopPoint: state.tripMode === "ROUND_TRIP" ? { lat: state.stopOrEndPoint.lat, lng: state.stopOrEndPoint.lng, label: state.stopOrEndPoint.label } : null,
-          drop: dropPayload,
+          pickup: { lat: state.pickup.lat, lng: state.pickup.lng, label: state.pickup.label },
+          drop: { lat: state.drop.lat, lng: state.drop.lng, label: state.drop.label },
           distanceKm: state.roadDistanceKm,
-          totalFare: totalFare,
+          totalFare: state.totalFare,
           paymentMethod: "CASH",
           status: "PENDING",
           createdAt: now,
@@ -1306,37 +795,28 @@
         await window.passengerFb?.sendRequest?.(reqId, payload);
         state.activeRequestId = reqId;
         requestStatusCard.classList.add("show");
-        document.getElementById("assignedDriverBox").classList.remove("show");
-        document.getElementById("pConnectControls").style.display = "none";
-        reqStatusTitle.textContent = "අවට රියදුරන් සොයමින්...";
-        reqSummaryText.textContent = `${dropPayload.label} • ${state.roadDistanceKm} km • Rs. ${totalFare}`;
-        renderNearbyDriversOnMap();
+        reqIdText.textContent = `Request #${reqId} • ${state.passengerUid}`;
+        reqSummaryText.textContent = `${payload.drop.label} • ${payload.distanceKm} km • Rs. ${payload.totalFare}`;
         startRequestCountdown(reqId);
+        showToast(`Request #${reqId} යැව්වා`);
 
         window.passengerFb?.watchRequest?.(reqId, (data) => {
-          if (!data) return;
           if (data.status === "ACCEPTED" || data.status === "ON_TRIP" || data.status === "COMPLETED") {
-            applyAcceptedDriverUi(data, totalFare, t.nameSi);
+            clearRequestTimer();
+            reqStatusBadge.textContent = data.status;
+            reqStatusBadge.className = "status-badge accepted";
+            reqSummaryText.textContent = `Driver: ${data.driverUid || data.assignedDriverId || ""} • ${data.plateNumber || ""} • ${data.status}`;
+            const conn = document.getElementById("pConnectControls");
+            conn.style.display = "flex";
+            const callLink = document.getElementById("btnPCallLink");
+            callLink.href = data.phone ? `tel:${data.phone}` : "#";
             window.passengerFb?.watchChat?.(reqId, (msgs) => {
               document.getElementById("pChatMsgs").innerHTML = Object.values(msgs || {}).map(m =>
                 `<div style="margin-bottom:4px;"><b>${m.sender}:</b> ${m.text}</div>`
               ).join("");
             });
-            if (data.status === "COMPLETED") {
-              recordPassengerHistory(data, payload);
-            }
           }
         });
-      });
-
-      document.getElementById("btnPCallTrigger").addEventListener("click", () => {
-        if (state.assignedDriverPhone) {
-          window.location.href = `tel:${state.assignedDriverPhone}`;
-        } else {
-          document.getElementById("pChatPanel").style.display = "block";
-          window.passengerFb?.sendChat?.(state.activeRequestId, { sender: "PASSENGER", text: "📞 Call Request (මගියා Call කරයි)", time: Date.now() });
-          showToast("Driver වෙත Call Alert යවන ලදි");
-        }
       });
 
       document.getElementById("btnPOpenChat").addEventListener("click", () => {
@@ -1355,13 +835,7 @@
         clearRequestTimer();
         if (state.activeRequestId) window.passengerFb?.cancelRequest?.(state.activeRequestId, "CANCELLED");
         state.activeRequestId = null;
-        state.requestStatus = "IDLE";
-        if (assignedDriverMarker) { map.removeLayer(assignedDriverMarker); assignedDriverMarker = null; }
-        if (driverApproachLine) { map.removeLayer(driverApproachLine); driverApproachLine = null; }
-        mapLiveEtaSi.textContent = "--";
-        document.getElementById("assignedDriverBox").classList.remove("show");
         requestStatusCard.classList.remove("show");
-        renderNearbyDriversOnMap();
       });
 
       const waitFb = setInterval(() => {
@@ -1369,10 +843,7 @@
           clearInterval(waitFb);
           window.passengerFb.watchDrivers((drivers) => {
             state.driversMap = drivers || {};
-            renderNearbyDriversOnMap();
-            if (state.roadDistanceKm !== null) {
-              updateRouteAndFares();
-            }
+            refreshNearbyDrivers();
           });
         }
       }, 150);
