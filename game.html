@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool — Dock 3cm Left, Pull-Out-Of-Board Aim, Reload Tab, Levels & Resume</title>
+  <title>Carrom Pool — 3D Board & Pieces, 360° Deep-Pull Aim, Dock 3cm Right, Instant Winner</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -37,7 +37,7 @@
       max-height: 52dvh;
       aspect-ratio: 1 / 1;
       border-radius: 18px;
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.78);
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.85);
       display: block;
     }
     @keyframes popTrophy {
@@ -457,6 +457,23 @@
       },
 
       async settleMatchResult(roomCode, room, winningTeam, winReason) {
+        if (!roomCode || !room) {
+          return {
+            roomCode: "LOCAL",
+            mode: sim.mode || "2P",
+            winningTeam,
+            winReason,
+            stakePerPlayer: 10,
+            totalPoolCoins: 20,
+            winnerPoolCoins: 16,
+            perWinnerCoins: 16,
+            appFeeCoins: 4,
+            appFeeLkr: 40,
+            winners: [{ playerId: currentPlayer?.playerId || "LOCAL", name: winningTeam === "A" ? "Player 1" : "Player 2", team: winningTeam, coinsWon: 16, newLevel: (Number(currentPlayer?.level) || 1) + 1 }],
+            losers: [{ playerId: "OPP", name: winningTeam === "A" ? "Player 2" : "Player 1", team: winningTeam === "A" ? "B" : "A", coinsLost: 10 }],
+            finishedAt: Date.now()
+          };
+        }
         if (room.status === "finished" && room.result) return room.result;
 
         const seats = Object.values(room.players || {});
@@ -599,7 +616,7 @@
     </button>
 
     <div id="liveStatusPill" class="px-3 py-1.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-bold text-amber-200 text-center truncate max-w-[55vw]">
-      Slide කර පස්සට එළියට අදින්න
+      Slide කර පස්සට ගොඩාක් අදින්න
     </div>
 
     <button type="button" onclick="openModal('account')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
@@ -776,10 +793,9 @@
           <div id="resultDetails"></div>
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
-          <div class="font-extrabold text-amber-300">පාලනය, Levels & Resume නීති</div>
-          <p>• <b>Pull-Out Aim:</b> වමට/දකුණට slide කරද්දී aim එන්නේ නැත; පස්සට එළියට ඇද්ද ගමන් aim line එයි.</p>
-          <p>• <b>Level Up & Aim Boost:</b> Level 1 සිට ඉහළට යන විට aim length වැඩි වන අතර සමාන level players පමණක් set වේ.</p>
-          <p>• <b>Signal / Refresh Resume:</b> Signal නැති වුණත් refresh කළත් නැවතුණ තැනින්ම resume වේ (coins/progress අපතේ නොයයි).</p>
+          <div class="font-extrabold text-amber-300">පාලනය, 3D Board & Winner නීති</div>
+          <p>• <b>Deep Pull → 360° Aim:</b> වමට/දකුණට slide කරද්දී aim එන්නේ නැත; පස්සට <b>ගොඩාක් ඇද්දම</b> aim line එක ඇවිත් <b>360° වටේටම</b> කරකවන්න පුළුවන්.</p>
+          <p>• <b>Instant Winner:</b> Coins සියල්ල pocket වූ සැණින් Winner ঘোষণা වන අතර game එක නැවත දිගටම යන්නේ නැත.</p>
         </div>
       </div>
     </div>
@@ -800,8 +816,9 @@
   </div>
 
   <script>
-    const DOCK_SHIFT_RIGHT_PX = -76; // Moved ~3cm (-113px) left from +37px
-    const PULL_OUT_EXTRA_PX = 10;   // Pulled backward past dock bottom edge
+    const DOCK_SHIFT_RIGHT_PX = 37;     // Shifted +113px (~3cm) right from -76
+    const DEEP_PULL_DOWN_PX = 58;       // Must pull backward quite far before aim appears
+    const DEEP_PULL_OUT_EXTRA_PX = 28;  // Well past dock/board bottom edge
 
     let authMode = "login";
     let currentPlayer = null;
@@ -1120,6 +1137,7 @@
 
         if (room.status === "finished" && room.result && room.result.finishedAt !== shownResultStamp) {
           shownResultStamp = room.result.finishedAt;
+          sim.phase = "finished";
           localStorage.removeItem("carrom_resume_state");
           triggerWinTrophyAndCoins(room.result);
         }
@@ -1179,6 +1197,11 @@
     }
 
     function triggerWinTrophyAndCoins(res) {
+      sim.phase = "finished";
+      dockControl = null;
+      updateDockKnobVisual(false);
+      renderPlayerHudCards();
+
       const overlay = document.getElementById("winTrophyOverlay");
       const winNames = (res.winners || []).map(w => `${w.name} (Lv.${w.newLevel || ""})`).join(" & ") || `Team ${res.winningTeam}`;
       document.getElementById("trophyWinnerTitle").textContent = `🏆 ${winNames} ජයග්‍රහණය කළා!`;
@@ -1218,10 +1241,10 @@
       setTimeout(() => {
         overlay.classList.add("hidden");
         openModalTabRules();
-      }, 2100);
+      }, 1700);
     }
 
-    // ==================== BOARD, DOCK (-3cm LEFT), RESUME & PULL-OUT AIM ====================
+    // ==================== 3D BOARD, 3D PIECES, DOCK (+3cm RIGHT) & 360° DEEP-PULL AIM ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -1344,6 +1367,7 @@
 
     function saveResumeCheckpoint() {
       try {
+        if (sim.phase === "finished") return;
         localStorage.setItem("carrom_resume_state", JSON.stringify({
           roomCode: currentRoomCode,
           sim: { ...sim, phase: sim.phase === "simulating" ? "aim" : sim.phase }
@@ -1356,7 +1380,7 @@
         const raw = localStorage.getItem("carrom_resume_state");
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.sim && Array.isArray(parsed.sim.pieces)) {
+        if (parsed && parsed.sim && Array.isArray(parsed.sim.pieces) && parsed.sim.phase !== "finished") {
           sim = {
             ...parsed.sim,
             phase: "aim",
@@ -1397,6 +1421,7 @@
 
     function isMyTurnStrict() {
       if (sim.phase !== "aim") return false;
+      if (currentRoom?.status === "finished") return false;
       if (!currentRoom || currentRoom.status !== "playing") return true;
       if (!currentPlayer) return false;
       const mySeat = getMySeatNumber();
@@ -1476,7 +1501,7 @@
       knob.style.top = `${pos.y}px`;
       knob.style.transform = "translate(-50%, -50%)";
       knob.style.borderColor = isAiming ? "#facc15" : "#ffffff";
-      knob.style.boxShadow = isAiming ? "0 0 0 4px rgba(250, 204, 21, 0.45)" : "0 4px 10px rgba(0,0,0,0.5)";
+      knob.style.boxShadow = isAiming ? "0 0 0 4px rgba(250, 204, 21, 0.55)" : "0 4px 10px rgba(0,0,0,0.5)";
     }
 
     function renderPlayerHudCards() {
@@ -1512,29 +1537,35 @@
         ? "flex items-center gap-2 bg-black/45 border-2 border-amber-400 rounded-2xl p-1.5 pl-3 min-w-0"
         : "flex items-center gap-2 bg-black/25 border border-white/15 rounded-2xl p-1.5 pl-3 min-w-0 opacity-75";
 
-      const myTurn = isMyTurnStrict();
       const activeSeatObj = seats[sim.turnSeat];
       const activeLabel = activeSeatObj ? activeSeatObj.name : `Seat ${sim.turnSeat + 1}`;
-      document.getElementById("liveStatusPill").textContent =
-        sim.phase === "simulating"
-          ? "Coins චලනය වෙමින්..."
-          : (!myTurn && currentRoom?.status === "playing")
-            ? `${activeLabel} ගේ වාරය — රැඳී සිටින්න`
-            : `${activeLabel} — Slide / පස්සට එළියට අදින්න`;
+      const myTurn = isMyTurnStrict();
+
+      if (sim.phase === "finished" || currentRoom?.status === "finished") {
+        document.getElementById("liveStatusPill").textContent = "🏆 තරඟය අවසන් — Winner තීරණය විය";
+      } else if (sim.phase === "simulating") {
+        document.getElementById("liveStatusPill").textContent = "3D Coins චලනය වෙමින්...";
+      } else if (!myTurn && currentRoom?.status === "playing") {
+        document.getElementById("liveStatusPill").textContent = `${activeLabel} ගේ වාරය — රැඳී සිටින්න`;
+      } else {
+        document.getElementById("liveStatusPill").textContent = `${activeLabel} — Slide / පස්සට ගොඩාක් අදින්න`;
+      }
     }
 
     function applyRemoteGameState(state) {
       dockControl = null;
       sim = JSON.parse(JSON.stringify(state));
-      placeStrikerSafe(sim.turnSeat ?? 0, sim.mode, sim.strikerT ?? 0.5);
-      sim.striker.vx = 0;
-      sim.striker.vy = 0;
-      saveResumeCheckpoint();
+      if (sim.phase !== "finished") {
+        placeStrikerSafe(sim.turnSeat ?? 0, sim.mode, sim.strikerT ?? 0.5);
+        sim.striker.vx = 0;
+        sim.striker.vy = 0;
+        saveResumeCheckpoint();
+      }
       layoutParallelDock();
       renderPlayerHudCards();
     }
 
-    // ==================== SLIDE LEFT/RIGHT (NO AIM) + PULL BACKWARD OUT PAST BOARD/DOCK (AIM) ====================
+    // ==================== SLIDE LEFT/RIGHT (NO AIM) + DEEP PULL BACKWARD -> 360° AIM ====================
     let dockControl = null;
     const dockKnob = document.getElementById("dockKnob");
 
@@ -1556,10 +1587,10 @@
     function onKnobStart(clientX, clientY) {
       if (!isMyTurnStrict()) return;
       const pos = getParallelKnobCenterInTrack();
-      if (Math.hypot(clientX - pos.viewportX, clientY - pos.viewportY) > 38) return;
+      if (Math.hypot(clientX - pos.viewportX, clientY - pos.viewportY) > 40) return;
 
       dockControl = {
-        mode: "sliding", // "sliding" | "aiming"
+        mode: "sliding", // "sliding" | "aiming" (once in "aiming", rotates 360 degrees freely)
         startX: clientX,
         startY: clientY,
         startT: sim.strikerT ?? 0.5,
@@ -1571,7 +1602,6 @@
       updateDockKnobVisual(false);
     }
 
-    // Never shows aim while sliding left/right; triggers aim only when dragged backward past dock/board bottom
     function onKnobMove(clientX, clientY) {
       if (!dockControl) return;
       if (!isMyTurnStrict()) {
@@ -1585,17 +1615,19 @@
 
       const dockRect = document.getElementById("strikerDockTrack").getBoundingClientRect();
       const canvasRect = canvas.getBoundingClientRect();
-      const outEdgeY = Math.max(dockRect.bottom, canvasRect.bottom) + PULL_OUT_EXTRA_PX;
+      const outEdgeY = Math.max(dockRect.bottom, canvasRect.bottom) + DEEP_PULL_OUT_EXTRA_PX;
       const dyFromAnchor = clientY - dockControl.anchorY;
       const dxAbs = Math.abs(clientX - dockControl.anchorX);
 
-      const pulledBackwardOut = (clientY > outEdgeY) || (dyFromAnchor > 28 && dyFromAnchor > dxAbs * 1.15);
+      // Must pull backward quite far before aim appears
+      const pulledDeepBackward = (clientY > outEdgeY) || (dyFromAnchor > DEEP_PULL_DOWN_PX && dyFromAnchor > dxAbs * 1.15);
 
       if (dockControl.mode === "sliding") {
-        if (pulledBackwardOut) {
+        if (pulledDeepBackward) {
           dockControl.mode = "aiming";
           updateDockKnobVisual(true);
         } else {
+          // Pure left/right slide: NO aim line
           const deltaX = clientX - dockControl.startX;
           const spanW = getBaselineSpanScreenWidth();
           const nextT = Math.max(0.0, Math.min(1.0, dockControl.startT + deltaX / spanW));
@@ -1605,16 +1637,9 @@
           dockControl.anchorY = pos.viewportY;
           updateDockKnobVisual(false);
         }
-      } else if (dockControl.mode === "aiming") {
-        if (clientY <= dockRect.top + 4 && dyFromAnchor <= 6) {
-          dockControl.mode = "sliding";
-          dockControl.startX = clientX;
-          dockControl.startY = clientY;
-          dockControl.startT = sim.strikerT ?? 0.5;
-          updateDockKnobVisual(false);
-        } else {
-          updateDockKnobVisual(true);
-        }
+      } else {
+        // Once aiming is active, user can rotate 360° around the anchor freely
+        updateDockKnobVisual(true);
       }
     }
 
@@ -1632,9 +1657,9 @@
         const sdy = ctrl.anchorY - ctrl.curY;
         const pull = Math.hypot(sdx, sdy);
 
-        if (pull >= 18) {
+        if (pull >= 16) {
           const maxPull = 140;
-          const power = Math.min(1, (pull - 18) / (maxPull - 18));
+          const power = Math.min(1, (pull - 16) / (maxPull - 16));
           const speed = Math.max(5.5, power * 23);
           const boardDir = screenVecToBoardVec(sdx / pull, sdy / pull);
 
@@ -1677,6 +1702,7 @@
     window.addEventListener("touchcancel", () => { dockControl = null; updateDockKnobVisual(false); });
 
     function triggerRemoteShot(cmd) {
+      if (sim.phase === "finished") return;
       dockControl = null;
       updateDockKnobVisual(false);
       sim.strikerT = cmd.strikerT;
@@ -1686,6 +1712,7 @@
     }
 
     function launchStriker(cmd) {
+      if (sim.phase === "finished") return;
       sim.striker.vx = cmd.vx;
       sim.striker.vy = cmd.vy;
       sim.phase = "simulating";
@@ -1874,25 +1901,51 @@
       sim.pocketedBlack = Math.max(0, 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length);
 
       const queenCovered = sim.queenStatus === "coveredA" || sim.queenStatus === "coveredB";
+      const remainingWhite = sim.pieces.filter(p => p.type === "white" && !p.pocketed).length;
+      const remainingBlack = sim.pieces.filter(p => p.type === "black" && !p.pocketed).length;
+
       let winnerTeam = null;
       let winReason = "";
 
-      if (sim.pocketedWhite >= 9 && queenCovered && sim.queenOwnerTeam === "A") {
-        winnerTeam = "A";
-        winReason = "Team A (White) සියලු coins සහ Queen pocket කළේය.";
-      } else if (sim.pocketedBlack >= 9 && queenCovered && sim.queenOwnerTeam === "B") {
-        winnerTeam = "B";
-        winReason = "Team B (Black) සියලු coins සහ Queen pocket කළේය.";
-      } else if (sim.pocketedWhite >= 9 && !queenCovered) {
-        returnPieceToCenter("white");
-        sim.pocketedWhite = Math.max(0, 9 - sim.pieces.filter(p => p.type === "white" && !p.pocketed).length);
-      } else if (sim.pocketedBlack >= 9 && !queenCovered) {
-        returnPieceToCenter("black");
-        sim.pocketedBlack = Math.max(0, 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length);
+      if (remainingWhite === 0) {
+        if (!queenCovered) {
+          returnPieceToCenter("white");
+          sim.pocketedWhite = Math.max(0, 9 - sim.pieces.filter(p => p.type === "white" && !p.pocketed).length);
+        } else {
+          winnerTeam = "A";
+          winReason = "Team A (White) සියලු coins සහ Queen pocket කර ජයගත්තේය.";
+        }
+      }
+
+      if (!winnerTeam && remainingBlack === 0) {
+        if (!queenCovered) {
+          returnPieceToCenter("black");
+          sim.pocketedBlack = Math.max(0, 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length);
+        } else {
+          winnerTeam = "B";
+          winReason = "Team B (Black) සියලු coins සහ Queen pocket කර ජයගත්තේය.";
+        }
       }
 
       sim.isBreakShot = false;
       sim.ruleNote = notes.join(" · ") || "Ready";
+
+      if (winnerTeam) {
+        sim.phase = "finished";
+        sim.striker.vx = 0;
+        sim.striker.vy = 0;
+        sim.stateStamp = `win_${winnerTeam}_${Date.now()}`;
+        localStorage.removeItem("carrom_resume_state");
+        layoutParallelDock();
+        renderPlayerHudCards();
+
+        const res = await window.carromBackend.settleMatchResult(currentRoomCode, currentRoom, winnerTeam, winReason);
+        if (res && res.finishedAt !== shownResultStamp) {
+          shownResultStamp = res.finishedAt;
+          triggerWinTrophyAndCoins(res);
+        }
+        return;
+      }
 
       if (!keepTurn) {
         const totalSeats = sim.mode === "4P" ? 4 : 2;
@@ -1920,15 +1973,79 @@
       if (canSync) {
         lastSyncedStateStamp = sim.stateStamp;
         await window.carromBackend.syncTurnState(currentRoomCode, sim);
-        if (winnerTeam) {
-          const res = await window.carromBackend.settleMatchResult(currentRoomCode, currentRoom, winnerTeam, winReason);
-          if (res && res.finishedAt !== shownResultStamp) {
-            shownResultStamp = res.finishedAt;
-            localStorage.removeItem("carrom_resume_state");
-            triggerWinTrophyAndCoins(res);
-          }
-        }
       }
+    }
+
+    function draw3DPiece(x, y, r, type, isStriker = false) {
+      // 1. Soft 3D ground drop shadow
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+      ctx.beginPath();
+      ctx.arc(x + 2.5, y + 4.2, r * 1.02, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 2. 3D side rim / thickness cylinder illusion
+      let rimColor = "#92400e";
+      let topGrad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
+
+      if (isStriker) {
+        rimColor = "#075985";
+        topGrad.addColorStop(0, "#e0f2fe");
+        topGrad.addColorStop(0.55, "#38bdf8");
+        topGrad.addColorStop(1, "#0284c7");
+      } else if (type === "white") {
+        rimColor = "#78350f";
+        topGrad.addColorStop(0, "#ffffff");
+        topGrad.addColorStop(0.65, "#fef3c7");
+        topGrad.addColorStop(1, "#e2c48d");
+      } else if (type === "black") {
+        rimColor = "#020617";
+        topGrad.addColorStop(0, "#64748b");
+        topGrad.addColorStop(0.55, "#1e293b");
+        topGrad.addColorStop(1, "#090d16");
+      } else {
+        rimColor = "#7f1d1d";
+        topGrad.addColorStop(0, "#fca5a5");
+        topGrad.addColorStop(0.55, "#ef4444");
+        topGrad.addColorStop(1, "#991b1b");
+      }
+
+      // Lower rim arc
+      ctx.fillStyle = rimColor;
+      ctx.beginPath();
+      ctx.arc(x, y + 2.2, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Top face with 3D dome gradient
+      ctx.fillStyle = topGrad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Engraved inner rings for 3D depth
+      ctx.strokeStyle = type === "black" ? "rgba(255,255,255,0.22)" : "rgba(120,53,15,0.3)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (isStriker) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Specular highlight glint
+      ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(x - r * 0.34, y - r * 0.36, r * 0.24, r * 0.13, -0.65, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     function drawAdvancedBoard() {
@@ -1943,43 +2060,63 @@
       ctx.rotate(currentViewRot);
       ctx.translate(-CENTER, -CENTER);
 
+      // 3D Outer Rosewood Bevel Frame
       const frameGrad = ctx.createLinearGradient(0, 0, BOARD_SIZE, BOARD_SIZE);
-      frameGrad.addColorStop(0, "#3b1525");
-      frameGrad.addColorStop(0.5, "#5a1e35");
-      frameGrad.addColorStop(1, "#2b0e1a");
+      frameGrad.addColorStop(0, "#4c1d2e");
+      frameGrad.addColorStop(0.5, "#6b233e");
+      frameGrad.addColorStop(1, "#240a14");
       ctx.fillStyle = frameGrad;
       ctx.beginPath();
       ctx.roundRect(0, 0, BOARD_SIZE, BOARD_SIZE, 24);
       ctx.fill();
 
-      ctx.fillStyle = "#eab308";
+      // Top-left & bottom-right 3D edge bevel highlight
+      ctx.strokeStyle = "rgba(255, 228, 230, 0.22)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(2, 2, BOARD_SIZE - 4, BOARD_SIZE - 4, 22);
+      ctx.stroke();
+
+      // 3D Corner brass/gold caps
       [[0, 0], [BOARD_SIZE - 56, 0], [0, BOARD_SIZE - 56], [BOARD_SIZE - 56, BOARD_SIZE - 56]].forEach(([gx, gy]) => {
+        const gGrad = ctx.createLinearGradient(gx, gy, gx + 56, gy + 56);
+        gGrad.addColorStop(0, "#fef08a");
+        gGrad.addColorStop(0.55, "#eab308");
+        gGrad.addColorStop(1, "#854d0e");
+        ctx.fillStyle = gGrad;
         ctx.beginPath();
         ctx.roundRect(gx, gy, 56, 56, 16);
         ctx.fill();
       });
 
+      // Recessed 3D playing surface with inner wall shadow
       const woodGrad = ctx.createRadialGradient(CENTER, CENTER, 40, CENTER, CENTER, PLAY_SIZE * 0.72);
-      woodGrad.addColorStop(0, "#f5deb0");
-      woodGrad.addColorStop(0.7, "#e6c384");
-      woodGrad.addColorStop(1, "#cfa45d");
+      woodGrad.addColorStop(0, "#f8e5ba");
+      woodGrad.addColorStop(0.72, "#e5c17d");
+      woodGrad.addColorStop(1, "#c89b52");
       ctx.fillStyle = woodGrad;
       ctx.beginPath();
       ctx.roundRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE, 12);
       ctx.fill();
 
+      // Inner rail shadow (3D depth)
+      ctx.strokeStyle = "rgba(38, 15, 5, 0.55)";
+      ctx.lineWidth = 7;
+      ctx.strokeRect(PLAY_MIN + 2, PLAY_MIN + 2, PLAY_SIZE - 4, PLAY_SIZE - 4);
+
       ctx.strokeStyle = "#4a2310";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3;
       ctx.strokeRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE);
 
-      ctx.strokeStyle = "rgba(124, 45, 18, 0.35)";
-      ctx.lineWidth = 2;
+      // Center mandala & 3D ring
+      ctx.strokeStyle = "rgba(124, 45, 18, 0.38)";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(CENTER, CENTER, 92, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = "rgba(180, 83, 9, 0.25)";
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.28)";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(CENTER, CENTER, 22, 0, Math.PI * 2);
       ctx.stroke();
@@ -1992,6 +2129,7 @@
         ctx.stroke();
       }
 
+      // Baselines + 3D end caps
       ctx.strokeStyle = "#7c2d12";
       ctx.lineWidth = 2;
       [PLAY_MAX - BASE_OFFSET, PLAY_MIN + BASE_OFFSET].forEach((by) => {
@@ -2002,11 +2140,7 @@
         ctx.lineTo(PLAY_MAX - BASE_SPAN, by + 8);
         ctx.stroke();
         [PLAY_MIN + BASE_SPAN, PLAY_MAX - BASE_SPAN].forEach((ex) => {
-          ctx.fillStyle = "#ea580c";
-          ctx.beginPath();
-          ctx.arc(ex, by, 10.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          draw3DPiece(ex, by, 10.5, "queen", false);
         });
       });
 
@@ -2018,66 +2152,48 @@
         ctx.lineTo(bx + 8, PLAY_MAX - BASE_SPAN);
         ctx.stroke();
         [PLAY_MIN + BASE_SPAN, PLAY_MAX - BASE_SPAN].forEach((ey) => {
-          ctx.fillStyle = "#ea580c";
-          ctx.beginPath();
-          ctx.arc(bx, ey, 10.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          draw3DPiece(bx, ey, 10.5, "queen", false);
         });
       });
 
+      // Recessed 3D pockets
       POCKETS.forEach((pk) => {
-        ctx.fillStyle = "#090d16";
+        const pGrad = ctx.createRadialGradient(pk.x - 4, pk.y - 4, 3, pk.x, pk.y, POCKET_R);
+        pGrad.addColorStop(0, "#1e293b");
+        pGrad.addColorStop(0.65, "#05070c");
+        pGrad.addColorStop(1, "#000000");
+        ctx.fillStyle = pGrad;
         ctx.beginPath();
         ctx.arc(pk.x, pk.y, POCKET_R, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = "#5c2d16";
+        ctx.strokeStyle = "#7c2d12";
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(pk.x, pk.y, POCKET_R + 1, 0, Math.PI * 2);
         ctx.stroke();
       });
 
+      // 3D Coins
       for (const p of sim.pieces) {
         if (p.pocketed) continue;
-        if (p.type === "white") {
-          ctx.fillStyle = "#fffbeb";
-          ctx.strokeStyle = "#92400e";
-        } else if (p.type === "black") {
-          ctx.fillStyle = "#1e293b";
-          ctx.strokeStyle = "#020617";
-        } else {
-          ctx.fillStyle = "#ef4444";
-          ctx.strokeStyle = "#7f1d1d";
-        }
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.lineWidth = 2.2;
-        ctx.stroke();
-
-        ctx.strokeStyle = p.type === "black" ? "rgba(255,255,255,0.22)" : "rgba(120,53,15,0.28)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 0.55, 0, Math.PI * 2);
-        ctx.stroke();
+        draw3DPiece(p.x, p.y, p.r, p.type, false);
       }
 
+      // 360° Aim Line (shown only after pulling backward deeply)
       if (dockControl && dockControl.mode === "aiming" && sim.striker.x > 0 && sim.striker.y > 0) {
         const sdx = dockControl.anchorX - dockControl.curX;
         const sdy = dockControl.anchorY - dockControl.curY;
         const pull = Math.hypot(sdx, sdy);
-        if (pull >= 18) {
+        if (pull >= 16) {
           const lv = Number(currentPlayer?.level) || 1;
           const aimBoost = getAimBoostMultiplier(lv);
           const bDir = screenVecToBoardVec(sdx / pull, sdy / pull);
-          const lineLen = (Math.min(140, pull) * 1.8 + 50) * aimBoost;
+          const lineLen = (Math.min(140, pull) * 1.9 + 60) * aimBoost;
           ctx.save();
-          ctx.setLineDash([8, 6]);
+          ctx.setLineDash([9, 6]);
           ctx.strokeStyle = "#f97316";
-          ctx.lineWidth = 3.5;
+          ctx.lineWidth = 3.6;
           ctx.beginPath();
           ctx.moveTo(sim.striker.x, sim.striker.y);
           ctx.lineTo(sim.striker.x + bDir.x * lineLen, sim.striker.y + bDir.y * lineLen);
@@ -2086,19 +2202,16 @@
         }
       }
 
+      // 3D Striker
       if (sim.striker.x > 0 && sim.striker.y > 0) {
-        ctx.fillStyle = "#38bdf8";
-        ctx.strokeStyle = dockControl?.mode === "aiming" ? "#facc15" : "#0369a1";
-        ctx.lineWidth = dockControl?.mode === "aiming" ? 3.5 : 2.4;
-        ctx.beginPath();
-        ctx.arc(sim.striker.x, sim.striker.y, sim.striker.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath();
-        ctx.arc(sim.striker.x, sim.striker.y, 5.5, 0, Math.PI * 2);
-        ctx.fill();
+        draw3DPiece(sim.striker.x, sim.striker.y, sim.striker.r, "striker", true);
+        if (dockControl?.mode === "aiming") {
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(sim.striker.x, sim.striker.y, sim.striker.r + 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
 
       ctx.restore();
