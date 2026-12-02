@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool — Locked Dock Track & End-Dot Aim</title>
+  <title>Carrom Pool — Advanced Board, Exact Parallel Dock & Win Trophy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -28,8 +28,8 @@
     }
     .dock-track {
       touch-action: none;
-      background: linear-gradient(180deg, #4b2310 0%, #8c4a27 45%, #4a210e 100%);
-      box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.7), 0 4px 14px rgba(0, 0, 0, 0.5);
+      background: linear-gradient(180deg, #3a190a 0%, #7c4220 48%, #361608 100%);
+      box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.75), 0 5px 16px rgba(0, 0, 0, 0.55);
     }
     canvas#carromCanvas {
       width: 100%;
@@ -37,8 +37,16 @@
       max-height: 52dvh;
       aspect-ratio: 1 / 1;
       border-radius: 18px;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.78);
       display: block;
+    }
+    @keyframes popTrophy {
+      0% { transform: scale(0.3) translateY(20px); opacity: 0; }
+      60% { transform: scale(1.12) translateY(-6px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .trophy-pop {
+      animation: popTrophy 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
   </style>
   <script type="module">
@@ -432,14 +440,23 @@
 
   <div id="chatToast" class="hidden max-w-md mx-auto mt-1 px-3.5 py-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg text-center"></div>
 
-  <!-- BOARD + LOCKED DOCK SLIDER -->
-  <main class="flex-1 flex flex-col items-center justify-center gap-3 my-1">
+  <!-- BOARD + BOARD-MATCHING PARALLEL DOCK -->
+  <main class="flex-1 flex flex-col items-center justify-center gap-3 my-1 relative">
     <canvas id="carromCanvas" width="720" height="720"></canvas>
 
-    <!-- Dock bar locked in position; knob stays strictly inside track while aiming -->
-    <div id="strikerDockTrack" class="dock-track relative h-12 rounded-full border-2 border-amber-950/90 flex items-center">
-      <div id="dockKnob" class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm shadow-md cursor-grab active:cursor-grabbing border-2 border-white/90" style="position: absolute; left: 0px; top: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 30% 30%, #ffffff, #38bdf8 65%, #0369a1 100%); color: #082f49;">
+    <!-- Board-matched Dock Bar: only knob is draggable -->
+    <div id="strikerDockTrack" class="dock-track relative h-12 rounded-full border-2 border-amber-900 flex items-center">
+      <div id="dockKnob" class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm shadow-lg cursor-grab active:cursor-grabbing border-2 border-white" style="position: absolute; left: 0px; top: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 30% 30%, #e0f2fe, #38bdf8 55%, #0284c7 100%); color: #082f49;">
         ★
+      </div>
+    </div>
+
+    <!-- Trophy & Winning Coins Fly Overlay -->
+    <div id="winTrophyOverlay" class="hidden fixed inset-0 z-40 pointer-events-none flex flex-col items-center justify-center">
+      <div class="trophy-pop bg-slate-950/90 border-2 border-amber-400 rounded-3xl px-6 py-5 text-center shadow-2xl">
+        <div class="text-6xl leading-none mb-2">🏆</div>
+        <div id="trophyWinnerTitle" class="text-base font-extrabold text-amber-300">Winner!</div>
+        <div id="trophyCoinsLabel" class="text-xs font-bold text-emerald-300 mt-1">+Coins</div>
       </div>
     </div>
   </main>
@@ -450,7 +467,7 @@
     </button>
 
     <div id="liveStatusPill" class="px-3 py-1.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-bold text-amber-200 text-center truncate max-w-[55vw]">
-      Dock Disk: Hold & Slide / Drag to Aim
+      Disk එක Hold කර Slide / Aim කරන්න
     </div>
 
     <button type="button" onclick="openModal('account')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
@@ -560,9 +577,8 @@
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
           <div class="font-extrabold text-amber-300">පාලනය & Board නීති</div>
-          <p>• <b>Track Locked Disk:</b> පහළ disk එක track එකෙන් පහළට ඇදෙන්නේ නැත; track එකේම රැඳී සිටී.</p>
-          <p>• <b>Smooth Hold & Slide:</b> Touch කළ ගමන් jump නොවී, hold කරගෙන වමට/දකුණට slide කරන්න (දෙපැත්තේ තැඹිලි dots දක්වාම යා හැක).</p>
-          <p>• <b>Hold & Drag Aim:</b> Hold කරගෙන උඩට/පහළට ඇද්දොත් aim line පෙන්වයි; අතහැරියම shoot වේ.</p>
+          <p>• <b>Knob-Only Slide:</b> Track එකේ වෙන තැනක touch කළාට disk එක එහා මෙහා යන්නේ නැත; knob disk එකම touch/hold කරගෙන වමට/දකුණට slide කරන්න.</p>
+          <p>• <b>Aim Lock:</b> Hold කරගෙන උඩට/පහළට ඇද්දම aim mode lock වන නිසා aim එක වරදින්නේ නැත; අතහැරියම shoot වේ.</p>
           <p>• <b>Cancel Aim:</b> අතහරින්නේ නැතුව knob එක ළඟට (18px ඇතුළත) ගෙනාවොත් aim cancel වේ.</p>
           <p>• <b>No Coin Overlap & Pocketed Lock:</b> ඉත්තෝ උඩ disk එක වැටෙන්නේ නැත; කැපුණු ඉත්තන්ට ගැසිය නොහැක.</p>
         </div>
@@ -595,6 +611,10 @@
     let lastProcessedShotId = null;
     let lastSyncedStateStamp = null;
     let lastChatId = null;
+    let shownResultStamp = null;
+
+    // Flying coin particles on win
+    let flyingCoins = [];
 
     function openModal(tab = "account") {
       document.getElementById("mainModal").classList.remove("hidden");
@@ -720,6 +740,7 @@
       currentRoom = null;
       lastSyncedStateStamp = null;
       lastProcessedShotId = null;
+      shownResultStamp = null;
       document.getElementById("authBox").classList.remove("hidden");
       document.getElementById("profileBox").classList.add("hidden");
       renderWalletHud();
@@ -774,6 +795,7 @@
       currentRoomCode = code;
       lastSyncedStateStamp = null;
       lastProcessedShotId = null;
+      shownResultStamp = null;
       if (typeof unsubRoom === "function") unsubRoom();
       document.getElementById("activeRoomBox").classList.remove("hidden");
 
@@ -804,8 +826,9 @@
           }
         }
 
-        if (room.status === "finished" && room.result) {
-          showMatchResult(room.result);
+        if (room.status === "finished" && room.result && room.result.finishedAt !== shownResultStamp) {
+          shownResultStamp = room.result.finishedAt;
+          triggerWinTrophyAndCoins(room.result);
         }
       });
     }
@@ -861,9 +884,35 @@
       }
     }
 
-    function showMatchResult(res) {
+    function triggerWinTrophyAndCoins(res) {
+      const overlay = document.getElementById("winTrophyOverlay");
+      const winNames = (res.winners || []).map(w => w.name).join(" & ") || `Team ${res.winningTeam}`;
+      document.getElementById("trophyWinnerTitle").textContent = `🏆 ${winNames} ජයග්‍රහණය කළා!`;
+      document.getElementById("trophyCoinsLabel").textContent = `+${res.perWinnerCoins} Coins දිනූ පැත්තට යයි`;
+      overlay.classList.remove("hidden");
+
+      // Target HUD card on winner's side (Team A -> p1HudCard, Team B -> p2HudCard)
+      const targetCard = document.getElementById(res.winningTeam === "A" ? "p1HudCard" : "p2HudCard");
+      const targetRect = targetCard.getBoundingClientRect();
+      const tx = targetRect.left + targetRect.width / 2;
+      const ty = targetRect.top + targetRect.height / 2;
+      const sx = window.innerWidth / 2;
+      const sy = window.innerHeight / 2;
+
+      const count = Math.min(14, Math.max(6, res.perWinnerCoins || 8));
+      flyingCoins = [];
+      for (let i = 0; i < count; i++) {
+        flyingCoins.push({
+          x: sx + (Math.random() - 0.5) * 90,
+          y: sy + (Math.random() - 0.5) * 40,
+          tx,
+          ty,
+          delay: i * 4,
+          done: false
+        });
+      }
+
       document.getElementById("matchResultBox").classList.remove("hidden");
-      const winNames = (res.winners || []).map(w => `${w.name} (${w.playerId})`).join(", ");
       const loseNames = (res.losers || []).map(l => `${l.name} (${l.playerId})`).join(", ");
       document.getElementById("resultDetails").innerHTML = `
         <p><b>Winner (Team ${res.winningTeam}):</b> ${winNames}</p>
@@ -872,10 +921,14 @@
         <p class="text-emerald-300 font-bold">Winner Share (80%): ${res.perWinnerCoins} Coins / player</p>
         <p class="text-rose-300 font-bold">App Fee (20%): ${res.appFeeCoins} Coins (රු. ${res.appFeeLkr})</p>
       `;
-      openModalTabRules();
+
+      setTimeout(() => {
+        overlay.classList.add("hidden");
+        openModalTabRules();
+      }, 2100);
     }
 
-    // ==================== LOCKED DOCK + END-DOT RANGE + NO JUMP ====================
+    // ==================== BOARD & DOCK GEOMETRY ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -927,7 +980,6 @@
       return Math.PI / 2 + seat * (Math.PI / 2);
     }
 
-    // t in [0, 1] spans from left orange end-dot to right orange end-dot
     function getStrikerCoordsForSeat(seat, mode, t) {
       const clamped = Math.max(0.0, Math.min(1.0, t));
       const spanHalf = (PLAY_MAX - PLAY_MIN) / 2 - BASE_SPAN;
@@ -1040,6 +1092,7 @@
       };
     }
 
+    // Match dock width & position strictly parallel to board baseline end-dots
     function layoutParallelDock() {
       const dockTrack = document.getElementById("strikerDockTrack");
       const knob = document.getElementById("dockKnob");
@@ -1081,7 +1134,7 @@
       };
     }
 
-    // Knob ALWAYS stays locked horizontally & vertically inside the dock track (never pulled below/above track)
+    // Knob stays locked inside dock track (never moves vertically)
     function updateDockKnobVisual(isAiming = false) {
       const knob = document.getElementById("dockKnob");
       if (!knob) return;
@@ -1089,7 +1142,8 @@
       knob.style.left = `${pos.x}px`;
       knob.style.top = `${pos.y}px`;
       knob.style.transform = "translate(-50%, -50%)";
-      knob.style.borderColor = isAiming ? "#facc15" : "rgba(255,255,255,0.9)";
+      knob.style.borderColor = isAiming ? "#facc15" : "#ffffff";
+      knob.style.boxShadow = isAiming ? "0 0 0 4px rgba(250, 204, 21, 0.45)" : "0 4px 10px rgba(0,0,0,0.5)";
     }
 
     function renderPlayerHudCards() {
@@ -1129,7 +1183,7 @@
           ? "Coins චලනය වෙමින්..."
           : (!myTurn && currentRoom?.status === "playing")
             ? `${activeLabel} ගේ වාරය — රැඳී සිටින්න`
-            : `${activeLabel} (${isA ? "White" : "Black"}) — Slide & Drag Aim`;
+            : `${activeLabel} (${isA ? "White" : "Black"}) — Disk Hold & Slide/Aim`;
     }
 
     function applyRemoteGameState(state) {
@@ -1142,9 +1196,12 @@
       renderPlayerHudCards();
     }
 
-    // ==================== NO-JUMP SLIDE + VERTICAL DRAG AIM + LOCKED KNOB ====================
+    // ==================== KNOB-ONLY DRAG + AIM LOCK ====================
+    // Touching anywhere on the track does NOT move the disk.
+    // User must touch/hold the KNOB disk itself (within 32px) to slide left/right or pull to aim.
+    // Once in "aiming" mode, horizontal drift is ignored so the aim line never wavers/misses!
     let dockControl = null;
-    const dockTrack = document.getElementById("strikerDockTrack");
+    const dockKnob = document.getElementById("dockKnob");
 
     function screenVecToBoardVec(svx, svy) {
       const rot = computeTargetViewRotation();
@@ -1163,24 +1220,25 @@
       return Math.max(1, ((rightDotBoardX - leftDotBoardX) / BOARD_SIZE) * rect.width);
     }
 
-    // Touching anywhere does NOT jump disk — records starting touch & current strikerT
-    function onDockStart(clientX, clientY) {
+    function onKnobStart(clientX, clientY) {
       if (!isMyTurnStrict()) return;
       const pos = getParallelKnobCenterInTrack();
+      if (Math.hypot(clientX - pos.viewportX, clientY - pos.viewportY) > 36) return;
+
       dockControl = {
         mode: "sliding", // "sliding" | "aiming"
         startX: clientX,
         startY: clientY,
         startT: sim.strikerT ?? 0.5,
-        anchorX: pos.viewportX,
-        anchorY: pos.viewportY,
+        lockedX: pos.viewportX,
+        lockedY: pos.viewportY,
         curX: clientX,
         curY: clientY
       };
       updateDockKnobVisual(false);
     }
 
-    function onDockMove(clientX, clientY) {
+    function onKnobMove(clientX, clientY) {
       if (!dockControl) return;
       if (!isMyTurnStrict()) {
         dockControl = null;
@@ -1193,7 +1251,6 @@
 
       const deltaX = clientX - dockControl.startX;
       const deltaY = clientY - dockControl.startY;
-      const distFromAnchor = Math.hypot(clientX - dockControl.anchorX, clientY - dockControl.anchorY);
 
       if (dockControl.mode === "sliding") {
         const spanW = getBaselineSpanScreenWidth();
@@ -1201,29 +1258,31 @@
         placeStrikerSafe(sim.turnSeat, sim.mode, nextT);
         updateDockKnobVisual(false);
 
-        // Pulling up/down (> 22px vertically) switches to Aim mode while keeping dock knob locked in track
-        if (Math.abs(deltaY) > 22) {
-          dockControl.mode = "aiming";
+        // Pulling up/down (> 20px) locks horizontal X and enters Aim mode
+        if (Math.abs(deltaY) > 20) {
           const pos = getParallelKnobCenterInTrack();
-          dockControl.anchorX = pos.viewportX;
-          dockControl.anchorY = pos.viewportY;
+          dockControl.mode = "aiming";
+          dockControl.lockedX = pos.viewportX;
+          dockControl.lockedY = pos.viewportY;
           updateDockKnobVisual(true);
         }
       } else if (dockControl.mode === "aiming") {
-        // Bringing finger back close to dock knob (< 18px) cancels aim so user can slide/re-aim
-        if (distFromAnchor < 18) {
+        // Bring finger back close to locked knob (< 18px) to cancel aim and slide again
+        const distToLocked = Math.hypot(clientX - dockControl.lockedX, clientY - dockControl.lockedY);
+        if (distToLocked < 18) {
           dockControl.mode = "sliding";
           dockControl.startX = clientX;
           dockControl.startY = clientY;
           dockControl.startT = sim.strikerT ?? 0.5;
           updateDockKnobVisual(false);
         } else {
+          // Keep aim strictly anchored to lockedX/lockedY so horizontal wobble never ruins aim
           updateDockKnobVisual(true);
         }
       }
     }
 
-    async function onDockEnd() {
+    async function onKnobEnd() {
       if (!dockControl) return;
       const ctrl = dockControl;
       dockControl = null;
@@ -1232,10 +1291,8 @@
       if (!isMyTurnStrict()) return;
 
       if (ctrl.mode === "aiming") {
-        const pos = getParallelKnobCenterInTrack();
-        // Aim direction is from current pull point toward the striker/knob anchor
-        const sdx = pos.viewportX - ctrl.curX;
-        const sdy = pos.viewportY - ctrl.curY;
+        const sdx = ctrl.lockedX - ctrl.curX;
+        const sdy = ctrl.lockedY - ctrl.curY;
         const pull = Math.hypot(sdx, sdy);
 
         if (pull >= 18) {
@@ -1262,23 +1319,24 @@
       }
     }
 
-    dockTrack.addEventListener("mousedown", (e) => onDockStart(e.clientX, e.clientY));
-    window.addEventListener("mousemove", (e) => { if (dockControl) onDockMove(e.clientX, e.clientY); });
-    window.addEventListener("mouseup", () => { if (dockControl) onDockEnd(); });
+    dockKnob.addEventListener("mousedown", (e) => { e.stopPropagation(); onKnobStart(e.clientX, e.clientY); });
+    window.addEventListener("mousemove", (e) => { if (dockControl) onKnobMove(e.clientX, e.clientY); });
+    window.addEventListener("mouseup", () => { if (dockControl) onKnobEnd(); });
 
-    dockTrack.addEventListener("touchstart", (e) => {
+    dockKnob.addEventListener("touchstart", (e) => {
+      e.stopPropagation();
       if (e.touches.length > 0) {
         e.preventDefault();
-        onDockStart(e.touches[0].clientX, e.touches[0].clientY);
+        onKnobStart(e.touches[0].clientX, e.touches[0].clientY);
       }
     }, { passive: false });
     window.addEventListener("touchmove", (e) => {
       if (dockControl && e.touches.length > 0) {
         e.preventDefault();
-        onDockMove(e.touches[0].clientX, e.touches[0].clientY);
+        onKnobMove(e.touches[0].clientX, e.touches[0].clientY);
       }
     }, { passive: false });
-    window.addEventListener("touchend", () => { if (dockControl) onDockEnd(); });
+    window.addEventListener("touchend", () => { if (dockControl) onKnobEnd(); });
     window.addEventListener("touchcancel", () => { dockControl = null; updateDockKnobVisual(false); });
 
     function triggerRemoteShot(cmd) {
@@ -1525,12 +1583,16 @@
         lastSyncedStateStamp = sim.stateStamp;
         await window.carromBackend.syncTurnState(currentRoomCode, sim);
         if (winnerTeam) {
-          await window.carromBackend.settleMatchResult(currentRoomCode, currentRoom, winnerTeam, winReason);
+          const res = await window.carromBackend.settleMatchResult(currentRoomCode, currentRoom, winnerTeam, winReason);
+          if (res && res.finishedAt !== shownResultStamp) {
+            shownResultStamp = res.finishedAt;
+            triggerWinTrophyAndCoins(res);
+          }
         }
       }
     }
 
-    function drawBoard() {
+    function drawAdvancedBoard() {
       const targetRot = computeTargetViewRotation();
       const diff = shortestAngleDiff(currentViewRot, targetRot);
       currentViewRot += diff * 0.22;
@@ -1542,35 +1604,63 @@
       ctx.rotate(currentViewRot);
       ctx.translate(-CENTER, -CENTER);
 
-      ctx.fillStyle = "#4c1d95";
+      // Rich Rosewood Frame
+      const frameGrad = ctx.createLinearGradient(0, 0, BOARD_SIZE, BOARD_SIZE);
+      frameGrad.addColorStop(0, "#3b1525");
+      frameGrad.addColorStop(0.5, "#5a1e35");
+      frameGrad.addColorStop(1, "#2b0e1a");
+      ctx.fillStyle = frameGrad;
       ctx.beginPath();
-      ctx.roundRect(0, 0, BOARD_SIZE, BOARD_SIZE, 22);
+      ctx.roundRect(0, 0, BOARD_SIZE, BOARD_SIZE, 24);
       ctx.fill();
 
-      ctx.fillStyle = "#facc15";
+      // Corner Gold Caps
+      ctx.fillStyle = "#eab308";
       [[0, 0], [BOARD_SIZE - 56, 0], [0, BOARD_SIZE - 56], [BOARD_SIZE - 56, BOARD_SIZE - 56]].forEach(([gx, gy]) => {
         ctx.beginPath();
         ctx.roundRect(gx, gy, 56, 56, 16);
         ctx.fill();
       });
 
-      ctx.fillStyle = "#ebd094";
+      // Maple Wood Playing Surface
+      const woodGrad = ctx.createRadialGradient(CENTER, CENTER, 40, CENTER, CENTER, PLAY_SIZE * 0.72);
+      woodGrad.addColorStop(0, "#f5deb0");
+      woodGrad.addColorStop(0.7, "#e6c384");
+      woodGrad.addColorStop(1, "#cfa45d");
+      ctx.fillStyle = woodGrad;
       ctx.beginPath();
-      ctx.roundRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE, 10);
+      ctx.roundRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE, 12);
       ctx.fill();
 
-      ctx.strokeStyle = "#5c2d16";
-      ctx.lineWidth = 3;
+      // Inner Cushion Rim
+      ctx.strokeStyle = "#4a2310";
+      ctx.lineWidth = 4;
       ctx.strokeRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE);
 
-      ctx.strokeStyle = "rgba(120, 53, 15, 0.32)";
-      ctx.lineWidth = 1.6;
+      // Center Traditional Rosette & 8-Petal Motif
+      ctx.strokeStyle = "rgba(124, 45, 18, 0.35)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(CENTER, CENTER, 86, 0, Math.PI * 2);
+      ctx.arc(CENTER, CENTER, 92, 0, Math.PI * 2);
       ctx.stroke();
 
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.25)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(CENTER, CENTER, 22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(CENTER + Math.cos(a) * 22, CENTER + Math.sin(a) * 22);
+        ctx.lineTo(CENTER + Math.cos(a) * 92, CENTER + Math.sin(a) * 92);
+        ctx.stroke();
+      }
+
+      // 4 Baselines with End Circles & Diagonal Arrows
       ctx.strokeStyle = "#7c2d12";
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2;
       [PLAY_MAX - BASE_OFFSET, PLAY_MIN + BASE_OFFSET].forEach((by) => {
         ctx.beginPath();
         ctx.moveTo(PLAY_MIN + BASE_SPAN, by - 8);
@@ -1579,9 +1669,9 @@
         ctx.lineTo(PLAY_MAX - BASE_SPAN, by + 8);
         ctx.stroke();
         [PLAY_MIN + BASE_SPAN, PLAY_MAX - BASE_SPAN].forEach((ex) => {
-          ctx.fillStyle = "#d97706";
+          ctx.fillStyle = "#ea580c";
           ctx.beginPath();
-          ctx.arc(ex, by, 10, 0, Math.PI * 2);
+          ctx.arc(ex, by, 10.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         });
@@ -1595,25 +1685,33 @@
         ctx.lineTo(bx + 8, PLAY_MAX - BASE_SPAN);
         ctx.stroke();
         [PLAY_MIN + BASE_SPAN, PLAY_MAX - BASE_SPAN].forEach((ey) => {
-          ctx.fillStyle = "#d97706";
+          ctx.fillStyle = "#ea580c";
           ctx.beginPath();
-          ctx.arc(bx, ey, 10, 0, Math.PI * 2);
+          ctx.arc(bx, ey, 10.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         });
       });
 
+      // 4 Corner Pockets with Inner Depth Ring
       POCKETS.forEach((pk) => {
         ctx.fillStyle = "#090d16";
         ctx.beginPath();
         ctx.arc(pk.x, pk.y, POCKET_R, 0, Math.PI * 2);
         ctx.fill();
+
+        ctx.strokeStyle = "#5c2d16";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pk.x, pk.y, POCKET_R + 1, 0, Math.PI * 2);
+        ctx.stroke();
       });
 
+      // Active Coins with Gloss & Concentric Ring
       for (const p of sim.pieces) {
         if (p.pocketed) continue;
         if (p.type === "white") {
-          ctx.fillStyle = "#fef3c7";
+          ctx.fillStyle = "#fffbeb";
           ctx.strokeStyle = "#92400e";
         } else if (p.type === "black") {
           ctx.fillStyle = "#1e293b";
@@ -1626,20 +1724,26 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        ctx.strokeStyle = p.type === "black" ? "rgba(255,255,255,0.22)" : "rgba(120,53,15,0.28)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * 0.55, 0, Math.PI * 2);
         ctx.stroke();
       }
 
+      // Locked Aim Line from Board Striker
       if (dockControl && dockControl.mode === "aiming" && sim.striker.x > 0 && sim.striker.y > 0) {
-        const pos = getParallelKnobCenterInTrack();
-        const sdx = pos.viewportX - dockControl.curX;
-        const sdy = pos.viewportY - dockControl.curY;
+        const sdx = dockControl.lockedX - dockControl.curX;
+        const sdy = dockControl.lockedY - dockControl.curY;
         const pull = Math.hypot(sdx, sdy);
         if (pull >= 18) {
           const bDir = screenVecToBoardVec(sdx / pull, sdy / pull);
           const lineLen = Math.min(140, pull) * 1.7 + 40;
           ctx.save();
-          ctx.setLineDash([7, 6]);
+          ctx.setLineDash([8, 6]);
           ctx.strokeStyle = "#f97316";
           ctx.lineWidth = 3.5;
           ctx.beginPath();
@@ -1650,10 +1754,11 @@
         }
       }
 
+      // Striker Disk on Board
       if (sim.striker.x > 0 && sim.striker.y > 0) {
         ctx.fillStyle = "#38bdf8";
-        ctx.strokeStyle = dockControl ? "#facc15" : "#0c4a6e";
-        ctx.lineWidth = dockControl ? 3.5 : 2.2;
+        ctx.strokeStyle = dockControl ? "#facc15" : "#0369a1";
+        ctx.lineWidth = dockControl ? 3.5 : 2.4;
         ctx.beginPath();
         ctx.arc(sim.striker.x, sim.striker.y, sim.striker.r, 0, Math.PI * 2);
         ctx.fill();
@@ -1661,16 +1766,57 @@
 
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(sim.striker.x, sim.striker.y, 5, 0, Math.PI * 2);
+        ctx.arc(sim.striker.x, sim.striker.y, 5.5, 0, Math.PI * 2);
         ctx.fill();
       }
 
       ctx.restore();
     }
 
+    function drawFlyingCoins() {
+      if (!flyingCoins.length) return;
+      const overlayCtx = document.createElement("canvas");
+      let fxCanvas = document.getElementById("flyCoinCanvas");
+      if (!fxCanvas) {
+        fxCanvas = document.createElement("canvas");
+        fxCanvas.id = "flyCoinCanvas";
+        fxCanvas.width = window.innerWidth;
+        fxCanvas.height = window.innerHeight;
+        fxCanvas.style.cssText = "position:fixed;inset:0;z-index:45;pointer-events:none;";
+        document.body.appendChild(fxCanvas);
+      }
+      const fctx = fxCanvas.getContext("2d");
+      fctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+      let anyActive = false;
+      for (const c of flyingCoins) {
+        if (c.delay > 0) { c.delay--; anyActive = true; continue; }
+        if (c.done) continue;
+        c.x += (c.tx - c.x) * 0.14;
+        c.y += (c.ty - c.y) * 0.14;
+        if (Math.hypot(c.tx - c.x, c.ty - c.y) < 10) {
+          c.done = true;
+          continue;
+        }
+        anyActive = true;
+        fctx.fillStyle = "#facc15";
+        fctx.strokeStyle = "#854d0e";
+        fctx.lineWidth = 2;
+        fctx.beginPath();
+        fctx.arc(c.x, c.y, 10, 0, Math.PI * 2);
+        fctx.fill();
+        fctx.stroke();
+      }
+      if (!anyActive) {
+        flyingCoins = [];
+        fctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      }
+    }
+
     function loop() {
       stepPhysics();
-      drawBoard();
+      drawAdvancedBoard();
+      drawFlyingCoins();
       requestAnimationFrame(loop);
     }
 
@@ -1691,7 +1837,14 @@
       }
     }, 100);
 
-    window.addEventListener("resize", layoutParallelDock);
+    window.addEventListener("resize", () => {
+      layoutParallelDock();
+      const fxCanvas = document.getElementById("flyCoinCanvas");
+      if (fxCanvas) {
+        fxCanvas.width = window.innerWidth;
+        fxCanvas.height = window.innerHeight;
+      }
+    });
   </script>
 </body>
 </html>
