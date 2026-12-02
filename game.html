@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool — Pull-Back Aim, Dock +3cm Right, Reload Tab, Levels & Resume</title>
+  <title>Carrom Pool — Strict Backward-Only Aim, Dock Adjusted, Reload Tab, Levels & Resume</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -574,7 +574,7 @@
 
   <div id="chatToast" class="hidden max-w-md mx-auto mt-1 px-3.5 py-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg text-center"></div>
 
-  <!-- BOARD + PARALLEL DOCK (+3cm RIGHT) -->
+  <!-- BOARD + PARALLEL DOCK -->
   <main id="boardStage" class="flex-1 flex flex-col justify-center gap-3 my-1 relative w-full">
     <canvas id="carromCanvas" width="720" height="720" class="mx-auto"></canvas>
 
@@ -777,7 +777,7 @@
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
           <div class="font-extrabold text-amber-300">පාලනය, Levels & Resume නීති</div>
-          <p>• <b>Pull-Back Aim:</b> කොච්චර slide කළත් aim line එක එන්නේ නැත; පස්සට ඇදපු ගමන් aim line එක පෙන්වයි.</p>
+          <p>• <b>Backward-Only Aim:</b> පස්සට ඇද්දොත් පමණක් aim line එක එයි; වෙන කොහෙට ඇද්දත් එන්නේ නැත.</p>
           <p>• <b>Level Up & Aim Boost:</b> Level 1 සිට ඉහළට යන විට aim length වැඩි වන අතර සමාන level players පමණක් set වේ.</p>
           <p>• <b>Signal / Refresh Resume:</b> Signal නැති වුණත් refresh කළත් නැවතුණ තැනින්ම resume වේ (coins/progress අපතේ නොයයි).</p>
         </div>
@@ -800,8 +800,8 @@
   </div>
 
   <script>
-    const DOCK_SHIFT_RIGHT_PX = 113; // ~3cm right shift as requested
-    const PULL_TO_AIM_PX = 14;       // instant aim as soon as pulled backward
+    const DOCK_SHIFT_RIGHT_PX = 37; // Moved 2cm (~76px) left from +113px right
+    const PULL_TO_AIM_PX = 14;      // Aim only when pulled backward (dyFromAnchor > PULL_TO_AIM_PX)
 
     let authMode = "login";
     let currentPlayer = null;
@@ -1221,7 +1221,7 @@
       }, 2100);
     }
 
-    // ==================== BOARD, DOCK +3cm RIGHT, RESUME & PULL-BACK AIM ====================
+    // ==================== BOARD, DOCK, RESUME & BACKWARD-ONLY AIM ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -1419,7 +1419,6 @@
       };
     }
 
-    // Shifted +3cm (~113px) to the right as requested
     function layoutParallelDock() {
       const dockTrack = document.getElementById("strikerDockTrack");
       const stage = document.getElementById("boardStage");
@@ -1535,7 +1534,7 @@
       renderPlayerHudCards();
     }
 
-    // ==================== KNOB-ONLY SLIDE + INSTANT PULL-BACK AIM ====================
+    // ==================== BACKWARD-ONLY AIM ====================
     let dockControl = null;
     const dockKnob = document.getElementById("dockKnob");
 
@@ -1572,7 +1571,7 @@
       updateDockKnobVisual(false);
     }
 
-    // As soon as the user pulls backward/downward (or away from sliding), enter aiming immediately
+    // Aim line appears ONLY when pulled backward (dyFromAnchor > PULL_TO_AIM_PX), never in any other direction
     function onKnobMove(clientX, clientY) {
       if (!dockControl) return;
       if (!isMyTurnStrict()) {
@@ -1584,13 +1583,10 @@
       dockControl.curX = clientX;
       dockControl.curY = clientY;
 
-      const dxFromAnchor = clientX - dockControl.anchorX;
       const dyFromAnchor = clientY - dockControl.anchorY;
-      const pullDist = Math.hypot(dxFromAnchor, dyFromAnchor);
 
-      // Pulling downward/backward (dy > PULL_TO_AIM_PX) immediately switches to aiming mode
       if (dockControl.mode === "sliding") {
-        if (dyFromAnchor > PULL_TO_AIM_PX || (pullDist > PULL_TO_AIM_PX + 10 && Math.abs(dyFromAnchor) > Math.abs(dxFromAnchor) * 0.55)) {
+        if (dyFromAnchor > PULL_TO_AIM_PX) {
           dockControl.mode = "aiming";
           updateDockKnobVisual(true);
         } else {
@@ -1604,7 +1600,7 @@
           updateDockKnobVisual(false);
         }
       } else if (dockControl.mode === "aiming") {
-        if (pullDist < 12) {
+        if (dyFromAnchor <= 4) {
           dockControl.mode = "sliding";
           dockControl.startX = clientX;
           dockControl.startY = clientY;
