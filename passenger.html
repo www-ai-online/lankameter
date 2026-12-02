@@ -18,7 +18,7 @@
   </style>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, onValue, push, update, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, onValue, set, push, update, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
@@ -35,6 +35,8 @@
     const db = getDatabase(app);
 
     const MY_APP_ID = "viewer_app";
+    const PEER_APP_ID = "entry_app";
+
     const rtcConfig = {
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
@@ -44,14 +46,15 @@
 
     let pc = null;
     let localStream = null;
+    let activeCallId = null;
+    let callWatchUnsub = null;
+    let remoteIceUnsub = null;
     let incomingCallId = null;
     let incomingCallData = null;
-    let iceUnsub = null;
-    let callStateUnsub = null;
     let isMuted = false;
     let isSpeakerOff = false;
 
-    function resetControlsUI() {
+    function resetAudioControls() {
       isMuted = false;
       isSpeakerOff = false;
       const muteBtn = document.getElementById("muteBtn");
@@ -65,22 +68,36 @@
         spkBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
       }
       const audioEl = document.getElementById("remoteAudio");
-      if (audioEl) audioEl.muted = false;
+      if (audioEl) {
+        audioEl.muted = false;
+        audioEl.volume = 1;
+      }
     }
 
-    function resetCallState() {
-      if (typeof iceUnsub === "function") { iceUnsub(); iceUnsub = null; }
-      if (typeof callStateUnsub === "function") { callStateUnsub(); callStateUnsub = null; }
+    function cleanupCall(showEnded = false) {
+      if (typeof callWatchUnsub === "function") { callWatchUnsub(); callWatchUnsub = null; }
+      if (typeof remoteIceUnsub === "function") { remoteIceUnsub(); remoteIceUnsub = null; }
       if (pc) { pc.close(); pc = null; }
       if (localStream) {
         localStream.getTracks().forEach(t => t.stop());
         localStream = null;
       }
+      activeCallId = null;
       incomingCallId = null;
       incomingCallData = null;
-      resetControlsUI();
+      resetAudioControls();
       document.getElementById("incomingBanner").classList.add("hidden");
       document.getElementById("activeCallBanner").classList.add("hidden");
+
+      if (showEnded) {
+        document.getElementById("activeCallBanner").classList.remove("hidden");
+        document.getElementById("activeCallControls").classList.add("hidden");
+        document.getElementById("activeCallLabel").textContent = "Call එක අවසන් විය.";
+        setTimeout(() => {
+          document.getElementById("activeCallBanner").classList.add("hidden");
+          document.getElementById("activeCallControls").classList.remove("hidden");
+        }, 2500);
+      }
     }
 
     window.toggleMute = function () {
@@ -89,32 +106,83 @@
       if (!track) return;
       isMuted = !isMuted;
       track.enabled = !isMuted;
-
       const btn = document.getElementById("muteBtn");
-      if (isMuted) {
-        btn.textContent = "Unmute";
-        btn.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer";
-      } else {
-        btn.textContent = "Mute";
-        btn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-      }
+      btn.textContent = isMuted ? "Unmute" : "Mute";
+      btn.className = isMuted
+        ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
     };
 
     window.toggleSpeaker = function () {
       const audioEl = document.getElementById("remoteAudio");
       const btn = document.getElementById("speakerBtn");
       if (!audioEl) return;
-
       isSpeakerOff = !isSpeakerOff;
       audioEl.muted = isSpeakerOff;
       audioEl.volume = isSpeakerOff ? 0 : 1;
+      btn.textContent = isSpeakerOff ? "Speaker: Off" : "Speaker: On";
+      btn.className = isSpeakerOff
+        ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
+    };
 
-      if (isSpeakerOff) {
-        btn.textContent = "Speaker: Off";
-        btn.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer";
-      } else {
-        btn.textContent = "Speaker: On";
-        btn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
+    window.callEntryApp = async function (targetRefCode, vehicleLabel) {
+      try {
+        cleanupCall(false);
+        document.getElementById("activeCallBanner").classList.remove("hidden");
+        document.getElementById("activeCallControls").classList.remove("hidden");
+        document.getElementById("activeCallLabel").textContent = `${vehicleLabel} (${PEER_APP_ID}) වෙත Call සම්බන්ධ කරමින්...`;
+
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        pc = new RTCPeerConnection(rtcConfig);
+        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+        pc.ontrack = (event) => {
+          const audioEl = document.getElementById("remoteAudio");
+          audioEl.srcObject = event.streams[0];
+          audioEl.play().catch(() => {});
+          document.getElementById("activeCallLabel").textContent = `සජීවී Call — ${vehicleLabel}`;
+        };
+
+        const callRef = push(ref(db, "voice_calls"));
+        activeCallId = callRef.key;
+
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            push(ref(db, `voice_calls/${activeCallId}/callerCandidates`), event.candidate.toJSON());
+          }
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        await set(callRef, {
+          fromAppId: MY_APP_ID,
+          toAppId: PEER_APP_ID,
+          targetRefCode,
+          vehicleLabel,
+          status: "ringing",
+          offer: { type: offer.type, sdp: offer.sdp },
+          createdAt: Date.now()
+        });
+
+        callWatchUnsub = onValue(ref(db, `voice_calls/${activeCallId}`), async (snap) => {
+          const data = snap.val();
+          if (!data || !pc) return;
+          if (data.status === "ended" || data.status === "rejected") {
+            cleanupCall(true);
+          } else if (data.answer && !pc.currentRemoteDescription) {
+            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+          }
+        });
+
+        remoteIceUnsub = onChildAdded(ref(db, `voice_calls/${activeCallId}/calleeCandidates`), async (snap) => {
+          if (!pc) return;
+          try { await pc.addIceCandidate(new RTCIceCandidate(snap.val())); } catch (_) {}
+        });
+      } catch (err) {
+        alert("Microphone අවසරය හෝ Call සම්බන්ධතාවය අසාර්ථකයි: " + err.message);
+        cleanupCall(false);
       }
     };
 
@@ -124,14 +192,14 @@
       const callData = incomingCallData;
 
       try {
-        resetControlsUI();
-        document.getElementById("incomingBanner").classList.add("hidden");
+        cleanupCall(false);
+        activeCallId = callId;
         document.getElementById("activeCallBanner").classList.remove("hidden");
+        document.getElementById("activeCallControls").classList.remove("hidden");
         document.getElementById("activeCallLabel").textContent = `සජීවී Call — ${callData.vehicleLabel || callData.fromAppId}`;
 
         localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
         pc = new RTCPeerConnection(rtcConfig);
-
         localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
         pc.ontrack = (event) => {
@@ -155,19 +223,17 @@
           answer: { type: answer.type, sdp: answer.sdp }
         });
 
-        iceUnsub = onChildAdded(ref(db, `voice_calls/${callId}/callerCandidates`), async (snap) => {
+        remoteIceUnsub = onChildAdded(ref(db, `voice_calls/${callId}/callerCandidates`), async (snap) => {
           if (!pc) return;
-          try {
-            await pc.addIceCandidate(new RTCIceCandidate(snap.val()));
-          } catch (_) {}
+          try { await pc.addIceCandidate(new RTCIceCandidate(snap.val())); } catch (_) {}
         });
 
-        callStateUnsub = onValue(ref(db, `voice_calls/${callId}/status`), (snap) => {
-          if (snap.val() === "ended") resetCallState();
+        callWatchUnsub = onValue(ref(db, `voice_calls/${callId}/status`), (snap) => {
+          if (snap.val() === "ended") cleanupCall(true);
         });
       } catch (err) {
         alert("Microphone අවසරය ලබා ගැනීමට නොහැක: " + err.message);
-        resetCallState();
+        cleanupCall(false);
       }
     };
 
@@ -175,12 +241,12 @@
       if (incomingCallId) {
         try { await update(ref(db, `voice_calls/${incomingCallId}`), { status: "rejected" }); } catch (_) {}
       }
-      resetCallState();
+      cleanupCall(false);
     };
 
     window.hangupReceiverCall = async function () {
-      const id = incomingCallId;
-      resetCallState();
+      const id = activeCallId || incomingCallId;
+      cleanupCall(true);
       if (id) {
         try { await update(ref(db, `voice_calls/${id}`), { status: "ended" }); } catch (_) {}
       }
@@ -190,7 +256,7 @@
       const data = snap.val();
       if (!data) return;
       const isRecent = (Date.now() - (data.createdAt || 0)) < 60000;
-      if (data.toAppId === MY_APP_ID && data.status === "ringing" && data.offer && isRecent) {
+      if (data.toAppId === MY_APP_ID && data.status === "ringing" && data.offer && isRecent && !activeCallId) {
         incomingCallId = snap.key;
         incomingCallData = data;
         document.getElementById("incomingText").textContent =
@@ -229,7 +295,7 @@
         <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
         <span id="activeCallLabel">සජීවී Call ක්‍රියාත්මකයි</span>
       </div>
-      <div class="flex items-center gap-2">
+      <div id="activeCallControls" class="flex items-center gap-2">
         <button id="muteBtn" type="button" onclick="toggleMute()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
           Mute
         </button>
@@ -268,6 +334,7 @@
             <th class="py-3 px-3">රාජකාරි ස්ථානය</th>
             <th class="py-3 px-3">වාහන අංකය</th>
             <th class="py-3 px-3">වාහන වර්ගය</th>
+            <th class="py-3 px-3 text-center">Call</th>
           </tr>
         </thead>
         <tbody id="viewTableBody" class="divide-y divide-slate-100"></tbody>
@@ -352,6 +419,9 @@
           <td class="py-3 px-3">${esc(v.dutyStation)}</td>
           <td class="py-3 px-3 font-mono font-bold">${hi(v.vehicleNo, rawQ)}</td>
           <td class="py-3 px-3">${esc(v.vehicleType)}</td>
+          <td class="py-3 px-3 text-center whitespace-nowrap">
+            <button type="button" onclick="callEntryApp('${esc(v.id)}', '${esc(v.vehicleNo)}')" class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-bold text-xs cursor-pointer">Call</button>
+          </td>
         </tr>
       `).join("");
     };
