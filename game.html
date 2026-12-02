@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool — Parallel Dock, Turn Fix, Dialog Reload & Backup</title>
+  <title>Carrom Pool — Centered Dock, 1.5s Hold Aim, Reload Tab, Levels & Resume</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -123,6 +123,7 @@
           phone,
           name: name.trim() || `Player ${phone.slice(-4)}`,
           passwordHash: pwHash,
+          level: 1,
           coins: 0,
           wonCoins: 0,
           wins: 0,
@@ -142,7 +143,7 @@
           type: "REGISTER_BONUS",
           coins: 0,
           amountLkr: 0,
-          note: "Account created (Auto Player ID assigned)"
+          note: "Account created (Level 1, Auto Player ID assigned)"
         });
         return playerObj;
       },
@@ -161,12 +162,15 @@
         const p = playerSnap.val();
         const pwHash = await hashPassword(password);
         if (p.passwordHash !== pwHash) throw new Error("Password වැරදියි.");
-        return p;
+        return { ...p, level: Number(p.level) || 1 };
       },
 
       listenPlayer(playerId, cb) {
         return onValue(ref(db, `carrom_players/${playerId}`), (snap) => {
-          if (snap.exists()) cb(snap.val());
+          if (snap.exists()) {
+            const d = snap.val();
+            cb({ ...d, level: Number(d.level) || 1 });
+          }
         });
       },
 
@@ -180,7 +184,6 @@
         });
       },
 
-      // Dialog-only Reload using wonCoins (100 to 1000 coins @ Rs. 0.50 per coin) + Backup message
       async submitDialogReload({ player, dialogNumberRaw, connectionType, coinsToUse }) {
         const dialogNumber = normalizePhone(dialogNumberRaw);
         if (!/^07[01245678]\d{7}$/.test(dialogNumber) && !/^947[01245678]\d{7}$/.test(dialogNumber)) {
@@ -230,6 +233,7 @@
           "CARROM DIALOG RELOAD BACKUP",
           `Req ID: ${reqRef.key}`,
           `Player: ${player.name} (${player.playerId})`,
+          `Level: ${player.level || 1}`,
           `Provider: Dialog (${connectionType})`,
           `Number: ${dialogNumber}`,
           `Coins Used (Won): ${coins}`,
@@ -243,6 +247,7 @@
           playerId: player.playerId,
           playerName: player.name,
           playerPhone: player.phone,
+          level: Number(player.level) || 1,
           provider: "Dialog",
           connectionType,
           dialogNumber,
@@ -273,15 +278,18 @@
         return { payload, backupMessage };
       },
 
+      // Equal-level room creation & matchmaking
       async createRoom({ hostPlayer, mode, stakePerPlayer }) {
         const maxPlayers = mode === "4P" ? 4 : 2;
         const stake = Math.max(1, Number(stakePerPlayer) || 10);
+        const hostLevel = Number(hostPlayer.level) || 1;
         const roomCode = `CRM-${Math.floor(1000 + Math.random() * 9000)}`;
 
         const roomData = {
           roomCode,
           mode,
           maxPlayers,
+          targetLevel: hostLevel,
           stakePerPlayer: stake,
           status: "waiting",
           hostId: hostPlayer.playerId,
@@ -292,6 +300,7 @@
               playerId: hostPlayer.playerId,
               name: hostPlayer.name,
               phone: hostPlayer.phone,
+              level: hostLevel,
               staked: false
             }
           },
@@ -315,6 +324,12 @@
         const room = snap.val();
         if (room.status === "finished") throw new Error("මෙම Room එක අවසන් වී ඇත.");
 
+        const myLevel = Number(player.level) || 1;
+        const reqLevel = Number(room.targetLevel) || 1;
+        if (myLevel !== reqLevel) {
+          throw new Error(`මෙම Room එක Level ${reqLevel} players සඳහා පමණි (ඔබේ Level: ${myLevel}).`);
+        }
+
         const playersObj = room.players || {};
         const existingSeat = Object.keys(playersObj).find(k => playersObj[k].playerId === player.playerId);
         if (existingSeat !== undefined) return roomCode;
@@ -337,9 +352,31 @@
           playerId: player.playerId,
           name: player.name,
           phone: player.phone,
+          level: myLevel,
           staked: false
         });
         return roomCode;
+      },
+
+      async findOrCreateEqualLevelMatch({ player, mode, stakePerPlayer }) {
+        const myLevel = Number(player.level) || 1;
+        const stake = Math.max(1, Number(stakePerPlayer) || 10);
+        const roomsSnap = await get(ref(db, "carrom_rooms"));
+        if (roomsSnap.exists()) {
+          const allRooms = Object.values(roomsSnap.val());
+          const matchable = allRooms.find(r =>
+            r.status === "waiting" &&
+            r.mode === mode &&
+            Number(r.targetLevel || 1) === myLevel &&
+            Number(r.stakePerPlayer) === stake &&
+            Object.keys(r.players || {}).length < r.maxPlayers &&
+            !Object.values(r.players || {}).some(p => p.playerId === player.playerId)
+          );
+          if (matchable) {
+            return await window.carromBackend.joinRoom(matchable.roomCode, player);
+          }
+        }
+        return await window.carromBackend.createRoom({ hostPlayer: player, mode, stakePerPlayer: stake });
       },
 
       async lockStakeAndMaybeStart(roomCode, playerId, initialBoardFactory) {
@@ -378,7 +415,7 @@
             type: "MATCH_STAKE",
             coins: -stake,
             amountLkr: stake * COIN_PRICE_LKR,
-            note: `Room ${roomCode} (${room.mode}) stake locked`,
+            note: `Room ${roomCode} (Lv.${room.targetLevel || 1}) stake locked`,
             matchId: roomCode
           });
         }
@@ -437,8 +474,10 @@
         for (const w of winners) {
           await runTransaction(ref(db, `carrom_players/${w.playerId}`), (curr) => {
             if (!curr) return curr;
+            const prevLevel = Number(curr.level) || 1;
             return {
               ...curr,
+              level: prevLevel + 1,
               coins: (Number(curr.coins) || 0) + perWinnerCoins,
               wonCoins: (Number(curr.wonCoins) || 0) + perWinnerCoins,
               wins: (Number(curr.wins) || 0) + 1,
@@ -452,7 +491,7 @@
             type: "MATCH_WIN",
             coins: perWinnerCoins,
             amountLkr: perWinnerCoins * COIN_PRICE_LKR,
-            note: `Won ${roomCode} (80% of ${totalPoolCoins}; Fee ${appFeeCoins} = Rs.${appFeeLkr})`,
+            note: `Won ${roomCode} (+1 Level, 80% of ${totalPoolCoins}; Fee ${appFeeCoins} = Rs.${appFeeLkr})`,
             matchId: roomCode
           });
         }
@@ -480,7 +519,7 @@
           perWinnerCoins,
           appFeeCoins,
           appFeeLkr,
-          winners: winners.map(x => ({ playerId: x.playerId, name: x.name, team: x.team, coinsWon: perWinnerCoins })),
+          winners: winners.map(x => ({ playerId: x.playerId, name: x.name, team: x.team, coinsWon: perWinnerCoins, newLevel: (Number(x.level) || 1) + 1 })),
           losers: losers.map(x => ({ playerId: x.playerId, name: x.name, team: x.team, coinsLost: stakePerPlayer })),
           finishedAt: Date.now()
         };
@@ -501,7 +540,7 @@
   <header class="w-full max-w-xl mx-auto flex items-center justify-between gap-2 pt-0.5">
     <div id="p1HudCard" class="flex items-center gap-2 bg-black/35 border-2 border-amber-400/90 rounded-2xl p-1.5 pr-3 min-w-0">
       <div class="relative">
-        <span class="absolute -top-2 -left-1.5 z-10 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">26</span>
+        <span id="p1LevelBadge" class="absolute -top-2 -left-1.5 z-10 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">Lv.1</span>
         <div id="p1Avatar" class="w-11 h-11 rounded-xl bg-amber-900/80 border border-amber-300/60 flex items-center justify-center font-extrabold text-base text-amber-200">P1</div>
       </div>
       <div class="min-w-0">
@@ -528,7 +567,7 @@
         </div>
       </div>
       <div class="relative">
-        <span class="absolute -top-2 -right-1.5 z-10 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">23</span>
+        <span id="p2LevelBadge" class="absolute -top-2 -right-1.5 z-10 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">Lv.1</span>
         <div id="p2Avatar" class="w-11 h-11 rounded-xl bg-slate-900/80 border border-white/30 flex items-center justify-center font-extrabold text-base text-slate-200">P2</div>
       </div>
     </div>
@@ -536,11 +575,11 @@
 
   <div id="chatToast" class="hidden max-w-md mx-auto mt-1 px-3.5 py-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg text-center"></div>
 
-  <!-- BOARD + EXACT PARALLEL DOCK -->
+  <!-- BOARD + CENTERED PARALLEL DOCK -->
   <main id="boardStage" class="flex-1 flex flex-col items-center justify-center gap-3 my-1 relative w-full">
     <canvas id="carromCanvas" width="720" height="720"></canvas>
 
-    <!-- Dock bar aligned strictly parallel to board baseline end-dots -->
+    <!-- Dock bar centered directly beneath board baseline span -->
     <div id="strikerDockTrack" class="dock-track relative h-12 rounded-full border-2 border-amber-900 flex items-center" style="position: relative; left: 0px; width: 220px;">
       <div id="dockKnob" class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm shadow-lg cursor-grab active:cursor-grabbing border-2 border-white" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 30% 30%, #e0f2fe, #38bdf8 55%, #0284c7 100%); color: #082f49;">
         ★
@@ -552,7 +591,7 @@
       <div class="trophy-pop bg-slate-950/90 border-2 border-amber-400 rounded-3xl px-6 py-5 text-center shadow-2xl">
         <div class="text-6xl leading-none mb-2">🏆</div>
         <div id="trophyWinnerTitle" class="text-base font-extrabold text-amber-300">Winner!</div>
-        <div id="trophyCoinsLabel" class="text-xs font-bold text-emerald-300 mt-1">+Coins</div>
+        <div id="trophyCoinsLabel" class="text-xs font-bold text-emerald-300 mt-1">+Coins & +Level</div>
       </div>
     </div>
   </main>
@@ -563,9 +602,10 @@
     </button>
 
     <div id="liveStatusPill" class="px-3 py-1.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-bold text-amber-200 text-center truncate max-w-[55vw]">
-      Disk එක Hold කර Slide / Aim කරන්න
+      Slide කර 1.5s Hold කර Aim කරන්න
     </div>
 
+    <!-- Right menu button (☰) opens Account, Reload, Room, Rules -->
     <button type="button" onclick="openModal('account')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
       ☰
     </button>
@@ -574,15 +614,17 @@
   <!-- Modals -->
   <div id="mainModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
     <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xl text-xs">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 gap-1">
         <div class="flex gap-1.5 flex-wrap">
-          <button id="mTabAccount" type="button" onclick="switchModalTab('account')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold cursor-pointer">Account & Reload</button>
-          <button id="mTabRoom" type="button" onclick="switchModalTab('room')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer">2P / 4P Room</button>
-          <button id="mTabRules" type="button" onclick="switchModalTab('rules')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer">Rules & Log</button>
+          <button id="mTabAccount" type="button" onclick="switchModalTab('account')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold cursor-pointer">Account</button>
+          <button id="mTabReload" type="button" onclick="switchModalTab('reload')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-amber-300 font-extrabold cursor-pointer">Reload</button>
+          <button id="mTabRoom" type="button" onclick="switchModalTab('room')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer">2P / 4P</button>
+          <button id="mTabRules" type="button" onclick="switchModalTab('rules')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer">Rules</button>
         </div>
         <button type="button" onclick="closeModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer">✕</button>
       </div>
 
+      <!-- ACCOUNT TAB -->
       <div id="paneAccount" class="space-y-3">
         <div id="authBox" class="space-y-3">
           <div class="flex gap-2 bg-slate-800 p-1 rounded-xl">
@@ -610,63 +652,12 @@
           <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-3 space-y-1.5">
             <div class="flex justify-between"><span class="text-slate-400">Player ID:</span><span id="profId" class="font-mono font-extrabold text-sky-400">-</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Name / Phone:</span><span id="profNamePhone" class="font-bold text-white">-</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Board Level & Aim:</span><span id="profLevelAim" class="font-extrabold text-purple-300">Lv.1 (Aim 1.0x)</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Available Coins:</span><span id="profCoins" class="font-extrabold text-amber-400">0</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Won Coins (Reload Pool):</span><span id="profWonCoins" class="font-extrabold text-emerald-400">0</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Won Coins (Reload):</span><span id="profWonCoins" class="font-extrabold text-emerald-400">0</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Win / Loss:</span><span id="profWL" class="font-bold text-slate-200">0W / 0L</span></div>
             <button type="button" onclick="logoutPlayer()" class="mt-2 w-full py-2 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">Logout</button>
           </div>
-
-          <!-- DIALOG RELOAD FROM WON COINS (100 - 1000 @ Rs. 0.50) + BACKUP MESSAGE -->
-          <form onsubmit="handleDialogReloadSubmit(event)" class="bg-slate-800/80 border border-amber-500/40 rounded-xl p-3 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="font-extrabold text-amber-300">Dialog Reload (දිනපු Coins පමණයි)</span>
-              <span class="text-[10px] font-bold text-emerald-300">1 Coin = රු. 0.50 · 100–1000</span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-slate-300 font-bold mb-1">Network</label>
-                <input type="text" readonly value="Dialog" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-amber-300 font-extrabold" />
-              </div>
-              <div>
-                <label class="block text-slate-300 font-bold mb-1">Connection Type</label>
-                <select id="dialogConnType" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
-                  <option value="Prepaid">Prepaid</option>
-                  <option value="Postpaid">Postpaid</option>
-                  <option value="Data / Broadband">Data / Broadband</option>
-                  <option value="Dialog HBB">Dialog HBB</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-slate-300 font-bold mb-1">Dialog Number</label>
-                <input id="dialogNumberInput" type="tel" required placeholder="0771234567" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white" />
-              </div>
-              <div>
-                <label class="block text-slate-300 font-bold mb-1">Won Coins (100–1000)</label>
-                <input id="dialogCoinsInput" type="number" min="100" max="1000" step="1" value="100" oninput="updateReloadPreview()" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold" />
-              </div>
-            </div>
-
-            <div id="reloadPreviewText" class="text-[11px] font-bold text-sky-300">
-              Reload Value: රු. 50.00 (100 Coins × රු. 0.50)
-            </div>
-
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold cursor-pointer">
-              Dialog Reload & Backup Msg සාදන්න
-            </button>
-
-            <div id="reloadBackupBox" class="hidden bg-slate-950 border border-emerald-500/50 rounded-xl p-2.5 space-y-2">
-              <div class="text-[10px] font-extrabold text-emerald-400">Backup Message (Firebase + Copy/SMS/WhatsApp)</div>
-              <textarea id="reloadBackupText" rows="3" readonly class="w-full p-2 rounded-lg bg-slate-900 text-slate-200 text-[10px] font-mono border border-slate-800"></textarea>
-              <div class="flex gap-2">
-                <button type="button" onclick="copyReloadBackup()" class="flex-1 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-extrabold cursor-pointer">Copy Msg</button>
-                <button type="button" onclick="shareReloadBackupSms()" class="flex-1 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold cursor-pointer">SMS / Share</button>
-              </div>
-            </div>
-          </form>
 
           <div>
             <div class="font-bold text-amber-300 mb-1">Coin ගනුදෙනු ඉතිහාසය</div>
@@ -682,6 +673,64 @@
         </div>
       </div>
 
+      <!-- RELOAD TAB (DIALOG ONLY, WON COINS 100-1000 @ RS. 0.50 + BACKUP MSG) -->
+      <div id="paneReload" class="hidden space-y-3">
+        <form onsubmit="handleDialogReloadSubmit(event)" class="bg-slate-800/80 border border-amber-500/40 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-amber-300">Dialog Reload (දිනපු Coins පමණයි)</span>
+            <span class="text-[10px] font-bold text-emerald-300">1 Coin = රු. 0.50 · 100–1000</span>
+          </div>
+          <div id="reloadWonPoolInfo" class="text-[11px] font-bold text-emerald-300">
+            ඔබ සතු Won Coins: 0
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Network</label>
+              <input type="text" readonly value="Dialog" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-amber-300 font-extrabold" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Connection Type</label>
+              <select id="dialogConnType" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold">
+                <option value="Prepaid">Prepaid</option>
+                <option value="Postpaid">Postpaid</option>
+                <option value="Data / Broadband">Data / Broadband</option>
+                <option value="Dialog HBB">Dialog HBB</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Dialog Number</label>
+              <input id="dialogNumberInput" type="tel" required placeholder="0771234567" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-300 font-bold mb-1">Won Coins (100–1000)</label>
+              <input id="dialogCoinsInput" type="number" min="100" max="1000" step="1" value="100" oninput="updateReloadPreview()" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold" />
+            </div>
+          </div>
+
+          <div id="reloadPreviewText" class="text-[11px] font-bold text-sky-300">
+            Reload Value: රු. 50.00 (100 Coins × රු. 0.50)
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold cursor-pointer">
+            Dialog Reload & Backup Msg යවන්න
+          </button>
+
+          <div id="reloadBackupBox" class="hidden bg-slate-950 border border-emerald-500/50 rounded-xl p-2.5 space-y-2">
+            <div class="text-[10px] font-extrabold text-emerald-400">Backup Message (Firebase + Copy / SMS)</div>
+            <textarea id="reloadBackupText" rows="3" readonly class="w-full p-2 rounded-lg bg-slate-900 text-slate-200 text-[10px] font-mono border border-slate-800"></textarea>
+            <div class="flex gap-2">
+              <button type="button" onclick="copyReloadBackup()" class="flex-1 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-extrabold cursor-pointer">Copy Msg</button>
+              <button type="button" onclick="shareReloadBackupSms()" class="flex-1 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold cursor-pointer">Send SMS Backup</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- ROOM & EQUAL-LEVEL MATCHMAKING TAB -->
       <div id="paneRoom" class="hidden space-y-3">
         <div class="grid grid-cols-2 gap-2.5">
           <div>
@@ -700,7 +749,11 @@
             </select>
           </div>
         </div>
-        <button type="button" onclick="handleCreateRoom()" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold cursor-pointer">Create Room</button>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="handleCreateRoom()" class="py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold cursor-pointer">Create Room</button>
+          <button type="button" onclick="handleEqualLevelMatch()" class="py-2.5 rounded-xl bg-purple-500 text-white font-extrabold cursor-pointer">Same-Level Match</button>
+        </div>
 
         <div class="flex gap-2 pt-2 border-t border-slate-800">
           <input id="joinRoomCodeInput" type="text" placeholder="Room Code (CRM-1234)" class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white uppercase font-mono font-bold" />
@@ -720,16 +773,17 @@
         </div>
       </div>
 
+      <!-- RULES TAB -->
       <div id="paneRules" class="hidden space-y-3">
         <div id="matchResultBox" class="hidden bg-emerald-950/90 border border-emerald-500 rounded-xl p-3 space-y-1 text-white">
           <div class="font-extrabold text-amber-300 text-sm">තරඟ ප්‍රතිඵලය</div>
           <div id="resultDetails"></div>
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
-          <div class="font-extrabold text-amber-300">පාලනය & Reload නීති</div>
-          <p>• <b>Live vs Solo View:</b> Live තරඟයකදී board එක rotate නොවන අතර, තනියෙන් ගහන විට වාරය අනුව rotate වේ.</p>
-          <p>• <b>Parallel Dock:</b> පහළ dock bar එක board baseline dots දෙකට සමාන්තරව පිහිටා ඇත; knob disk එක පමණක් slide/aim කරන්න.</p>
-          <p>• <b>Dialog Reload:</b> දිනපු coins (100–1000) වලින් පමණක් Dialog reload කළ හැක (1 Coin = රු. 0.50) සහ backup msg සෑදේ.</p>
+          <div class="font-extrabold text-amber-300">පාලනය, Levels & Resume නීති</div>
+          <p>• <b>1.5s Hold Aim:</b> Knob එක hold කරගෙන තත්පර 1.5ක් සිටින විට aim line පෙන්වයි; slide කරද්දී aim එක එන්නේ නැත.</p>
+          <p>• <b>Level Up & Aim Boost:</b> Level 1 සිට ඉහළට යන විට aim length වැඩි වන අතර සමාන level players පමණක් set වේ.</p>
+          <p>• <b>Signal / Refresh Resume:</b> Signal නැති වුණත් refresh කළත් නැවතුණ තැනින්ම resume වේ (coins/progress අපතේ නොයයි).</p>
         </div>
       </div>
     </div>
@@ -750,6 +804,8 @@
   </div>
 
   <script>
+    const HOLD_TO_AIM_MS = 1500; // 1.5 seconds hold before aim appears
+
     let authMode = "login";
     let currentPlayer = null;
     let currentRoomCode = null;
@@ -776,13 +832,16 @@
       switchModalTab("rules");
     }
     function switchModalTab(tab) {
-      ["account", "room", "rules"].forEach(t => {
-        document.getElementById("pane" + t[0].toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
-        const btn = document.getElementById("mTab" + t[0].toUpperCase() + t.slice(1));
-        btn.className = (t === tab)
-          ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold cursor-pointer"
-          : "px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer";
+      const map = { account: "paneAccount", reload: "paneReload", room: "paneRoom", rules: "paneRules" };
+      const btnMap = { account: "mTabAccount", reload: "mTabReload", room: "mTabRoom", rules: "mTabRules" };
+      Object.entries(map).forEach(([k, paneId]) => {
+        document.getElementById(paneId).classList.toggle("hidden", k !== tab);
+        const b = document.getElementById(btnMap[k]);
+        b.className = (k === tab)
+          ? "px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold cursor-pointer"
+          : "px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer";
       });
+      if (tab === "reload") updateReloadPreview();
     }
     function openModalChat() {
       document.getElementById("chatModal").classList.remove("hidden");
@@ -831,7 +890,7 @@
         let p;
         if (authMode === "register") {
           p = await window.carromBackend.registerPlayer(phone, pw, name);
-          alert(`Register සාර්ථකයි! Auto Player ID: ${p.playerId}`);
+          alert(`Register සාර්ථකයි! Level 1 · Auto Player ID: ${p.playerId}`);
         } else {
           p = await window.carromBackend.loginPlayer(phone, pw);
         }
@@ -843,20 +902,21 @@
     }
 
     function activatePlayerSession(player) {
-      currentPlayer = player;
-      localStorage.setItem("carrom_session_pid", player.playerId);
+      currentPlayer = { ...player, level: Number(player.level) || 1 };
+      localStorage.setItem("carrom_session_pid", currentPlayer.playerId);
       document.getElementById("authBox").classList.add("hidden");
       document.getElementById("profileBox").classList.remove("hidden");
 
       if (typeof unsubPlayer === "function") unsubPlayer();
       if (typeof unsubTx === "function") unsubTx();
 
-      unsubPlayer = window.carromBackend.listenPlayer(player.playerId, (fresh) => {
+      unsubPlayer = window.carromBackend.listenPlayer(currentPlayer.playerId, (fresh) => {
         currentPlayer = fresh;
         renderWalletHud();
+        renderPlayerHudCards();
       });
 
-      unsubTx = window.carromBackend.listenPlayerTransactions(player.playerId, (list) => {
+      unsubTx = window.carromBackend.listenPlayerTransactions(currentPlayer.playerId, (list) => {
         const tbody = document.getElementById("txHistoryBody");
         if (!list.length) {
           tbody.innerHTML = `<tr><td colspan="4" class="py-2 px-2 text-center text-slate-500">ගනුදෙනු නොමැත</td></tr>`;
@@ -877,6 +937,7 @@
       });
 
       renderWalletHud();
+      renderPlayerHudCards();
     }
 
     function logoutPlayer() {
@@ -901,19 +962,29 @@
       return Math.max(Number(p.wonCoins) || 0, Number(p.totalWonCoins) || 0);
     }
 
+    function getAimBoostMultiplier(level) {
+      const lv = Math.max(1, Number(level) || 1);
+      return Math.min(2.2, 1.0 + (lv - 1) * 0.15);
+    }
+
     function renderWalletHud() {
+      const wonCoins = getAvailableWonCoins(currentPlayer);
+      const wonInfo = document.getElementById("reloadWonPoolInfo");
+      if (wonInfo) wonInfo.textContent = `ඔබ සතු Won Coins: ${wonCoins} (රු. ${(wonCoins * 0.5).toFixed(2)})`;
+
       if (!currentPlayer) {
         document.getElementById("centerRoomTag").textContent = "LOGIN / ROOM";
         return;
       }
       const coins = Number(currentPlayer.coins) || 0;
-      const wonCoins = getAvailableWonCoins(currentPlayer);
+      const lv = Number(currentPlayer.level) || 1;
       document.getElementById("profId").textContent = currentPlayer.playerId;
       document.getElementById("profNamePhone").textContent = `${currentPlayer.name} · ${currentPlayer.phone}`;
+      document.getElementById("profLevelAim").textContent = `Lv.${lv} (Aim ${getAimBoostMultiplier(lv).toFixed(2)}x)`;
       document.getElementById("profCoins").textContent = `${coins} Coins`;
       document.getElementById("profWonCoins").textContent = `${wonCoins} Coins (රු. ${(wonCoins * 0.5).toFixed(2)})`;
       document.getElementById("profWL").textContent = `${currentPlayer.wins || 0}W / ${currentPlayer.losses || 0}L`;
-      document.getElementById("centerRoomTag").textContent = `${coins} COINS`;
+      document.getElementById("centerRoomTag").textContent = `LV.${lv} · ${coins}C`;
       updateReloadPreview();
     }
 
@@ -930,6 +1001,7 @@
       e.preventDefault();
       if (!currentPlayer) {
         alert("මුලින්ම Login වන්න.");
+        switchModalTab("account");
         return;
       }
       const dialogNumberRaw = document.getElementById("dialogNumberInput").value;
@@ -945,7 +1017,7 @@
         });
         document.getElementById("reloadBackupBox").classList.remove("hidden");
         document.getElementById("reloadBackupText").value = backupMessage;
-        alert(`Dialog Reload Request සාර්ථකයි! රු. ${payload.reloadAmountLkr.toFixed(2)} (${payload.coinsUsed} Coins) & Backup Msg සැකසුණා.`);
+        alert(`Dialog Reload සාර්ථකයි! රු. ${payload.reloadAmountLkr.toFixed(2)} (${payload.coinsUsed} Coins) & Backup Msg සැකසුණා.`);
       } catch (err) {
         alert(err.message);
       }
@@ -961,8 +1033,7 @@
     function shareReloadBackupSms() {
       const ta = document.getElementById("reloadBackupText");
       if (!ta || !ta.value) return;
-      const encoded = encodeURIComponent(ta.value);
-      window.open(`sms:?body=${encoded}`, "_blank");
+      window.open(`sms:?body=${encodeURIComponent(ta.value)}`, "_blank");
     }
 
     async function handleCreateRoom() {
@@ -976,6 +1047,23 @@
       try {
         const code = await window.carromBackend.createRoom({ hostPlayer: currentPlayer, mode, stakePerPlayer });
         attachRoomListener(code);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function handleEqualLevelMatch() {
+      if (!currentPlayer) {
+        alert("මුලින්ම Login වන්න.");
+        switchModalTab("account");
+        return;
+      }
+      const mode = document.getElementById("roomModeSelect").value;
+      const stakePerPlayer = Number(document.getElementById("roomStakeSelect").value);
+      try {
+        const code = await window.carromBackend.findOrCreateEqualLevelMatch({ player: currentPlayer, mode, stakePerPlayer });
+        attachRoomListener(code);
+        showToast(`Level ${currentPlayer.level || 1} Match Room: ${code}`);
       } catch (err) {
         alert(err.message);
       }
@@ -998,6 +1086,7 @@
 
     function attachRoomListener(code) {
       currentRoomCode = code;
+      localStorage.setItem("carrom_active_room", code);
       lastSyncedStateStamp = null;
       lastProcessedShotId = null;
       shownResultStamp = null;
@@ -1034,15 +1123,17 @@
 
         if (room.status === "finished" && room.result && room.result.finishedAt !== shownResultStamp) {
           shownResultStamp = room.result.finishedAt;
+          localStorage.removeItem("carrom_resume_state");
           triggerWinTrophyAndCoins(room.result);
         }
       });
     }
 
     function renderRoomCard(room) {
+      const tLv = Number(room.targetLevel) || 1;
       document.getElementById("roomCodeBadge").textContent = room.roomCode;
       document.getElementById("roomMetaBadge").textContent =
-        `${room.mode} · ${room.stakePerPlayer} Coins · ${room.status.toUpperCase()}`;
+        `${room.mode} · Lv.${tLv} · ${room.stakePerPlayer}C · ${room.status.toUpperCase()}`;
 
       const seatsObj = room.players || {};
       let html = "";
@@ -1052,13 +1143,13 @@
         if (p) {
           html += `
             <div class="rounded-lg p-2 bg-slate-900 border ${p.staked ? "border-emerald-500" : "border-slate-700"}">
-              <div class="font-bold text-amber-300">S${i + 1} ${teamLabel} · ${p.staked ? "✓" : "..."}</div>
+              <div class="font-bold text-amber-300">S${i + 1} ${teamLabel} · Lv.${p.level || 1} ${p.staked ? "✓" : "..."}</div>
               <div class="font-bold text-white truncate">${p.name}</div>
               <div class="font-mono text-[10px] text-sky-400">${p.playerId}</div>
             </div>
           `;
         } else {
-          html += `<div class="rounded-lg p-2 bg-slate-900/40 border border-dashed border-slate-700 text-slate-500">S${i + 1} (${teamLabel}) Waiting...</div>`;
+          html += `<div class="rounded-lg p-2 bg-slate-900/40 border border-dashed border-slate-700 text-slate-500">S${i + 1} (${teamLabel} · Lv.${tLv}) Waiting...</div>`;
         }
       }
       document.getElementById("seatsGrid").innerHTML = html;
@@ -1076,7 +1167,7 @@
       const count = Object.keys(seatsObj).length;
       document.getElementById("roomStatusHint").textContent =
         count < room.maxPlayers
-          ? `Joined ${count}/${room.maxPlayers}. තව ${room.maxPlayers - count} කෙනෙක් අවශ්‍යයි.`
+          ? `Level ${tLv} Room: Joined ${count}/${room.maxPlayers}. තව ${room.maxPlayers - count} කෙනෙක් අවශ්‍යයි.`
           : "සැමදෙනාම Stake lock කළ විට Board එක live ආරම්භ වේ.";
     }
 
@@ -1092,9 +1183,9 @@
 
     function triggerWinTrophyAndCoins(res) {
       const overlay = document.getElementById("winTrophyOverlay");
-      const winNames = (res.winners || []).map(w => w.name).join(" & ") || `Team ${res.winningTeam}`;
+      const winNames = (res.winners || []).map(w => `${w.name} (Lv.${w.newLevel || ""})`).join(" & ") || `Team ${res.winningTeam}`;
       document.getElementById("trophyWinnerTitle").textContent = `🏆 ${winNames} ජයග්‍රහණය කළා!`;
-      document.getElementById("trophyCoinsLabel").textContent = `+${res.perWinnerCoins} Coins දිනූ පැත්තට යයි`;
+      document.getElementById("trophyCoinsLabel").textContent = `+${res.perWinnerCoins} Coins & +1 Level`;
       overlay.classList.remove("hidden");
 
       const targetCard = document.getElementById(res.winningTeam === "A" ? "p1HudCard" : "p2HudCard");
@@ -1123,7 +1214,7 @@
         <p><b>Winner (Team ${res.winningTeam}):</b> ${winNames}</p>
         <p><b>Loser:</b> ${loseNames}</p>
         <p><b>Reason:</b> ${res.winReason}</p>
-        <p class="text-emerald-300 font-bold">Winner Share (80%): ${res.perWinnerCoins} Coins / player</p>
+        <p class="text-emerald-300 font-bold">Winner Share (80%): ${res.perWinnerCoins} Coins / player (+1 Level)</p>
         <p class="text-rose-300 font-bold">App Fee (20%): ${res.appFeeCoins} Coins (රු. ${res.appFeeLkr})</p>
       `;
 
@@ -1133,7 +1224,7 @@
       }, 2100);
     }
 
-    // ==================== BOARD, VIEW ROTATION & PARALLEL DOCK ====================
+    // ==================== BOARD, EXACT CENTERING, RESUME & 1.5s HOLD AIM ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -1254,14 +1345,42 @@
     let sim = createInitialGameState({ mode: "2P" });
     let currentViewRot = 0;
 
+    function saveResumeCheckpoint() {
+      try {
+        localStorage.setItem("carrom_resume_state", JSON.stringify({
+          roomCode: currentRoomCode,
+          sim: { ...sim, phase: sim.phase === "simulating" ? "aim" : sim.phase }
+        }));
+      } catch (_) {}
+    }
+
+    function restoreResumeCheckpointIfAny() {
+      try {
+        const raw = localStorage.getItem("carrom_resume_state");
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.sim && Array.isArray(parsed.sim.pieces)) {
+          sim = {
+            ...parsed.sim,
+            phase: "aim",
+            striker: { ...(parsed.sim.striker || {}), vx: 0, vy: 0, r: STRIKER_R }
+          };
+          placeStrikerSafe(sim.turnSeat ?? 0, sim.mode || "2P", sim.strikerT ?? 0.5);
+          if (parsed.roomCode) {
+            currentRoomCode = parsed.roomCode;
+          }
+        }
+      } catch (_) {}
+    }
+
+    restoreResumeCheckpointIfAny();
+
     function getMySeatNumber() {
       if (!currentRoom || !currentPlayer) return null;
       const found = Object.entries(currentRoom.players || {}).find(([, p]) => p.playerId === currentPlayer.playerId);
       return found ? Number(found[0]) : null;
     }
 
-    // In LIVE match: keep each player's own seat facing bottom (no board rotation).
-    // In SOLO (non-live): rotate board to active turnSeat.
     function computeTargetViewRotation() {
       const isLiveMatch = Boolean(currentRoom && currentRoom.status === "playing");
       if (isLiveMatch) {
@@ -1303,7 +1422,7 @@
       };
     }
 
-    // Pixel-accurate parallel alignment with the board's bottom baseline end-dots
+    // Centered strictly under the board's bottom baseline span
     function layoutParallelDock() {
       const dockTrack = document.getElementById("strikerDockTrack");
       const stage = document.getElementById("boardStage");
@@ -1318,20 +1437,22 @@
       const spanScreenW = Math.max(80, maxX - minX);
       const pad = 32;
       const trackW = spanScreenW + pad;
-      const trackCenterX = (minX + maxX) / 2;
 
+      // Exact board horizontal center
+      const boardCenterX = rect.left + rect.width / 2;
       const stageRect = stage.getBoundingClientRect();
-      const relLeft = trackCenterX - trackW / 2 - stageRect.left;
+      const relLeft = (boardCenterX - trackW / 2) - stageRect.left;
 
       dockTrack.style.width = `${trackW}px`;
       dockTrack.style.left = `${relLeft}px`;
       dockTrack.style.marginLeft = "0px";
 
-      updateDockKnobVisual(false);
+      updateDockKnobVisual(dockControl?.mode === "aiming");
     }
 
     function getParallelKnobCenterInTrack() {
       const dockTrack = document.getElementById("strikerDockTrack");
+      const rect = canvas.getBoundingClientRect();
       const trackRect = dockTrack.getBoundingClientRect();
 
       const leftDot = boardLogicalToViewport(PLAY_MIN + BASE_SPAN, PLAY_MAX - BASE_OFFSET, currentViewRot);
@@ -1370,7 +1491,11 @@
 
       const p1Name = p1 ? p1.name : "Player 1";
       const p2Name = p2 ? p2.name : (currentRoom?.mode === "4P" ? "Seat 2" : "Player 2");
+      const p1Lv = p1 ? (Number(p1.level) || 1) : (currentPlayer ? (Number(currentPlayer.level) || 1) : 1);
+      const p2Lv = p2 ? (Number(p2.level) || 1) : 1;
 
+      document.getElementById("p1LevelBadge").textContent = `Lv.${p1Lv}`;
+      document.getElementById("p2LevelBadge").textContent = `Lv.${p2Lv}`;
       document.getElementById("p1Name").textContent = p1Name;
       document.getElementById("p2Name").textContent = p2Name;
       document.getElementById("p1Avatar").textContent = p1Name.slice(0, 2).toUpperCase();
@@ -1400,22 +1525,31 @@
           ? "Coins චලනය වෙමින්..."
           : (!myTurn && currentRoom?.status === "playing")
             ? `${activeLabel} ගේ වාරය — රැඳී සිටින්න`
-            : `${activeLabel} (${isA ? "White" : "Black"}) — Disk Hold & Slide/Aim`;
+            : `${activeLabel} — Slide / 1.5s Hold Aim`;
     }
 
     function applyRemoteGameState(state) {
+      clearDockHoldTimer();
       dockControl = null;
       sim = JSON.parse(JSON.stringify(state));
       placeStrikerSafe(sim.turnSeat ?? 0, sim.mode, sim.strikerT ?? 0.5);
       sim.striker.vx = 0;
       sim.striker.vy = 0;
+      saveResumeCheckpoint();
       layoutParallelDock();
       renderPlayerHudCards();
     }
 
-    // ==================== KNOB-ONLY SLIDE & LOCKED AIM USING currentViewRot ====================
+    // ==================== KNOB-ONLY SLIDE + 1.5s HOLD TO AIM ====================
     let dockControl = null;
     const dockKnob = document.getElementById("dockKnob");
+
+    function clearDockHoldTimer() {
+      if (dockControl?.holdTimer) {
+        clearTimeout(dockControl.holdTimer);
+        dockControl.holdTimer = null;
+      }
+    }
 
     function screenVecToBoardVec(svx, svy) {
       const cos = Math.cos(-currentViewRot);
@@ -1432,51 +1566,63 @@
       return Math.max(1, Math.hypot(rightDot.x - leftDot.x, rightDot.y - leftDot.y));
     }
 
+    function armHoldAimTimer() {
+      clearDockHoldTimer();
+      if (!dockControl || dockControl.mode === "aiming") return;
+      dockControl.holdTimer = setTimeout(() => {
+        if (!dockControl || dockControl.mode === "aiming") return;
+        const pos = getParallelKnobCenterInTrack();
+        dockControl.mode = "aiming";
+        dockControl.lockedX = pos.viewportX;
+        dockControl.lockedY = pos.viewportY;
+        updateDockKnobVisual(true);
+        showToast("Aim Ready! ඇද අතහරින්න 🎯");
+      }, HOLD_TO_AIM_MS);
+    }
+
     function onKnobStart(clientX, clientY) {
       if (!isMyTurnStrict()) return;
       const pos = getParallelKnobCenterInTrack();
       if (Math.hypot(clientX - pos.viewportX, clientY - pos.viewportY) > 38) return;
 
       dockControl = {
-        mode: "sliding",
+        mode: "sliding", // "sliding" | "aiming"
         startX: clientX,
         startY: clientY,
         startT: sim.strikerT ?? 0.5,
         lockedX: pos.viewportX,
         lockedY: pos.viewportY,
         curX: clientX,
-        curY: clientY
+        curY: clientY,
+        holdTimer: null
       };
       updateDockKnobVisual(false);
+      armHoldAimTimer();
     }
 
     function onKnobMove(clientX, clientY) {
       if (!dockControl) return;
       if (!isMyTurnStrict()) {
+        clearDockHoldTimer();
         dockControl = null;
         updateDockKnobVisual(false);
         return;
       }
 
+      const movedDist = Math.hypot(clientX - dockControl.curX, clientY - dockControl.curY);
       dockControl.curX = clientX;
       dockControl.curY = clientY;
 
-      const deltaX = clientX - dockControl.startX;
-      const deltaY = clientY - dockControl.startY;
-
       if (dockControl.mode === "sliding") {
+        // While sliding left/right, reset 1.5s hold timer so aim never pops up mid-slide
+        if (movedDist > 3) {
+          armHoldAimTimer();
+        }
+        const deltaX = clientX - dockControl.startX;
         const spanW = getBaselineSpanScreenWidth();
         const nextT = Math.max(0.0, Math.min(1.0, dockControl.startT + deltaX / spanW));
         placeStrikerSafe(sim.turnSeat, sim.mode, nextT);
         updateDockKnobVisual(false);
-
-        if (Math.abs(deltaY) > 20) {
-          const pos = getParallelKnobCenterInTrack();
-          dockControl.mode = "aiming";
-          dockControl.lockedX = pos.viewportX;
-          dockControl.lockedY = pos.viewportY;
-          updateDockKnobVisual(true);
-        }
       } else if (dockControl.mode === "aiming") {
         const distToLocked = Math.hypot(clientX - dockControl.lockedX, clientY - dockControl.lockedY);
         if (distToLocked < 18) {
@@ -1485,6 +1631,7 @@
           dockControl.startY = clientY;
           dockControl.startT = sim.strikerT ?? 0.5;
           updateDockKnobVisual(false);
+          armHoldAimTimer();
         } else {
           updateDockKnobVisual(true);
         }
@@ -1493,9 +1640,11 @@
 
     async function onKnobEnd() {
       if (!dockControl) return;
+      clearDockHoldTimer();
       const ctrl = dockControl;
       dockControl = null;
       updateDockKnobVisual(false);
+      saveResumeCheckpoint();
 
       if (!isMyTurnStrict()) return;
 
@@ -1546,9 +1695,10 @@
       }
     }, { passive: false });
     window.addEventListener("touchend", () => { if (dockControl) onKnobEnd(); });
-    window.addEventListener("touchcancel", () => { dockControl = null; updateDockKnobVisual(false); });
+    window.addEventListener("touchcancel", () => { clearDockHoldTimer(); dockControl = null; updateDockKnobVisual(false); });
 
     function triggerRemoteShot(cmd) {
+      clearDockHoldTimer();
       dockControl = null;
       updateDockKnobVisual(false);
       sim.strikerT = cmd.strikerT;
@@ -1780,6 +1930,7 @@
       sim.pocketedThisShot = [];
       sim.stateStamp = `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
+      saveResumeCheckpoint();
       layoutParallelDock();
       renderPlayerHudCards();
 
@@ -1795,6 +1946,7 @@
           const res = await window.carromBackend.settleMatchResult(currentRoomCode, currentRoom, winnerTeam, winReason);
           if (res && res.finishedAt !== shownResultStamp) {
             shownResultStamp = res.finishedAt;
+            localStorage.removeItem("carrom_resume_state");
             triggerWinTrophyAndCoins(res);
           }
         }
@@ -1935,13 +2087,16 @@
         ctx.stroke();
       }
 
+      // Level-boosted Aim Line (shown only after 1.5s hold in aiming mode)
       if (dockControl && dockControl.mode === "aiming" && sim.striker.x > 0 && sim.striker.y > 0) {
         const sdx = dockControl.lockedX - dockControl.curX;
         const sdy = dockControl.lockedY - dockControl.curY;
         const pull = Math.hypot(sdx, sdy);
         if (pull >= 18) {
+          const lv = Number(currentPlayer?.level) || 1;
+          const aimBoost = getAimBoostMultiplier(lv);
           const bDir = screenVecToBoardVec(sdx / pull, sdy / pull);
-          const lineLen = Math.min(140, pull) * 1.7 + 40;
+          const lineLen = (Math.min(140, pull) * 1.8 + 50) * aimBoost;
           ctx.save();
           ctx.setLineDash([8, 6]);
           ctx.strokeStyle = "#f97316";
@@ -1956,8 +2111,8 @@
 
       if (sim.striker.x > 0 && sim.striker.y > 0) {
         ctx.fillStyle = "#38bdf8";
-        ctx.strokeStyle = dockControl ? "#facc15" : "#0369a1";
-        ctx.lineWidth = dockControl ? 3.5 : 2.4;
+        ctx.strokeStyle = dockControl?.mode === "aiming" ? "#facc15" : "#0369a1";
+        ctx.lineWidth = dockControl?.mode === "aiming" ? 3.5 : 2.4;
         ctx.beginPath();
         ctx.arc(sim.striker.x, sim.striker.y, sim.striker.r, 0, Math.PI * 2);
         ctx.fill();
@@ -2031,12 +2186,19 @@
         const savedPid = localStorage.getItem("carrom_session_pid");
         if (savedPid) {
           window.carromBackend.listenPlayer(savedPid, (p) => {
-            if (p && !currentPlayer) activatePlayerSession(p);
+            if (p && !currentPlayer) {
+              activatePlayerSession(p);
+              const savedRoom = localStorage.getItem("carrom_active_room");
+              if (savedRoom && !currentRoomCode) {
+                attachRoomListener(savedRoom);
+              }
+            }
           });
         }
       }
     }, 100);
 
+    window.addEventListener("beforeunload", saveResumeCheckpoint);
     window.addEventListener("resize", () => {
       layoutParallelDock();
       const fxCanvas = document.getElementById("flyCoinCanvas");
