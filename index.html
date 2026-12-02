@@ -18,7 +18,7 @@
   </style>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, push, remove, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, set, push, remove, onValue, update, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
@@ -34,6 +34,119 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
     const registryRef = ref(db, "parking_vehicles");
+
+    // App IDs (Phone numbers not used)
+    const MY_APP_ID = "entry_app";
+    const TARGET_APP_ID = "viewer_app";
+
+    const rtcConfig = {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    };
+
+    let pc = null;
+    let localStream = null;
+    let activeCallId = null;
+    let answerUnsub = null;
+    let iceUnsub = null;
+
+    function setCallUI(statusText, calling = false) {
+      const bar = document.getElementById("callStatusBar");
+      const txt = document.getElementById("callStatusText");
+      const hangBtn = document.getElementById("hangupBtn");
+      txt.textContent = statusText;
+      bar.classList.remove("hidden");
+      hangBtn.classList.toggle("hidden", !calling);
+    }
+
+    function hideCallUI() {
+      document.getElementById("callStatusBar").classList.add("hidden");
+      document.getElementById("hangupBtn").classList.add("hidden");
+    }
+
+    window.startVehicleCall = async function (targetRefCode, vehicleLabel) {
+      try {
+        await window.endVoiceCall(false);
+        setCallUI(`${vehicleLabel} (${targetRefCode}) වෙත Call සම්බන්ධ කරමින්...`, true);
+
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        pc = new RTCPeerConnection(rtcConfig);
+
+        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+        pc.ontrack = (event) => {
+          const audioEl = document.getElementById("remoteAudio");
+          audioEl.srcObject = event.streams[0];
+          audioEl.play().catch(() => {});
+          setCallUI(`සජීවී Call ක්‍රියාත්මකයි — ${vehicleLabel}`, true);
+        };
+
+        const callRef = push(ref(db, "voice_calls"));
+        activeCallId = callRef.key;
+
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            push(ref(db, `voice_calls/${activeCallId}/callerCandidates`), event.candidate.toJSON());
+          }
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        await set(callRef, {
+          fromAppId: MY_APP_ID,
+          toAppId: TARGET_APP_ID,
+          targetRefCode,
+          vehicleLabel,
+          status: "ringing",
+          offer: { type: offer.type, sdp: offer.sdp },
+          createdAt: Date.now()
+        });
+
+        answerUnsub = onValue(ref(db, `voice_calls/${activeCallId}`), async (snap) => {
+          const data = snap.val();
+          if (!data || !pc) return;
+          if (data.status === "rejected") {
+            setCallUI("Call එක ප්‍රතික්ෂේප කරන ලදී.", false);
+            await window.endVoiceCall(false);
+          } else if (data.answer && !pc.currentRemoteDescription) {
+            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+          }
+        });
+
+        iceUnsub = onChildAdded(ref(db, `voice_calls/${activeCallId}/calleeCandidates`), async (snap) => {
+          if (!pc) return;
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(snap.val()));
+          } catch (_) {}
+        });
+      } catch (err) {
+        alert("Microphone අවසරය හෝ Call සම්බන්ධතාවය අසාර්ථකයි: " + err.message);
+        await window.endVoiceCall(false);
+      }
+    };
+
+    window.endVoiceCall = async function (showEnded = true) {
+      if (typeof answerUnsub === "function") { answerUnsub(); answerUnsub = null; }
+      if (typeof iceUnsub === "function") { iceUnsub(); iceUnsub = null; }
+      if (pc) { pc.close(); pc = null; }
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+      if (activeCallId) {
+        try { await update(ref(db, `voice_calls/${activeCallId}`), { status: "ended" }); } catch (_) {}
+        activeCallId = null;
+      }
+      if (showEnded) {
+        setCallUI("Call එක අවසන් විය.", false);
+        setTimeout(hideCallUI, 2500);
+      } else {
+        hideCallUI();
+      }
+    };
 
     window.parkingSync = {
       addVehicle(data) {
@@ -57,11 +170,27 @@
   </script>
 </head>
 <body class="min-h-screen py-6 px-4">
+  <audio id="remoteAudio" autoplay playsinline></audio>
+
   <div class="max-w-3xl mx-auto space-y-6">
+    <!-- Active Call Bar -->
+    <div id="callStatusBar" class="hidden bg-emerald-900 text-white rounded-2xl px-4 py-3 flex items-center justify-between shadow">
+      <div class="flex items-center gap-2 text-sm font-bold">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="callStatusText">Call සම්බන්ධ වෙමින්...</span>
+      </div>
+      <button id="hangupBtn" type="button" onclick="endVoiceCall(true)" class="hidden px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">
+        Cut Call
+      </button>
+    </div>
+
     <!-- Entry Form Card -->
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-        <h1 id="formHeading" class="text-lg font-extrabold text-slate-900">වාහන විස්තර ඇතුළත් කරන්න</h1>
+        <div>
+          <h1 id="formHeading" class="text-lg font-extrabold text-slate-900">වාහන විස්තර ඇතුළත් කරන්න</h1>
+          <p class="text-xs text-slate-500 mt-0.5">App ID: <span class="font-mono font-bold text-blue-700">entry_app</span></p>
+        </div>
         <button id="cancelEditBtn" type="button" onclick="cancelEdit()" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 cursor-pointer">
           අවලංගු කරන්න
         </button>
@@ -167,6 +296,7 @@
           <td class="py-2.5 px-2.5 font-mono font-bold">${esc(v.vehicleNo)}</td>
           <td class="py-2.5 px-2.5">${esc(v.vehicleType)}</td>
           <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
+            <button type="button" onclick="startVehicleCall('${esc(v.id)}', '${esc(v.vehicleNo)}')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-bold text-xs cursor-pointer mr-1">Call</button>
             <button type="button" onclick="startEdit('${esc(v.id)}')" class="px-2 py-1 rounded bg-amber-100 text-amber-800 font-bold text-xs cursor-pointer mr-1">Edit</button>
             <button type="button" onclick="removeItem('${esc(v.id)}')" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-bold text-xs cursor-pointer">Delete</button>
           </td>
