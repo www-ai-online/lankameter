@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>වාහන විස්තර ඇතුළත් කිරීම</title>
+  <title>Carrom Admin Backend — Coins, Passwords & Win/Loss Logs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -18,7 +18,9 @@
   </style>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, push, remove, onValue, update, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import {
+      getDatabase, ref, set, push, update, onValue, runTransaction
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
@@ -33,543 +35,386 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
-    const registryRef = ref(db, "parking_vehicles");
 
-    const MY_APP_ID = "entry_app";
-    const PEER_APP_ID = "viewer_app";
+    const COIN_PRICE_LKR = 10;
 
-    const rtcConfig = {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    };
-
-    let pc = null;
-    let localStream = null;
-    let activeCallId = null;
-    let activeCallType = "voice";
-    let callWatchUnsub = null;
-    let remoteIceUnsub = null;
-    let incomingCallId = null;
-    let incomingCallData = null;
-    let isMuted = false;
-    let isCamOff = false;
-    let isSpeakerOff = false;
-
-    function resetMediaControls() {
-      isMuted = false;
-      isCamOff = false;
-      isSpeakerOff = false;
-
-      const muteBtn = document.getElementById("muteBtn");
-      const camBtn = document.getElementById("camBtn");
-      const spkBtn = document.getElementById("speakerBtn");
-
-      if (muteBtn) {
-        muteBtn.textContent = "Mute";
-        muteBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-      }
-      if (camBtn) {
-        camBtn.textContent = "Cam: On";
-        camBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-      }
-      if (spkBtn) {
-        spkBtn.textContent = "Speaker: On";
-        spkBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-      }
-
-      const remoteVid = document.getElementById("remoteVideo");
-      const localVid = document.getElementById("localVideo");
-      const remoteAud = document.getElementById("remoteAudio");
-      if (remoteVid) { remoteVid.srcObject = null; remoteVid.muted = false; remoteVid.volume = 1; }
-      if (localVid) { localVid.srcObject = null; }
-      if (remoteAud) { remoteAud.srcObject = null; remoteAud.muted = false; remoteAud.volume = 1; }
+    async function hashPassword(pw) {
+      const enc = new TextEncoder().encode(String(pw));
+      const buf = await crypto.subtle.digest("SHA-256", enc);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
     }
 
-    function cleanupCall(showEnded = false) {
-      if (typeof callWatchUnsub === "function") { callWatchUnsub(); callWatchUnsub = null; }
-      if (typeof remoteIceUnsub === "function") { remoteIceUnsub(); remoteIceUnsub = null; }
-      if (pc) { pc.close(); pc = null; }
-      if (localStream) {
-        localStream.getTracks().forEach(t => t.stop());
-        localStream = null;
-      }
-      activeCallId = null;
-      activeCallType = "voice";
-      incomingCallId = null;
-      incomingCallData = null;
-      resetMediaControls();
-
-      document.getElementById("incomingBanner").classList.add("hidden");
-      document.getElementById("videoStage").classList.add("hidden");
-      document.getElementById("callControls").classList.add("hidden");
-
-      if (showEnded) {
-        document.getElementById("callStatusBar").classList.remove("hidden");
-        document.getElementById("callStatusText").textContent = "Call එක අවසන් විය.";
-        setTimeout(() => document.getElementById("callStatusBar").classList.add("hidden"), 2500);
-      } else {
-        document.getElementById("callStatusBar").classList.add("hidden");
-      }
-    }
-
-    window.toggleMute = function () {
-      if (!localStream) return;
-      const track = localStream.getAudioTracks()[0];
-      if (!track) return;
-      isMuted = !isMuted;
-      track.enabled = !isMuted;
-      const btn = document.getElementById("muteBtn");
-      btn.textContent = isMuted ? "Unmute" : "Mute";
-      btn.className = isMuted
-        ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
-        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-    };
-
-    window.toggleCam = function () {
-      if (!localStream) return;
-      const track = localStream.getVideoTracks()[0];
-      if (!track) return;
-      isCamOff = !isCamOff;
-      track.enabled = !isCamOff;
-      const btn = document.getElementById("camBtn");
-      btn.textContent = isCamOff ? "Cam: Off" : "Cam: On";
-      btn.className = isCamOff
-        ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
-        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-    };
-
-    window.toggleSpeaker = function () {
-      const targetMedia = activeCallType === "video"
-        ? document.getElementById("remoteVideo")
-        : document.getElementById("remoteAudio");
-      const btn = document.getElementById("speakerBtn");
-      if (!targetMedia) return;
-      isSpeakerOff = !isSpeakerOff;
-      targetMedia.muted = isSpeakerOff;
-      targetMedia.volume = isSpeakerOff ? 0 : 1;
-      btn.textContent = isSpeakerOff ? "Speaker: Off" : "Speaker: On";
-      btn.className = isSpeakerOff
-        ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
-        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-    };
-
-    async function acquireLocalStream(callType) {
-      const isVideo = callType === "video";
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: isVideo ? { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } : false
+    async function writeAdminTx({ playerId, phone, type, coins, note = "" }) {
+      const txRef = push(ref(db, "carrom_transactions"));
+      await set(txRef, {
+        id: txRef.key,
+        playerId,
+        phone: phone || "",
+        type,
+        coins,
+        amountLkr: Math.abs(coins) * COIN_PRICE_LKR,
+        coinPrice: COIN_PRICE_LKR,
+        note,
+        createdAt: Date.now()
       });
-
-      document.getElementById("camBtn").classList.toggle("hidden", !isVideo);
-      document.getElementById("videoStage").classList.toggle("hidden", !isVideo);
-
-      if (isVideo) {
-        const localVid = document.getElementById("localVideo");
-        localVid.srcObject = stream;
-        localVid.play().catch(() => {});
-      }
-      return stream;
     }
 
-    function attachRemoteStream(stream, callType) {
-      if (callType === "video") {
-        const remoteVid = document.getElementById("remoteVideo");
-        remoteVid.srcObject = stream;
-        remoteVid.play().catch(() => {});
-      } else {
-        const remoteAud = document.getElementById("remoteAudio");
-        remoteAud.srcObject = stream;
-        remoteAud.play().catch(() => {});
-      }
-    }
-
-    window.startVehicleCall = async function (targetRefCode, vehicleLabel, callType = "voice") {
-      try {
-        cleanupCall(false);
-        activeCallType = callType;
-        const modeLabel = callType === "video" ? "Video Call" : "Voice Call";
-
-        document.getElementById("callStatusBar").classList.remove("hidden");
-        document.getElementById("callControls").classList.remove("hidden");
-        document.getElementById("callStatusText").textContent = `${vehicleLabel} (${PEER_APP_ID}) වෙත ${modeLabel} සම්බන්ධ කරමින්...`;
-
-        localStream = await acquireLocalStream(callType);
-        pc = new RTCPeerConnection(rtcConfig);
-        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
-
-        pc.ontrack = (event) => {
-          attachRemoteStream(event.streams[0], callType);
-          document.getElementById("callStatusText").textContent = `සජීවී ${modeLabel} — ${vehicleLabel}`;
-        };
-
-        const callRef = push(ref(db, "voice_calls"));
-        activeCallId = callRef.key;
-
-        pc.onicecandidate = (event) => {
-          if (event.candidate) {
-            push(ref(db, `voice_calls/${activeCallId}/callerCandidates`), event.candidate.toJSON());
-          }
-        };
-
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-
-        await set(callRef, {
-          callType,
-          fromAppId: MY_APP_ID,
-          toAppId: PEER_APP_ID,
-          targetRefCode,
-          vehicleLabel,
-          status: "ringing",
-          offer: { type: offer.type, sdp: offer.sdp },
-          createdAt: Date.now()
-        });
-
-        callWatchUnsub = onValue(ref(db, `voice_calls/${activeCallId}`), async (snap) => {
-          const data = snap.val();
-          if (!data || !pc) return;
-          if (data.status === "ended" || data.status === "rejected") {
-            cleanupCall(true);
-          } else if (data.answer && !pc.currentRemoteDescription) {
-            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
-          }
-        });
-
-        remoteIceUnsub = onChildAdded(ref(db, `voice_calls/${activeCallId}/calleeCandidates`), async (snap) => {
-          if (!pc) return;
-          try { await pc.addIceCandidate(new RTCIceCandidate(snap.val())); } catch (_) {}
-        });
-      } catch (err) {
-        alert("Camera / Microphone අවසරය හෝ Call සම්බන්ධතාවය අසාර්ථකයි: " + err.message);
-        cleanupCall(false);
-      }
-    };
-
-    window.acceptIncomingCall = async function () {
-      if (!incomingCallId || !incomingCallData || !incomingCallData.offer) return;
-      const callId = incomingCallId;
-      const callData = incomingCallData;
-      const callType = callData.callType === "video" ? "video" : "voice";
-      const modeLabel = callType === "video" ? "Video Call" : "Voice Call";
-
-      try {
-        cleanupCall(false);
-        activeCallId = callId;
-        activeCallType = callType;
-
-        document.getElementById("callStatusBar").classList.remove("hidden");
-        document.getElementById("callControls").classList.remove("hidden");
-        document.getElementById("callStatusText").textContent = `සජීවී ${modeLabel} — ${callData.vehicleLabel || callData.fromAppId}`;
-
-        localStream = await acquireLocalStream(callType);
-        pc = new RTCPeerConnection(rtcConfig);
-        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
-
-        pc.ontrack = (event) => {
-          attachRemoteStream(event.streams[0], callType);
-        };
-
-        pc.onicecandidate = (event) => {
-          if (event.candidate) {
-            push(ref(db, `voice_calls/${callId}/calleeCandidates`), event.candidate.toJSON());
-          }
-        };
-
-        await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-
-        await update(ref(db, `voice_calls/${callId}`), {
-          status: "connected",
-          answer: { type: answer.type, sdp: answer.sdp }
-        });
-
-        remoteIceUnsub = onChildAdded(ref(db, `voice_calls/${callId}/callerCandidates`), async (snap) => {
-          if (!pc) return;
-          try { await pc.addIceCandidate(new RTCIceCandidate(snap.val())); } catch (_) {}
-        });
-
-        callWatchUnsub = onValue(ref(db, `voice_calls/${callId}/status`), (snap) => {
-          if (snap.val() === "ended") cleanupCall(true);
-        });
-      } catch (err) {
-        alert("Camera / Microphone අවසරය ලබා ගැනීමට නොහැක: " + err.message);
-        cleanupCall(false);
-      }
-    };
-
-    window.rejectIncomingCall = async function () {
-      if (incomingCallId) {
-        try { await update(ref(db, `voice_calls/${incomingCallId}`), { status: "rejected" }); } catch (_) {}
-      }
-      cleanupCall(false);
-    };
-
-    window.endVoiceCall = async function () {
-      const id = activeCallId;
-      cleanupCall(true);
-      if (id) {
-        try { await update(ref(db, `voice_calls/${id}`), { status: "ended" }); } catch (_) {}
-      }
-    };
-
-    onChildAdded(ref(db, "voice_calls"), (snap) => {
-      const data = snap.val();
-      if (!data) return;
-      const isRecent = (Date.now() - (data.createdAt || 0)) < 60000;
-      if (data.toAppId === MY_APP_ID && data.status === "ringing" && data.offer && isRecent && !activeCallId) {
-        incomingCallId = snap.key;
-        incomingCallData = data;
-        const typeLabel = data.callType === "video" ? "Incoming Video Call" : "Incoming Voice Call";
-        document.getElementById("incomingText").textContent =
-          `${typeLabel} (${data.fromAppId} → ${data.vehicleLabel || "වාහනය"})`;
-        document.getElementById("incomingBanner").classList.remove("hidden");
-      }
-    });
-
-    window.parkingSync = {
-      addVehicle(data) {
-        const newRef = push(registryRef);
-        return set(newRef, { ...data, id: newRef.key, createdAt: Date.now() });
-      },
-      updateVehicle(id, data) {
-        return update(ref(db, `parking_vehicles/${id}`), { ...data, updatedAt: Date.now() });
-      },
-      deleteVehicle(id) {
-        return remove(ref(db, `parking_vehicles/${id}`));
-      },
-      listenVehicles(cb) {
-        onValue(registryRef, (snap) => {
+    window.carromAdmin = {
+      listenPlayers(cb) {
+        return onValue(ref(db, "carrom_players"), (snap) => {
           const val = snap.val() || {};
-          const list = Object.entries(val).map(([key, item]) => ({ ...item, id: item.id || key }));
+          const list = Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
           cb(list);
+        });
+      },
+
+      listenTransactions(cb) {
+        return onValue(ref(db, "carrom_transactions"), (snap) => {
+          const val = snap.val() || {};
+          const list = Object.values(val).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          cb(list);
+        });
+      },
+
+      listenMatches(cb) {
+        return onValue(ref(db, "carrom_matches"), (snap) => {
+          const val = snap.val() || {};
+          const list = Object.values(val).sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
+          cb(list);
+        });
+      },
+
+      async adjustCoins(playerId, deltaCoins, reason = "Admin coin top-up") {
+        const delta = Number(deltaCoins);
+        if (!playerId || !Number.isFinite(delta) || delta === 0) {
+          throw new Error("Player ID සහ වලංගු Coin ප්‍රමාණයක් ඇතුළත් කරන්න.");
+        }
+
+        let targetPhone = "";
+        const res = await runTransaction(ref(db, `carrom_players/${playerId}`), (curr) => {
+          if (!curr) return curr;
+          targetPhone = curr.phone || "";
+          const nextCoins = (Number(curr.coins) || 0) + delta;
+          if (nextCoins < 0) return; // prevent negative balance
+          return {
+            ...curr,
+            coins: nextCoins,
+            updatedAt: Date.now()
+          };
+        });
+
+        if (!res.committed) {
+          throw new Error("Player හමු නොවීය හෝ Coins balance 0 ට වඩා අඩු විය නොහැක.");
+        }
+
+        await writeAdminTx({
+          playerId,
+          phone: targetPhone,
+          type: delta > 0 ? "ADMIN_TOPUP" : "ADMIN_DEDUCT",
+          coins: delta,
+          note: reason
+        });
+      },
+
+      async changePlayerPassword(playerId, newPassword) {
+        if (!playerId || !newPassword || newPassword.length < 4) {
+          throw new Error("Player ID සහ අවම අකුරු 4ක නව Password එකක් ඇතුළත් කරන්න.");
+        }
+        const pwHash = await hashPassword(newPassword);
+        await update(ref(db, `carrom_players/${playerId}`), {
+          passwordHash: pwHash,
+          updatedAt: Date.now()
+        });
+        await writeAdminTx({
+          playerId,
+          phone: "",
+          type: "ADMIN_PW_CHANGE",
+          coins: 0,
+          note: "Password updated by Admin"
         });
       }
     };
   </script>
 </head>
 <body class="min-h-screen py-6 px-4">
-  <audio id="remoteAudio" autoplay playsinline></audio>
+  <div class="max-w-7xl mx-auto space-y-6">
 
-  <div class="max-w-3xl mx-auto space-y-6">
-    <!-- Incoming Call Banner -->
-    <div id="incomingBanner" class="hidden bg-amber-500 text-slate-950 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow">
-      <div class="text-sm font-extrabold" id="incomingText">Incoming Call...</div>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="acceptIncomingCall()" class="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">Accept</button>
-        <button type="button" onclick="rejectIncomingCall()" class="px-3.5 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-extrabold cursor-pointer">Reject</button>
+    <!-- Header -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-extrabold text-slate-900">Carrom Backend Admin Panel</h1>
+        <p class="text-xs text-slate-500 mt-0.5">
+          1 Coin = <span class="font-bold text-emerald-700">රු. 10</span> · Coin Top-Up/Deduct · Password Reset · Match Win/Loss & App Fee (20%) Logs
+        </p>
       </div>
     </div>
 
-    <!-- Active Call Bar -->
-    <div id="callStatusBar" class="hidden bg-emerald-900 text-white rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow">
-      <div class="flex items-center gap-2 text-sm font-bold">
-        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span id="callStatusText">Call සම්බන්ධ වෙමින්...</span>
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-bold">Registered Players</div>
+        <div id="statPlayers" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
       </div>
-      <div id="callControls" class="hidden flex flex-wrap items-center gap-2">
-        <button id="muteBtn" type="button" onclick="toggleMute()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
-          Mute
-        </button>
-        <button id="camBtn" type="button" onclick="toggleCam()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
-          Cam: On
-        </button>
-        <button id="speakerBtn" type="button" onclick="toggleSpeaker()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
-          Speaker: On
-        </button>
-        <button id="hangupBtn" type="button" onclick="endVoiceCall()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">
-          Cut Call
-        </button>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-bold">Players සතුව ඇති Coins</div>
+        <div id="statTotalCoins" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-bold">Completed Matches</div>
+        <div id="statMatches" class="text-2xl font-extrabold text-blue-600 mt-1">0</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="text-xs text-slate-500 font-bold">App Fee Earned (20%)</div>
+        <div class="text-2xl font-extrabold text-emerald-700 mt-1">
+          <span id="statAppCoins">0</span> <span class="text-sm font-bold">(රු. <span id="statAppLkr">0</span>)</span>
+        </div>
       </div>
     </div>
 
-    <!-- Video Call Stage -->
-    <div id="videoStage" class="hidden relative bg-slate-950 rounded-2xl overflow-hidden shadow border border-slate-800 aspect-video">
-      <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
-      <video id="localVideo" autoplay playsinline muted class="w-28 sm:w-36 aspect-video object-cover rounded-xl border-2 border-white/80 shadow-lg absolute bottom-3 right-3 bg-slate-900"></video>
-    </div>
-
-    <!-- Entry Form Card -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-        <div>
-          <h1 id="formHeading" class="text-lg font-extrabold text-slate-900">වාහන විස්තර ඇතුළත් කරන්න</h1>
-          <p class="text-xs text-slate-500 mt-0.5">App ID: <span class="font-mono font-bold text-blue-700">entry_app</span> (Voice & Video)</p>
+    <!-- Coin Top-Up & Password Change Tools -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Give / Adjust Coins -->
+      <form id="coinAdjustForm" onsubmit="handleCoinAdjust(event)" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3 text-sm">
+        <h2 class="text-base font-extrabold text-slate-900">Player ID වෙත Coin ලබා දීම / කැපීම</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Player ID</label>
+            <input id="coinTargetPid" type="text" required placeholder="PLY-123456" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Coins (+ ලබාදීම / - කැපීම)</label>
+            <input id="coinDeltaInput" type="number" required placeholder="10 (රු. 100)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold" />
+          </div>
         </div>
-        <button id="cancelEditBtn" type="button" onclick="cancelEdit()" class="hidden text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 cursor-pointer">
-          අවලංගු කරන්න
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">සටහන / Payment Ref</label>
+          <input id="coinNoteInput" type="text" placeholder="උදා: Bank transfer / Cash Rs. 100" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer">
+          Coin Balance යාවත්කාලීන කරන්න
         </button>
-      </div>
+      </form>
 
-      <form id="vehicleForm" onsubmit="submitVehicle(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-        <input type="hidden" id="editKey" value="" />
-
+      <!-- Change Player Password -->
+      <form id="pwChangeForm" onsubmit="handlePwChange(event)" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3 text-sm">
+        <h2 class="text-base font-extrabold text-slate-900">Player Password වෙනස් කිරීම</h2>
         <div>
-          <label for="serialNo" class="block font-bold text-slate-700 mb-1">අ/අ</label>
-          <input id="serialNo" type="text" required placeholder="01" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none" />
+          <label class="block text-xs font-bold text-slate-700 mb-1">Player ID</label>
+          <input id="pwTargetPid" type="text" required placeholder="PLY-123456" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold uppercase" />
         </div>
-
         <div>
-          <label for="regNo" class="block font-bold text-slate-700 mb-1">රෙජි අංකය</label>
-          <input id="regNo" type="text" required placeholder="45821" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none" />
+          <label class="block text-xs font-bold text-slate-700 mb-1">නව Password එක</label>
+          <input id="pwNewInput" type="text" required placeholder="New password (min 4 chars)" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
         </div>
-
-        <div>
-          <label for="rank" class="block font-bold text-slate-700 mb-1">නිලය</label>
-          <input id="rank" type="text" required placeholder="පො.කො. / සැරයන්" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none" />
-        </div>
-
-        <div>
-          <label for="ownerName" class="block font-bold text-slate-700 mb-1">නම</label>
-          <input id="ownerName" type="text" required placeholder="කේ.ඒ. සුනිල් පෙරේරා" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none" />
-        </div>
-
-        <div>
-          <label for="dutyStation" class="block font-bold text-slate-700 mb-1">රාජකාරි ස්ථානය</label>
-          <input id="dutyStation" type="text" required placeholder="පරිපාලන අංශය" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none" />
-        </div>
-
-        <div>
-          <label for="vehicleNo" class="block font-bold text-slate-700 mb-1">වාහන අංකය</label>
-          <input id="vehicleNo" type="text" required placeholder="WP CAB-4512" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 uppercase font-bold focus:bg-white focus:border-blue-600 outline-none" />
-        </div>
-
-        <div class="sm:col-span-2">
-          <label for="vehicleType" class="block font-bold text-slate-700 mb-1">වාහන වර්ගය</label>
-          <select id="vehicleType" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-blue-600 outline-none cursor-pointer">
-            <option value="" disabled selected>තෝරන්න...</option>
-            <option value="කාර්">කාර්</option>
-            <option value="යතුරුපැදි">යතුරුපැදි</option>
-            <option value="ත්‍රිරෝද රථ">ත්‍රිරෝද රථ</option>
-            <option value="වෑන්">වෑන්</option>
-            <option value="ජීප් / කැබ්">ජීප් / කැබ්</option>
-            <option value="බස් / ලොරි">බස් / ලොරි</option>
-            <option value="වෙනත්">වෙනත්</option>
-          </select>
-        </div>
-
-        <div class="sm:col-span-2 pt-1">
-          <button id="submitBtn" type="submit" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer">
-            ඇතුළත් කරන්න
-          </button>
-        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer">
+          Password වෙනස් කරන්න
+        </button>
       </form>
     </div>
 
-    <!-- Saved Records List -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 overflow-x-auto">
-      <table class="w-full text-left border-collapse text-xs sm:text-sm">
-        <thead>
-          <tr class="border-b border-slate-200 text-slate-700 font-bold bg-slate-50">
-            <th class="py-2.5 px-2.5">අ/අ</th>
-            <th class="py-2.5 px-2.5">රෙජි අංකය</th>
-            <th class="py-2.5 px-2.5">නිලය</th>
-            <th class="py-2.5 px-2.5">නම</th>
-            <th class="py-2.5 px-2.5">රාජකාරි ස්ථානය</th>
-            <th class="py-2.5 px-2.5">වාහන අංකය</th>
-            <th class="py-2.5 px-2.5">වාහන වර්ගය</th>
-            <th class="py-2.5 px-2.5 text-center">ක්‍රියා</th>
-          </tr>
-        </thead>
-        <tbody id="driverTableBody" class="divide-y divide-slate-100"></tbody>
-      </table>
+    <!-- Players Table -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-extrabold text-slate-900">Players ලැයිස්තුව (ID, Phone, Coins, W/L)</h2>
+        <input id="playerSearch" type="text" oninput="renderPlayers()" placeholder="Player ID, Phone හෝ නම සොයන්න..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-64" />
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
+              <th class="py-2.5 px-3">Player ID</th>
+              <th class="py-2.5 px-3">Phone</th>
+              <th class="py-2.5 px-3">නම</th>
+              <th class="py-2.5 px-3">Coins (රු.)</th>
+              <th class="py-2.5 px-3">Win / Loss</th>
+              <th class="py-2.5 px-3">Total Won</th>
+              <th class="py-2.5 px-3 text-center">Quick Action</th>
+            </tr>
+          </thead>
+          <tbody id="playersTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
     </div>
+
+    <!-- Match Win / Loss Settlement Logs -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+      <h2 class="text-base font-extrabold text-slate-900">Match Win / Loss & 80% / 20% Settlement Logs</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
+              <th class="py-2.5 px-3">Room / Mode</th>
+              <th class="py-2.5 px-3">Winner(s)</th>
+              <th class="py-2.5 px-3">Loser(s)</th>
+              <th class="py-2.5 px-3">Pool</th>
+              <th class="py-2.5 px-3">Winner Share (80%)</th>
+              <th class="py-2.5 px-3">App Fee (20%)</th>
+              <th class="py-2.5 px-3">Reason</th>
+            </tr>
+          </thead>
+          <tbody id="matchesTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- All Coin & Admin Transactions Log -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+      <h2 class="text-base font-extrabold text-slate-900">සියලුම Coin & Account ගනුදෙනු (Audit Ledger)</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
+              <th class="py-2.5 px-3">වේලාව</th>
+              <th class="py-2.5 px-3">Player ID</th>
+              <th class="py-2.5 px-3">Phone</th>
+              <th class="py-2.5 px-3">Type</th>
+              <th class="py-2.5 px-3">Coins</th>
+              <th class="py-2.5 px-3">රුපියල්</th>
+              <th class="py-2.5 px-3">විස්තරය</th>
+            </tr>
+          </thead>
+          <tbody id="adminTxBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
   </div>
 
   <script>
-    let allVehicles = [];
+    let allPlayers = [];
+    let allMatches = [];
+    let allTx = [];
 
     function esc(s) {
       return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[m]));
     }
 
-    function nextSerial() {
-      if (document.getElementById("editKey").value) return;
-      const n = allVehicles.length + 1;
-      document.getElementById("serialNo").value = n < 10 ? `0${n}` : `${n}`;
+    function updateSummary() {
+      document.getElementById("statPlayers").textContent = allPlayers.length;
+      const totalCoins = allPlayers.reduce((sum, p) => sum + (Number(p.coins) || 0), 0);
+      document.getElementById("statTotalCoins").textContent = totalCoins;
+
+      document.getElementById("statMatches").textContent = allMatches.length;
+      const appCoins = allMatches.reduce((sum, m) => sum + (Number(m.appFeeCoins) || 0), 0);
+      const appLkr = allMatches.reduce((sum, m) => sum + (Number(m.appFeeLkr) || 0), 0);
+      document.getElementById("statAppCoins").textContent = appCoins;
+      document.getElementById("statAppLkr").textContent = appLkr;
     }
 
-    function renderDriverTable() {
-      const tbody = document.getElementById("driverTableBody");
-      tbody.innerHTML = allVehicles.map(v => `
-        <tr>
-          <td class="py-2.5 px-2.5 font-bold">${esc(v.serialNo)}</td>
-          <td class="py-2.5 px-2.5">${esc(v.regNo)}</td>
-          <td class="py-2.5 px-2.5">${esc(v.rank)}</td>
-          <td class="py-2.5 px-2.5 font-semibold">${esc(v.ownerName)}</td>
-          <td class="py-2.5 px-2.5">${esc(v.dutyStation)}</td>
-          <td class="py-2.5 px-2.5 font-mono font-bold">${esc(v.vehicleNo)}</td>
-          <td class="py-2.5 px-2.5">${esc(v.vehicleType)}</td>
-          <td class="py-2.5 px-2.5 text-center whitespace-nowrap">
-            <button type="button" onclick="startVehicleCall('${esc(v.id)}', '${esc(v.vehicleNo)}', 'voice')" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 font-bold text-xs cursor-pointer mr-1">Voice</button>
-            <button type="button" onclick="startVehicleCall('${esc(v.id)}', '${esc(v.vehicleNo)}', 'video')" class="px-2 py-1 rounded bg-sky-100 text-sky-800 font-bold text-xs cursor-pointer mr-1">Video</button>
-            <button type="button" onclick="startEdit('${esc(v.id)}')" class="px-2 py-1 rounded bg-amber-100 text-amber-800 font-bold text-xs cursor-pointer mr-1">Edit</button>
-            <button type="button" onclick="removeItem('${esc(v.id)}')" class="px-2 py-1 rounded bg-rose-100 text-rose-700 font-bold text-xs cursor-pointer">Delete</button>
-          </td>
-        </tr>
-      `).join("");
-      nextSerial();
+    function selectPlayerForForms(pid) {
+      document.getElementById("coinTargetPid").value = pid;
+      document.getElementById("pwTargetPid").value = pid;
+      window.scrollTo({ top: 180, behavior: "smooth" });
     }
 
-    window.startEdit = function (id) {
-      const item = allVehicles.find(x => x.id === id);
-      if (!item) return;
-      document.getElementById("editKey").value = item.id;
-      document.getElementById("serialNo").value = item.serialNo || "";
-      document.getElementById("regNo").value = item.regNo || "";
-      document.getElementById("rank").value = item.rank || "";
-      document.getElementById("ownerName").value = item.ownerName || "";
-      document.getElementById("dutyStation").value = item.dutyStation || "";
-      document.getElementById("vehicleNo").value = item.vehicleNo || "";
-      document.getElementById("vehicleType").value = item.vehicleType || "";
-      document.getElementById("formHeading").textContent = "වාහන විස්තර සංස්කරණය";
-      document.getElementById("submitBtn").textContent = "යාවත්කාලීන කරන්න";
-      document.getElementById("cancelEditBtn").classList.remove("hidden");
-    };
+    function renderPlayers() {
+      const q = (document.getElementById("playerSearch").value || "").trim().toLowerCase();
+      const filtered = allPlayers.filter(p => {
+        if (!q) return true;
+        return (
+          String(p.playerId || "").toLowerCase().includes(q) ||
+          String(p.phone || "").toLowerCase().includes(q) ||
+          String(p.name || "").toLowerCase().includes(q)
+        );
+      });
 
-    window.cancelEdit = function () {
-      document.getElementById("vehicleForm").reset();
-      document.getElementById("editKey").value = "";
-      document.getElementById("formHeading").textContent = "වාහන විස්තර ඇතුළත් කරන්න";
-      document.getElementById("submitBtn").textContent = "ඇතුළත් කරන්න";
-      document.getElementById("cancelEditBtn").classList.add("hidden");
-      nextSerial();
-    };
+      document.getElementById("playersTableBody").innerHTML = filtered.map(p => {
+        const coins = Number(p.coins) || 0;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 font-mono font-extrabold text-blue-700">${esc(p.playerId)}</td>
+            <td class="py-2.5 px-3 font-mono">${esc(p.phone)}</td>
+            <td class="py-2.5 px-3 font-semibold">${esc(p.name)}</td>
+            <td class="py-2.5 px-3 font-extrabold text-amber-700">${coins} <span class="text-xs text-emerald-700 font-semibold">(රු. ${coins * 10})</span></td>
+            <td class="py-2.5 px-3 font-bold"><span class="text-emerald-700">${p.wins || 0}W</span> / <span class="text-rose-600">${p.losses || 0}L</span></td>
+            <td class="py-2.5 px-3 font-semibold">${p.totalWonCoins || 0} Coins</td>
+            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <button type="button" onclick="selectPlayerForForms('${esc(p.playerId)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-xs font-bold cursor-pointer mr-1">Select</button>
+              <button type="button" onclick="quickGive10('${esc(p.playerId)}')" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-extrabold cursor-pointer">+10 Coins</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
 
-    window.removeItem = async function (id) {
-      if (window.parkingSync) await window.parkingSync.deleteVehicle(id);
-    };
-
-    window.submitVehicle = async function (e) {
-      e.preventDefault();
-      const editKey = document.getElementById("editKey").value;
-      const payload = {
-        serialNo: document.getElementById("serialNo").value.trim(),
-        regNo: document.getElementById("regNo").value.trim(),
-        rank: document.getElementById("rank").value.trim(),
-        ownerName: document.getElementById("ownerName").value.trim(),
-        dutyStation: document.getElementById("dutyStation").value.trim(),
-        vehicleNo: document.getElementById("vehicleNo").value.trim().toUpperCase(),
-        vehicleType: document.getElementById("vehicleType").value
-      };
-      if (!window.parkingSync) return;
-      if (editKey) {
-        await window.parkingSync.updateVehicle(editKey, payload);
-      } else {
-        await window.parkingSync.addVehicle(payload);
+    async function quickGive10(pid) {
+      try {
+        await window.carromAdmin.adjustCoins(pid, 10, "Quick +10 Coins (රු. 100)");
+        alert(`${pid} වෙත +10 Coins ලබා දෙන ලදී.`);
+      } catch (err) {
+        alert(err.message);
       }
-      cancelEdit();
-    };
+    }
 
-    const waitSync = setInterval(() => {
-      if (window.parkingSync) {
-        clearInterval(waitSync);
-        window.parkingSync.listenVehicles((list) => {
-          allVehicles = list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-          renderDriverTable();
-        });
+    async function handleCoinAdjust(e) {
+      e.preventDefault();
+      const pid = document.getElementById("coinTargetPid").value.trim().toUpperCase();
+      const delta = Number(document.getElementById("coinDeltaInput").value);
+      const note = document.getElementById("coinNoteInput").value.trim() || "Admin coin adjustment";
+      try {
+        await window.carromAdmin.adjustCoins(pid, delta, note);
+        alert("Coin balance සාර්ථකව යාවත්කාලීන විය.");
+        document.getElementById("coinAdjustForm").reset();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function handlePwChange(e) {
+      e.preventDefault();
+      const pid = document.getElementById("pwTargetPid").value.trim().toUpperCase();
+      const newPw = document.getElementById("pwNewInput").value;
+      try {
+        await window.carromAdmin.changePlayerPassword(pid, newPw);
+        alert(`${pid} හි Password එක සාර්ථකව වෙනස් කරන ලදී.`);
+        document.getElementById("pwChangeForm").reset();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function renderMatches() {
+      document.getElementById("matchesTableBody").innerHTML = allMatches.map(m => {
+        const wStr = (m.winners || []).map(w => `${w.name} (${w.playerId}) +${w.coinsWon}`).join(", ");
+        const lStr = (m.losers || []).map(l => `${l.name} (${l.playerId}) -${l.coinsLost}`).join(", ");
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-mono font-bold">${esc(m.roomCode)} <span class="text-slate-500">(${esc(m.mode)})</span></td>
+            <td class="py-2.5 px-3 text-emerald-700 font-bold">${esc(wStr)}</td>
+            <td class="py-2.5 px-3 text-rose-600 font-semibold">${esc(lStr)}</td>
+            <td class="py-2.5 px-3 font-bold">${m.totalPoolCoins} Coins</td>
+            <td class="py-2.5 px-3 text-emerald-800 font-extrabold">${m.winnerPoolCoins} Coins</td>
+            <td class="py-2.5 px-3 text-blue-700 font-extrabold">${m.appFeeCoins} Coins (රු. ${m.appFeeLkr})</td>
+            <td class="py-2.5 px-3 text-slate-600">${esc(m.winReason)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderAdminTx() {
+      document.getElementById("adminTxBody").innerHTML = allTx.map(t => {
+        const dt = new Date(t.createdAt || Date.now()).toLocaleString("si-LK");
+        const c = Number(t.coins) || 0;
+        return `
+          <tr>
+            <td class="py-2 px-3 text-slate-500 whitespace-nowrap">${dt}</td>
+            <td class="py-2 px-3 font-mono font-bold text-blue-700">${esc(t.playerId)}</td>
+            <td class="py-2 px-3 font-mono">${esc(t.phone || "-")}</td>
+            <td class="py-2 px-3 font-mono font-bold">${esc(t.type)}</td>
+            <td class="py-2 px-3 font-extrabold ${c >= 0 ? "text-emerald-700" : "text-rose-600"}">${c > 0 ? "+" + c : c}</td>
+            <td class="py-2 px-3 font-semibold">රු. ${Number(t.amountLkr) || 0}</td>
+            <td class="py-2 px-3 text-slate-600">${esc(t.note || "-")}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    const waitAdmin = setInterval(() => {
+      if (window.carromAdmin) {
+        clearInterval(waitAdmin);
+        window.carromAdmin.listenPlayers((list) => { allPlayers = list; updateSummary(); renderPlayers(); });
+        window.carromAdmin.listenMatches((list) => { allMatches = list; updateSummary(); renderMatches(); });
+        window.carromAdmin.listenTransactions((list) => { allTx = list; renderAdminTx(); });
       }
     }, 100);
   </script>
