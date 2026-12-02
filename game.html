@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool — Strict Backward-Only Aim, Dock Adjusted, Reload Tab, Levels & Resume</title>
+  <title>Carrom Pool — Dock 3cm Left, Pull-Out-Of-Board Aim, Reload Tab, Levels & Resume</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -599,7 +599,7 @@
     </button>
 
     <div id="liveStatusPill" class="px-3 py-1.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-bold text-amber-200 text-center truncate max-w-[55vw]">
-      Slide කර පස්සට අදින්න
+      Slide කර පස්සට එළියට අදින්න
     </div>
 
     <button type="button" onclick="openModal('account')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
@@ -777,7 +777,7 @@
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
           <div class="font-extrabold text-amber-300">පාලනය, Levels & Resume නීති</div>
-          <p>• <b>Backward-Only Aim:</b> පස්සට ඇද්දොත් පමණක් aim line එක එයි; වෙන කොහෙට ඇද්දත් එන්නේ නැත.</p>
+          <p>• <b>Pull-Out Aim:</b> වමට/දකුණට slide කරද්දී aim එන්නේ නැත; පස්සට එළියට ඇද්ද ගමන් aim line එයි.</p>
           <p>• <b>Level Up & Aim Boost:</b> Level 1 සිට ඉහළට යන විට aim length වැඩි වන අතර සමාන level players පමණක් set වේ.</p>
           <p>• <b>Signal / Refresh Resume:</b> Signal නැති වුණත් refresh කළත් නැවතුණ තැනින්ම resume වේ (coins/progress අපතේ නොයයි).</p>
         </div>
@@ -800,8 +800,8 @@
   </div>
 
   <script>
-    const DOCK_SHIFT_RIGHT_PX = 37; // Moved 2cm (~76px) left from +113px right
-    const PULL_TO_AIM_PX = 14;      // Aim only when pulled backward (dyFromAnchor > PULL_TO_AIM_PX)
+    const DOCK_SHIFT_RIGHT_PX = -76; // Moved ~3cm (-113px) left from +37px
+    const PULL_OUT_EXTRA_PX = 10;   // Pulled backward past dock bottom edge
 
     let authMode = "login";
     let currentPlayer = null;
@@ -1221,7 +1221,7 @@
       }, 2100);
     }
 
-    // ==================== BOARD, DOCK, RESUME & BACKWARD-ONLY AIM ====================
+    // ==================== BOARD, DOCK (-3cm LEFT), RESUME & PULL-OUT AIM ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -1520,7 +1520,7 @@
           ? "Coins චලනය වෙමින්..."
           : (!myTurn && currentRoom?.status === "playing")
             ? `${activeLabel} ගේ වාරය — රැඳී සිටින්න`
-            : `${activeLabel} — Slide / පස්සට ඇද Aim කරන්න`;
+            : `${activeLabel} — Slide / පස්සට එළියට අදින්න`;
     }
 
     function applyRemoteGameState(state) {
@@ -1534,7 +1534,7 @@
       renderPlayerHudCards();
     }
 
-    // ==================== BACKWARD-ONLY AIM ====================
+    // ==================== SLIDE LEFT/RIGHT (NO AIM) + PULL BACKWARD OUT PAST BOARD/DOCK (AIM) ====================
     let dockControl = null;
     const dockKnob = document.getElementById("dockKnob");
 
@@ -1571,7 +1571,7 @@
       updateDockKnobVisual(false);
     }
 
-    // Aim line appears ONLY when pulled backward (dyFromAnchor > PULL_TO_AIM_PX), never in any other direction
+    // Never shows aim while sliding left/right; triggers aim only when dragged backward past dock/board bottom
     function onKnobMove(clientX, clientY) {
       if (!dockControl) return;
       if (!isMyTurnStrict()) {
@@ -1583,10 +1583,16 @@
       dockControl.curX = clientX;
       dockControl.curY = clientY;
 
+      const dockRect = document.getElementById("strikerDockTrack").getBoundingClientRect();
+      const canvasRect = canvas.getBoundingClientRect();
+      const outEdgeY = Math.max(dockRect.bottom, canvasRect.bottom) + PULL_OUT_EXTRA_PX;
       const dyFromAnchor = clientY - dockControl.anchorY;
+      const dxAbs = Math.abs(clientX - dockControl.anchorX);
+
+      const pulledBackwardOut = (clientY > outEdgeY) || (dyFromAnchor > 28 && dyFromAnchor > dxAbs * 1.15);
 
       if (dockControl.mode === "sliding") {
-        if (dyFromAnchor > PULL_TO_AIM_PX) {
+        if (pulledBackwardOut) {
           dockControl.mode = "aiming";
           updateDockKnobVisual(true);
         } else {
@@ -1600,7 +1606,7 @@
           updateDockKnobVisual(false);
         }
       } else if (dockControl.mode === "aiming") {
-        if (dyFromAnchor <= 4) {
+        if (clientY <= dockRect.top + 4 && dyFromAnchor <= 6) {
           dockControl.mode = "sliding";
           dockControl.startX = clientX;
           dockControl.startY = clientY;
@@ -1626,9 +1632,9 @@
         const sdy = ctrl.anchorY - ctrl.curY;
         const pull = Math.hypot(sdx, sdy);
 
-        if (pull >= 16) {
+        if (pull >= 18) {
           const maxPull = 140;
-          const power = Math.min(1, (pull - 16) / (maxPull - 16));
+          const power = Math.min(1, (pull - 18) / (maxPull - 18));
           const speed = Math.max(5.5, power * 23);
           const boardDir = screenVecToBoardVec(sdx / pull, sdy / pull);
 
@@ -2063,7 +2069,7 @@
         const sdx = dockControl.anchorX - dockControl.curX;
         const sdy = dockControl.anchorY - dockControl.curY;
         const pull = Math.hypot(sdx, sdy);
-        if (pull >= 16) {
+        if (pull >= 18) {
           const lv = Number(currentPlayer?.level) || 1;
           const aimBoost = getAimBoostMultiplier(lv);
           const bDir = screenVecToBoardVec(sdx / pull, sdy / pull);
