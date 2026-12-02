@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool Live — Rotating Board & Coins</title>
+  <title>Carrom Pool Live — Fixed Sync & Aim</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -393,12 +393,11 @@
 </head>
 <body class="flex flex-col justify-between p-2.5 sm:p-4">
 
-  <!-- TOP PLAYER HUD (Matches Reference Layout) -->
+  <!-- TOP PLAYER HUD -->
   <header class="w-full max-w-xl mx-auto flex items-center justify-between gap-2 pt-0.5">
-    <!-- Left Player -->
     <div id="p1HudCard" class="flex items-center gap-2 bg-black/35 border-2 border-amber-400/90 rounded-2xl p-1.5 pr-3 min-w-0">
       <div class="relative">
-        <span id="p1RankBadge" class="absolute -top-2 -left-1.5 z-10 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">26</span>
+        <span class="absolute -top-2 -left-1.5 z-10 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">26</span>
         <div id="p1Avatar" class="w-11 h-11 rounded-xl bg-amber-900/80 border border-amber-300/60 flex items-center justify-center font-extrabold text-base text-amber-200">P1</div>
       </div>
       <div class="min-w-0">
@@ -410,14 +409,12 @@
       </div>
     </div>
 
-    <!-- Center Pot / Coins Stack -->
     <button type="button" onclick="openModal('room')" class="flex flex-col items-center justify-center px-2 py-1 rounded-2xl bg-black/30 hover:bg-black/45 transition cursor-pointer shrink-0">
       <div class="text-2xl leading-none">🪙</div>
       <div id="centerPotValue" class="text-base sm:text-lg font-extrabold text-white tracking-wide mt-0.5">20</div>
       <div id="centerRoomTag" class="text-[9px] text-amber-300 font-bold">ROOM / COINS</div>
     </button>
 
-    <!-- Right Player -->
     <div id="p2HudCard" class="flex items-center gap-2 bg-black/35 border border-white/20 rounded-2xl p-1.5 pl-3 min-w-0">
       <div class="min-w-0 text-right">
         <div id="p2Name" class="text-xs sm:text-sm font-extrabold truncate text-white">Player 2</div>
@@ -427,30 +424,26 @@
         </div>
       </div>
       <div class="relative">
-        <span id="p2RankBadge" class="absolute -top-2 -right-1.5 z-10 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">23</span>
+        <span class="absolute -top-2 -right-1.5 z-10 px-1.5 py-0.2 rounded bg-amber-400 text-slate-950 text-[10px] font-extrabold">23</span>
         <div id="p2Avatar" class="w-11 h-11 rounded-xl bg-slate-900/80 border border-white/30 flex items-center justify-center font-extrabold text-base text-slate-200">P2</div>
       </div>
     </div>
   </header>
 
-  <!-- Quick Chat Toast -->
   <div id="chatToast" class="hidden max-w-md mx-auto mt-1 px-3.5 py-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg text-center"></div>
 
-  <!-- CENTER BOARD + BOTTOM STRIKER DOCK -->
   <main class="flex-1 flex flex-col items-center justify-center gap-3 my-1">
     <canvas id="carromCanvas" width="720" height="720"></canvas>
 
-    <!-- Bottom Striker Slide Track (Like Reference Screenshots) -->
     <div id="strikerDockTrack" class="dock-track relative w-full max-w-[440px] h-11 rounded-full border-2 border-amber-950/90 flex items-center px-5">
-      <div id="dockKnob" class="w-9 h-9 rounded-full flex items-center justify-center font-extrabold text-xs shadow-xl cursor-grab active:cursor-grabbing border-2 border-white/80" style="left: 50%; transform: translateX(-50%); position: relative; background: radial-gradient(circle at 30% 30%, #ffffff, #38bdf8 65%, #0369a1 100%); color: #082f49;">
+      <div id="dockKnob" class="w-9 h-9 rounded-full flex items-center justify-center font-extrabold text-xs shadow-xl cursor-grab active:cursor-grabbing border-2 border-white/80" style="left: 0px; margin: 0 auto; position: relative; background: radial-gradient(circle at 30% 30%, #ffffff, #38bdf8 65%, #0369a1 100%); color: #082f49;">
         ★
       </div>
     </div>
   </main>
 
-  <!-- BOTTOM ACTION BUTTONS (Chat + Menu/Wallet/Room/Rules) -->
   <footer class="w-full max-w-xl mx-auto flex items-center justify-between px-2 pb-1">
-    <button type="button" onclick="openModal('chat')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
+    <button type="button" onclick="openModalChat()" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
       💬
     </button>
 
@@ -458,14 +451,12 @@
       Tap Menu for Login / Room / Rules
     </div>
 
-    <button type="button" onclick="openModal('menu')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
+    <button type="button" onclick="openModal('account')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
       ☰
     </button>
   </footer>
 
-  <!-- ==================== MODALS ==================== -->
-
-  <!-- Menu / Wallet / Room / Rules Modal -->
+  <!-- Modals -->
   <div id="mainModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3">
     <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xl text-xs">
       <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
@@ -477,7 +468,6 @@
         <button type="button" onclick="closeModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer">✕</button>
       </div>
 
-      <!-- Tab 1: Account & Wallet -->
       <div id="paneAccount" class="space-y-3">
         <div id="authBox" class="space-y-3">
           <div class="flex gap-2 bg-slate-800 p-1 rounded-xl">
@@ -523,7 +513,6 @@
         </div>
       </div>
 
-      <!-- Tab 2: 2P / 4P Room -->
       <div id="paneRoom" class="hidden space-y-3">
         <div class="grid grid-cols-2 gap-2.5">
           <div>
@@ -562,25 +551,21 @@
         </div>
       </div>
 
-      <!-- Tab 3: Rules & Match Result -->
       <div id="paneRules" class="hidden space-y-3">
         <div id="matchResultBox" class="hidden bg-emerald-950/90 border border-emerald-500 rounded-xl p-3 space-y-1 text-white">
           <div class="font-extrabold text-amber-300 text-sm">තරඟ ප්‍රතිඵලය</div>
           <div id="resultDetails"></div>
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
-          <div class="font-extrabold text-amber-300">Board Rotation & ICF Rules</div>
-          <p>• <b>Rotate to Your Side:</b> තමන්ගේ වාරය එනකොට board එක තමන්ගේ පැත්ත (Bottom) පහළට එන විදිහට rotate වේ.</p>
-          <p>• <b>Strict Turn Lock:</b> තමන්ගේ වාරය නොවන විට disk එක සෙලවීමට හෝ shoot කිරීමට නොහැක.</p>
-          <p>• <b>Slide & Aim:</b> පහළ Dock track එකෙන් හෝ board එකේ disk එකෙන් slide කර, aim අරන් අතහැරියම shoot වේ.</p>
-          <p>• <b>Queen & Cover:</b> Queen pocket කළ විට එම පහරින් හෝ ඊළඟ පහරින් coin එකක් pocket කර Cover කළ යුතුය.</p>
-          <p>• <b>Coins & Fee:</b> 1 Coin = රු. 10 · Winner 80% · App Fee 20%.</p>
+          <div class="font-extrabold text-amber-300">Rules & Sync</div>
+          <p>• <b>Synced Board:</b> Shot එක අවසන් වූ විට සියලු coins සහ turn එක දෙදෙනාටම එකම විදිහට sync වේ.</p>
+          <p>• <b>Screen-Accurate Aim:</b> ඔබ අදින දිශාවටම (screen direction) aim line එක සහ striker එක යයි.</p>
+          <p>• <b>Strict Turn:</b> තමන්ගේ වාරය නොවන විට shot ගැසීමට නොහැක.</p>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Quick Chat Modal -->
   <div id="chatModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
     <div class="w-full max-w-xs bg-slate-900 border border-amber-400/50 rounded-2xl p-4 space-y-2.5 text-xs">
       <div class="flex justify-between items-center border-b border-slate-800 pb-2">
@@ -591,7 +576,6 @@
         <button type="button" onclick="sendMsg('සුබ පැතුම්! 👏')" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-left font-bold cursor-pointer">සුබ පැතුම්! 👏</button>
         <button type="button" onclick="sendMsg('හොඳ පහරක්! 🎯')" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-left font-bold cursor-pointer">හොඳ පහරක්! 🎯</button>
         <button type="button" onclick="sendMsg('ඉක්මනින් ගහන්න ⏳')" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-left font-bold cursor-pointer">ඉක්මනින් ගහන්න ⏳</button>
-        <button type="button" onclick="sendMsg('Queen ගන්නයි හදන්නේ 🔴')" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-left font-bold cursor-pointer">Queen ගන්නයි හදන්නේ 🔴</button>
       </div>
     </div>
   </div>
@@ -605,6 +589,7 @@
     let unsubTx = null;
     let unsubRoom = null;
     let lastProcessedShotId = null;
+    let lastSyncedStateStamp = null;
     let lastChatId = null;
 
     function openModal(tab = "account") {
@@ -729,6 +714,8 @@
       currentPlayer = null;
       currentRoomCode = null;
       currentRoom = null;
+      lastSyncedStateStamp = null;
+      lastProcessedShotId = null;
       document.getElementById("authBox").classList.remove("hidden");
       document.getElementById("profileBox").classList.add("hidden");
       renderWalletHud();
@@ -781,6 +768,8 @@
 
     function attachRoomListener(code) {
       currentRoomCode = code;
+      lastSyncedStateStamp = null;
+      lastProcessedShotId = null;
       if (typeof unsubRoom === "function") unsubRoom();
       document.getElementById("activeRoomBox").classList.remove("hidden");
 
@@ -796,10 +785,18 @@
         }
 
         if (room.status === "playing" && room.gameState) {
-          applyRemoteGameState(room.gameState);
+          const gs = room.gameState;
+          const stamp = gs.stateStamp || `${gs.turnSeat}_${gs.pocketedWhite}_${gs.pocketedBlack}_${gs.phase}`;
+          // Apply remote turn state whenever a new synced turn state arrives and we are not actively simulating our own shot
+          if (stamp !== lastSyncedStateStamp && sim.phase !== "simulating") {
+            lastSyncedStateStamp = stamp;
+            applyRemoteGameState(gs);
+          }
+
+          // Mirror opponent's live shot smoothly
           if (room.shotCommand && room.shotCommand.shotId !== lastProcessedShotId) {
             lastProcessedShotId = room.shotCommand.shotId;
-            if (room.shotCommand.byPlayerId !== currentPlayer.playerId) {
+            if (room.shotCommand.byPlayerId !== currentPlayer?.playerId) {
               triggerRemoteShot(room.shotCommand);
             }
           }
@@ -835,7 +832,7 @@
       }
       document.getElementById("seatsGrid").innerHTML = html;
 
-      const mySeat = Object.values(seatsObj).find(s => s.playerId === currentPlayer.playerId);
+      const mySeat = Object.values(seatsObj).find(s => s.playerId === currentPlayer?.playerId);
       const btn = document.getElementById("lockStakeBtn");
       if (mySeat && mySeat.staked) {
         btn.disabled = true;
@@ -876,7 +873,7 @@
       openModalTabRules();
     }
 
-    // ==================== BOARD, ROTATION, STRICT TURN & DOCK SLIDER ====================
+    // ==================== BOARD, ROTATION, STRICT TURN & SCREEN-ACCURATE AIM ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -923,15 +920,10 @@
       return pieces;
     }
 
-    // Seat angles in board coordinates:
-    // Seat 0 = Bottom (+PI/2), Seat 1 = Top (-PI/2), Seat 2 = Bottom (+PI/2) or Left/Right;
-    // To put active turn seat at Bottom (+PI/2) on screen:
-    // viewRotation = (PI/2) - seatBoardAngle(turnSeat)
     function seatBoardAngle(seat, mode) {
       if (mode === "2P") {
         return seat === 0 ? Math.PI / 2 : -Math.PI / 2;
       }
-      // 4P clockwise: seat 0 bottom (+PI/2), seat 1 left (PI), seat 2 top (-PI/2), seat 3 right (0)
       return Math.PI / 2 + seat * (Math.PI / 2);
     }
 
@@ -945,8 +937,6 @@
         const x = seat === 0 ? CENTER + offsetAlongBar : CENTER - offsetAlongBar;
         return { x, y };
       }
-
-      // 4P: seat 0 bottom, seat 1 left, seat 2 top, seat 3 right
       if (seat === 0) return { x: CENTER + offsetAlongBar, y: PLAY_MAX - BASE_OFFSET };
       if (seat === 1) return { x: PLAY_MIN + BASE_OFFSET, y: CENTER - offsetAlongBar };
       if (seat === 2) return { x: CENTER - offsetAlongBar, y: PLAY_MIN + BASE_OFFSET };
@@ -956,6 +946,7 @@
     function createInitialGameState(room) {
       const startPos = getStrikerCoordsForSeat(0, room.mode, 0.5);
       return {
+        stateStamp: `init_${Date.now()}`,
         mode: room.mode,
         turnSeat: 0,
         turnTeam: "A",
@@ -1000,6 +991,12 @@
       return Number(mySeatEntry[0]) === Number(sim.turnSeat);
     }
 
+    function getMySeatNumber() {
+      if (!currentRoom || !currentPlayer) return null;
+      const found = Object.entries(currentRoom.players || {}).find(([, p]) => p.playerId === currentPlayer.playerId);
+      return found ? Number(found[0]) : null;
+    }
+
     function updateDockKnobPosition() {
       const knob = document.getElementById("dockKnob");
       const track = document.getElementById("strikerDockTrack");
@@ -1008,8 +1005,6 @@
       const t = Math.max(0.05, Math.min(0.95, sim.strikerT ?? 0.5));
       const offsetPx = (t - 0.5) * usableW;
       knob.style.transform = `translateX(${offsetPx}px)`;
-      knob.style.left = "0px";
-      knob.style.margin = "0 auto";
     }
 
     function renderPlayerHudCards() {
@@ -1025,8 +1020,8 @@
       document.getElementById("p1Avatar").textContent = p1Name.slice(0, 2).toUpperCase();
       document.getElementById("p2Avatar").textContent = p2Name.slice(0, 2).toUpperCase();
 
-      document.getElementById("p1Score").textContent = sim.pocketedWhite ?? 0;
-      document.getElementById("p2Score").textContent = sim.pocketedBlack ?? 0;
+      document.getElementById("p1Score").textContent = Math.max(0, Number(sim.pocketedWhite) || 0);
+      document.getElementById("p2Score").textContent = Math.max(0, Number(sim.pocketedBlack) || 0);
 
       const pot = currentRoom
         ? (Number(currentRoom.stakePerPlayer) || 10) * Object.keys(seats).length
@@ -1066,7 +1061,19 @@
       renderPlayerHudCards();
     }
 
-    // Convert screen canvas point -> board logical point (undoing currentViewRot around CENTER)
+    // Convert board coordinate -> screen canvas pixel (applying currentViewRot around CENTER)
+    function boardToCanvasPoint(bx, by) {
+      const dx = bx - CENTER;
+      const dy = by - CENTER;
+      const cos = Math.cos(currentViewRot);
+      const sin = Math.sin(currentViewRot);
+      return {
+        x: CENTER + dx * cos - dy * sin,
+        y: CENTER + dx * sin + dy * cos
+      };
+    }
+
+    // Convert screen clientX/clientY -> board logical coordinate (undoing currentViewRot around CENTER)
     function screenToBoardPoint(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       const sx = ((clientX - rect.left) / rect.width) * BOARD_SIZE;
@@ -1083,7 +1090,17 @@
       };
     }
 
-    // Bottom Dock Track Dragging (like reference app)
+    // Rotate a screen-space vector (sx, sy) into board-space vector (bx, by)
+    function screenVecToBoardVec(svx, svy) {
+      const cos = Math.cos(-currentViewRot);
+      const sin = Math.sin(-currentViewRot);
+      return {
+        x: svx * cos - svy * sin,
+        y: svx * sin + svy * cos
+      };
+    }
+
+    // Bottom Dock Track Dragging
     let dockDragging = false;
     const dockTrack = document.getElementById("strikerDockTrack");
 
@@ -1129,49 +1146,62 @@
       dockDragging = false;
     });
 
-    // Direct Board Disk Drag/Slide/Aim/Shoot
-    let dragState = null; // { mode: "sliding" | "aiming", pos: {x, y} }
+    // Direct Board Drag/Slide/Aim/Shoot using screen-accurate pull vector
+    let dragState = null;
 
     function onBoardDown(clientX, clientY) {
       if (!isMyTurnStrict()) return;
       const pt = screenToBoardPoint(clientX, clientY);
       const dist = Math.hypot(pt.x - sim.striker.x, pt.y - sim.striker.y);
-      if (dist <= STRIKER_R * 2.5) {
-        dragState = { mode: "sliding", pos: pt };
+      if (dist <= STRIKER_R * 2.6) {
+        const strikerScreen = boardToCanvasPoint(sim.striker.x, sim.striker.y);
+        dragState = {
+          mode: "sliding",
+          anchorScreenX: strikerScreen.x,
+          anchorScreenY: strikerScreen.y,
+          curScreenX: strikerScreen.x,
+          curScreenY: strikerScreen.y
+        };
       }
     }
 
     function onBoardMove(clientX, clientY) {
       if (!dragState) return;
       if (!isMyTurnStrict()) { dragState = null; return; }
-      const pt = screenToBoardPoint(clientX, clientY);
-      dragState.pos = pt;
 
-      const basePos = getStrikerCoordsForSeat(sim.turnSeat, sim.mode, sim.strikerT);
-      const distFromBase = Math.hypot(pt.x - basePos.x, pt.y - basePos.y);
+      const rect = canvas.getBoundingClientRect();
+      const sx = ((clientX - rect.left) / rect.width) * BOARD_SIZE;
+      const sy = ((clientY - rect.top) / rect.height) * BOARD_SIZE;
+      dragState.curScreenX = sx;
+      dragState.curScreenY = sy;
+
+      const strikerScreen = boardToCanvasPoint(sim.striker.x, sim.striker.y);
+      const screenPullDist = Math.hypot(strikerScreen.x - sx, strikerScreen.y - sy);
 
       if (dragState.mode === "sliding") {
-        // Project onto active seat baseline
+        const pt = screenToBoardPoint(clientX, clientY);
         const seatAng = seatBoardAngle(sim.turnSeat, sim.mode);
         const tangentX = -Math.sin(seatAng);
         const tangentY = Math.cos(seatAng);
-        const relX = pt.x - CENTER;
-        const relY = pt.y - CENTER;
-        const along = relX * tangentX + relY * tangentY;
+        const along = (pt.x - CENTER) * tangentX + (pt.y - CENTER) * tangentY;
         const spanHalf = (PLAY_MAX - PLAY_MIN) / 2 - BASE_SPAN;
-        const clampedAlong = Math.max(-spanHalf, Math.min(spanHalf, along));
-        sim.strikerT = 0.5 + (clampedAlong / (2 * spanHalf));
+        sim.strikerT = 0.5 + (Math.max(-spanHalf, Math.min(spanHalf, along)) / (2 * spanHalf));
         const nextPos = getStrikerCoordsForSeat(sim.turnSeat, sim.mode, sim.strikerT);
         sim.striker.x = nextPos.x;
         sim.striker.y = nextPos.y;
         updateDockKnobPosition();
 
-        if (distFromBase > 28) {
+        const updatedScreen = boardToCanvasPoint(sim.striker.x, sim.striker.y);
+        if (Math.hypot(updatedScreen.x - sx, updatedScreen.y - sy) > 26) {
           dragState.mode = "aiming";
+          dragState.anchorScreenX = updatedScreen.x;
+          dragState.anchorScreenY = updatedScreen.y;
         }
       } else if (dragState.mode === "aiming") {
-        const distNow = Math.hypot(pt.x - sim.striker.x, pt.y - sim.striker.y);
-        if (distNow < 16) dragState.mode = "sliding";
+        // Bring finger back near striker to cancel aim and slide again
+        if (screenPullDist < 16) {
+          dragState.mode = "sliding";
+        }
       }
     }
 
@@ -1181,23 +1211,28 @@
       dragState = null;
       if (!isMyTurnStrict()) return;
 
-      if (cur.mode === "aiming" && cur.pos) {
-        const dx = sim.striker.x - cur.pos.x;
-        const dy = sim.striker.y - cur.pos.y;
-        const pull = Math.hypot(dx, dy);
+      if (cur.mode === "aiming") {
+        const strikerScreen = boardToCanvasPoint(sim.striker.x, sim.striker.y);
+        const sdx = strikerScreen.x - cur.curScreenX;
+        const sdy = strikerScreen.y - cur.curScreenY;
+        const pull = Math.hypot(sdx, sdy);
+
         if (pull >= 18) {
           const maxPull = 145;
           const power = Math.min(1, (pull - 18) / (maxPull - 18));
-          const speed = Math.max(5, power * 25);
-          const ang = Math.atan2(dy, dx);
+          const speed = Math.max(5.5, power * 24);
+          const dirX = sdx / pull;
+          const dirY = sdy / pull;
+          const boardDir = screenVecToBoardVec(dirX, dirY);
+
           const cmd = {
             shotId: `shot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             byPlayerId: currentPlayer?.playerId || "LOCAL_TEST",
             strikerT: sim.strikerT,
             strikerX: sim.striker.x,
             strikerY: sim.striker.y,
-            vx: Math.cos(ang) * speed,
-            vy: Math.sin(ang) * speed
+            vx: boardDir.x * speed,
+            vy: boardDir.y * speed
           };
           lastProcessedShotId = cmd.shotId;
           launchStriker(cmd);
@@ -1428,8 +1463,8 @@
         }
       }
 
-      sim.pocketedWhite = 9 - sim.pieces.filter(p => p.type === "white" && !p.pocketed).length;
-      sim.pocketedBlack = 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length;
+      sim.pocketedWhite = Math.max(0, 9 - sim.pieces.filter(p => p.type === "white" && !p.pocketed).length);
+      sim.pocketedBlack = Math.max(0, 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length);
 
       const queenCovered = sim.queenStatus === "coveredA" || sim.queenStatus === "coveredB";
       let winnerTeam = null;
@@ -1443,10 +1478,10 @@
         winReason = "Team B (Black) සියලු coins සහ Queen pocket කළේය.";
       } else if (sim.pocketedWhite >= 9 && !queenCovered) {
         returnPieceToCenter("white");
-        sim.pocketedWhite = 9 - sim.pieces.filter(p => p.type === "white" && !p.pocketed).length;
+        sim.pocketedWhite = Math.max(0, 9 - sim.pieces.filter(p => p.type === "white" && !p.pocketed).length);
       } else if (sim.pocketedBlack >= 9 && !queenCovered) {
         returnPieceToCenter("black");
-        sim.pocketedBlack = 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length;
+        sim.pocketedBlack = Math.max(0, 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length);
       }
 
       sim.isBreakShot = false;
@@ -1467,13 +1502,19 @@
       sim.striker.vx = 0; sim.striker.vy = 0;
       sim.phase = "aim";
       sim.pocketedThisShot = [];
+      sim.stateStamp = `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
       targetViewRot = computeTargetViewRotation();
       updateDockKnobPosition();
       renderPlayerHudCards();
 
-      const isSender = currentRoom?.shotCommand?.byPlayerId === (currentPlayer?.playerId || "LOCAL_TEST");
-      if (currentRoom && currentRoom.status === "playing" && isSender && currentRoomCode) {
+      const mySeat = getMySeatNumber();
+      const canSync = currentRoom && currentRoom.status === "playing" && currentRoomCode && (
+        currentRoom.shotCommand?.byPlayerId === currentPlayer?.playerId || mySeat === sim.turnSeat
+      );
+
+      if (canSync) {
+        lastSyncedStateStamp = sim.stateStamp;
         await window.carromBackend.syncTurnState(currentRoomCode, sim);
         if (winnerTeam) {
           await window.carromBackend.settleMatchResult(currentRoomCode, currentRoom, winnerTeam, winReason);
@@ -1482,10 +1523,9 @@
     }
 
     function drawBoard() {
-      // Smoothly rotate board toward active turn seat
       targetViewRot = computeTargetViewRotation();
       const diff = shortestAngleDiff(currentViewRot, targetViewRot);
-      currentViewRot += diff * 0.14;
+      currentViewRot += diff * 0.16;
       if (Math.abs(diff) < 0.001) currentViewRot = targetViewRot;
 
       ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE);
@@ -1494,7 +1534,6 @@
       ctx.rotate(currentViewRot);
       ctx.translate(-CENTER, -CENTER);
 
-      // Outer wooden frame
       const frameGrad = ctx.createLinearGradient(0, 0, BOARD_SIZE, BOARD_SIZE);
       frameGrad.addColorStop(0, "#7c3aed");
       frameGrad.addColorStop(0.5, "#4c1d95");
@@ -1504,7 +1543,6 @@
       ctx.roundRect(0, 0, BOARD_SIZE, BOARD_SIZE, 22);
       ctx.fill();
 
-      // Golden corner accents
       ctx.fillStyle = "#facc15";
       [[0, 0], [BOARD_SIZE - 56, 0], [0, BOARD_SIZE - 56], [BOARD_SIZE - 56, BOARD_SIZE - 56]].forEach(([gx, gy]) => {
         ctx.beginPath();
@@ -1512,7 +1550,6 @@
         ctx.fill();
       });
 
-      // Birch/Maple playing surface
       const surfGrad = ctx.createRadialGradient(CENTER, CENTER, 40, CENTER, CENTER, PLAY_SIZE * 0.72);
       surfGrad.addColorStop(0, "#f5d79b");
       surfGrad.addColorStop(1, "#dfa962");
@@ -1525,7 +1562,6 @@
       ctx.lineWidth = 3;
       ctx.strokeRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE);
 
-      // Decorative mandala / rosette in center (like reference screenshots)
       ctx.save();
       ctx.strokeStyle = "rgba(120, 53, 15, 0.32)";
       ctx.lineWidth = 1.6;
@@ -1540,11 +1576,9 @@
       }
       ctx.restore();
 
-      // 4 Baselines (Top, Bottom, Left, Right)
       ctx.strokeStyle = "#7c2d12";
       ctx.lineWidth = 1.8;
 
-      // Horizontal (Bottom & Top)
       [PLAY_MAX - BASE_OFFSET, PLAY_MIN + BASE_OFFSET].forEach((by) => {
         ctx.beginPath();
         ctx.moveTo(PLAY_MIN + BASE_SPAN, by - 8);
@@ -1562,7 +1596,6 @@
         });
       });
 
-      // Vertical (Left & Right)
       [PLAY_MIN + BASE_OFFSET, PLAY_MAX - BASE_OFFSET].forEach((bx) => {
         ctx.beginPath();
         ctx.moveTo(bx - 8, PLAY_MIN + BASE_SPAN);
@@ -1580,7 +1613,6 @@
         });
       });
 
-      // 4 Pockets
       POCKETS.forEach((pk) => {
         ctx.fillStyle = "#090d16";
         ctx.beginPath();
@@ -1591,7 +1623,6 @@
         ctx.stroke();
       });
 
-      // Coins
       for (const p of sim.pieces) {
         if (p.pocketed) continue;
         ctx.save();
@@ -1622,37 +1653,6 @@
         ctx.restore();
       }
 
-      // Aim / Trajectory preview
-      if (dragState && dragState.mode === "aiming" && dragState.pos) {
-        const dx = sim.striker.x - dragState.pos.x;
-        const dy = sim.striker.y - dragState.pos.y;
-        const pull = Math.hypot(dx, dy);
-        const ang = Math.atan2(dy, dx);
-
-        ctx.save();
-        ctx.setLineDash([7, 6]);
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.7)";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(sim.striker.x, sim.striker.y, Math.min(145, pull), 0, Math.PI * 2);
-        ctx.stroke();
-
-        if (pull >= 18) {
-          ctx.setLineDash([6, 6]);
-          ctx.strokeStyle = "#f97316";
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.moveTo(sim.striker.x, sim.striker.y);
-          ctx.lineTo(
-            sim.striker.x + Math.cos(ang) * (Math.min(145, pull) * 1.6 + 45),
-            sim.striker.y + Math.sin(ang) * (Math.min(145, pull) * 1.6 + 45)
-          );
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      // Striker Disk
       if (sim.striker.x > 0 && sim.striker.y > 0) {
         ctx.save();
         ctx.shadowColor = "rgba(0,0,0,0.45)";
@@ -1674,7 +1674,6 @@
         ctx.strokeStyle = dragState ? "#facc15" : "#0c4a6e";
         ctx.stroke();
 
-        // Inner star/ring
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.arc(sim.striker.x, sim.striker.y, 5, 0, Math.PI * 2);
@@ -1683,6 +1682,38 @@
       }
 
       ctx.restore();
+
+      // Draw aim line in screen space so it always points strictly in the pull-opposite screen direction
+      if (dragState && dragState.mode === "aiming") {
+        const strikerScreen = boardToCanvasPoint(sim.striker.x, sim.striker.y);
+        const sdx = strikerScreen.x - dragState.curScreenX;
+        const sdy = strikerScreen.y - dragState.curScreenY;
+        const pull = Math.hypot(sdx, sdy);
+
+        ctx.save();
+        ctx.setLineDash([7, 6]);
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.75)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(strikerScreen.x, strikerScreen.y, Math.min(145, pull), 0, Math.PI * 2);
+        ctx.stroke();
+
+        if (pull >= 18) {
+          const nx = sdx / pull;
+          const ny = sdy / pull;
+          ctx.setLineDash([6, 6]);
+          ctx.strokeStyle = "#f97316";
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(strikerScreen.x, strikerScreen.y);
+          ctx.lineTo(
+            strikerScreen.x + nx * (Math.min(145, pull) * 1.6 + 45),
+            strikerScreen.y + ny * (Math.min(145, pull) * 1.6 + 45)
+          );
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
 
     function loop() {
