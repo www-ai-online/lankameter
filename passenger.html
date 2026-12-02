@@ -48,6 +48,25 @@
     let incomingCallData = null;
     let iceUnsub = null;
     let callStateUnsub = null;
+    let isMuted = false;
+    let isSpeakerOff = false;
+
+    function resetControlsUI() {
+      isMuted = false;
+      isSpeakerOff = false;
+      const muteBtn = document.getElementById("muteBtn");
+      const spkBtn = document.getElementById("speakerBtn");
+      if (muteBtn) {
+        muteBtn.textContent = "Mute";
+        muteBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
+      }
+      if (spkBtn) {
+        spkBtn.textContent = "Speaker: On";
+        spkBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
+      }
+      const audioEl = document.getElementById("remoteAudio");
+      if (audioEl) audioEl.muted = false;
+    }
 
     function resetCallState() {
       if (typeof iceUnsub === "function") { iceUnsub(); iceUnsub = null; }
@@ -59,9 +78,45 @@
       }
       incomingCallId = null;
       incomingCallData = null;
+      resetControlsUI();
       document.getElementById("incomingBanner").classList.add("hidden");
       document.getElementById("activeCallBanner").classList.add("hidden");
     }
+
+    window.toggleMute = function () {
+      if (!localStream) return;
+      const track = localStream.getAudioTracks()[0];
+      if (!track) return;
+      isMuted = !isMuted;
+      track.enabled = !isMuted;
+
+      const btn = document.getElementById("muteBtn");
+      if (isMuted) {
+        btn.textContent = "Unmute";
+        btn.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer";
+      } else {
+        btn.textContent = "Mute";
+        btn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
+      }
+    };
+
+    window.toggleSpeaker = function () {
+      const audioEl = document.getElementById("remoteAudio");
+      const btn = document.getElementById("speakerBtn");
+      if (!audioEl) return;
+
+      isSpeakerOff = !isSpeakerOff;
+      audioEl.muted = isSpeakerOff;
+      audioEl.volume = isSpeakerOff ? 0 : 1;
+
+      if (isSpeakerOff) {
+        btn.textContent = "Speaker: Off";
+        btn.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer";
+      } else {
+        btn.textContent = "Speaker: On";
+        btn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
+      }
+    };
 
     window.acceptIncomingCall = async function () {
       if (!incomingCallId || !incomingCallData || !incomingCallData.offer) return;
@@ -69,6 +124,7 @@
       const callData = incomingCallData;
 
       try {
+        resetControlsUI();
         document.getElementById("incomingBanner").classList.add("hidden");
         document.getElementById("activeCallBanner").classList.remove("hidden");
         document.getElementById("activeCallLabel").textContent = `සජීවී Call — ${callData.vehicleLabel || callData.fromAppId}`;
@@ -168,12 +224,22 @@
     </div>
 
     <!-- Active Call Banner -->
-    <div id="activeCallBanner" class="hidden bg-emerald-900 text-white rounded-2xl px-4 py-3 flex items-center justify-between shadow">
+    <div id="activeCallBanner" class="hidden bg-emerald-900 text-white rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow">
       <div class="flex items-center gap-2 text-sm font-bold">
         <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
         <span id="activeCallLabel">සජීවී Call ක්‍රියාත්මකයි</span>
       </div>
-      <button type="button" onclick="hangupReceiverCall()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-extrabold cursor-pointer">Cut Call</button>
+      <div class="flex items-center gap-2">
+        <button id="muteBtn" type="button" onclick="toggleMute()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
+          Mute
+        </button>
+        <button id="speakerBtn" type="button" onclick="toggleSpeaker()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
+          Speaker: On
+        </button>
+        <button type="button" onclick="hangupReceiverCall()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-extrabold cursor-pointer">
+          Cut Call
+        </button>
+      </div>
     </div>
 
     <!-- Vehicle Type Counts -->
