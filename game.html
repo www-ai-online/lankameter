@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool — Centered Dock, 1.5s Hold Aim, Reload Tab, Levels & Resume</title>
+  <title>Carrom Pool — Left-Aligned Dock, 1s Hold Aim, Reload Tab, Levels & Resume</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -278,7 +278,6 @@
         return { payload, backupMessage };
       },
 
-      // Equal-level room creation & matchmaking
       async createRoom({ hostPlayer, mode, stakePerPlayer }) {
         const maxPlayers = mode === "4P" ? 4 : 2;
         const stake = Math.max(1, Number(stakePerPlayer) || 10);
@@ -575,18 +574,16 @@
 
   <div id="chatToast" class="hidden max-w-md mx-auto mt-1 px-3.5 py-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg text-center"></div>
 
-  <!-- BOARD + CENTERED PARALLEL DOCK -->
-  <main id="boardStage" class="flex-1 flex flex-col items-center justify-center gap-3 my-1 relative w-full">
-    <canvas id="carromCanvas" width="720" height="720"></canvas>
+  <!-- BOARD + LEFT-ALIGNED PARALLEL DOCK -->
+  <main id="boardStage" class="flex-1 flex flex-col justify-center gap-3 my-1 relative w-full">
+    <canvas id="carromCanvas" width="720" height="720" class="mx-auto"></canvas>
 
-    <!-- Dock bar centered directly beneath board baseline span -->
     <div id="strikerDockTrack" class="dock-track relative h-12 rounded-full border-2 border-amber-900 flex items-center" style="position: relative; left: 0px; width: 220px;">
       <div id="dockKnob" class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm shadow-lg cursor-grab active:cursor-grabbing border-2 border-white" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 30% 30%, #e0f2fe, #38bdf8 55%, #0284c7 100%); color: #082f49;">
         ★
       </div>
     </div>
 
-    <!-- Trophy & Winning Coins Fly Overlay -->
     <div id="winTrophyOverlay" class="hidden fixed inset-0 z-40 pointer-events-none flex flex-col items-center justify-center">
       <div class="trophy-pop bg-slate-950/90 border-2 border-amber-400 rounded-3xl px-6 py-5 text-center shadow-2xl">
         <div class="text-6xl leading-none mb-2">🏆</div>
@@ -602,10 +599,9 @@
     </button>
 
     <div id="liveStatusPill" class="px-3 py-1.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-bold text-amber-200 text-center truncate max-w-[55vw]">
-      Slide කර 1.5s Hold කර Aim කරන්න
+      Slide කර 1s Hold කර Aim කරන්න
     </div>
 
-    <!-- Right menu button (☰) opens Account, Reload, Room, Rules -->
     <button type="button" onclick="openModal('account')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
       ☰
     </button>
@@ -673,7 +669,7 @@
         </div>
       </div>
 
-      <!-- RELOAD TAB (DIALOG ONLY, WON COINS 100-1000 @ RS. 0.50 + BACKUP MSG) -->
+      <!-- RELOAD TAB -->
       <div id="paneReload" class="hidden space-y-3">
         <form onsubmit="handleDialogReloadSubmit(event)" class="bg-slate-800/80 border border-amber-500/40 rounded-xl p-3 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -730,7 +726,7 @@
         </form>
       </div>
 
-      <!-- ROOM & EQUAL-LEVEL MATCHMAKING TAB -->
+      <!-- ROOM TAB -->
       <div id="paneRoom" class="hidden space-y-3">
         <div class="grid grid-cols-2 gap-2.5">
           <div>
@@ -781,7 +777,7 @@
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
           <div class="font-extrabold text-amber-300">පාලනය, Levels & Resume නීති</div>
-          <p>• <b>1.5s Hold Aim:</b> Knob එක hold කරගෙන තත්පර 1.5ක් සිටින විට aim line පෙන්වයි; slide කරද්දී aim එක එන්නේ නැත.</p>
+          <p>• <b>1s Hold Aim:</b> Knob එක hold කරගෙන තත්පර 1ක් සිටින විට aim line පෙන්වයි; slide කරද්දී aim එක එන්නේ නැත.</p>
           <p>• <b>Level Up & Aim Boost:</b> Level 1 සිට ඉහළට යන විට aim length වැඩි වන අතර සමාන level players පමණක් set වේ.</p>
           <p>• <b>Signal / Refresh Resume:</b> Signal නැති වුණත් refresh කළත් නැවතුණ තැනින්ම resume වේ (coins/progress අපතේ නොයයි).</p>
         </div>
@@ -804,7 +800,7 @@
   </div>
 
   <script>
-    const HOLD_TO_AIM_MS = 1500; // 1.5 seconds hold before aim appears
+    const HOLD_TO_AIM_MS = 1000; // 1.0 second hold before aim appears
 
     let authMode = "login";
     let currentPlayer = null;
@@ -1224,7 +1220,7 @@
       }, 2100);
     }
 
-    // ==================== BOARD, EXACT CENTERING, RESUME & 1.5s HOLD AIM ====================
+    // ==================== BOARD, LEFT-ALIGNED DOCK, RESUME & 1s HOLD AIM ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -1422,7 +1418,7 @@
       };
     }
 
-    // Centered strictly under the board's bottom baseline span
+    // Shifted slightly left so it aligns cleanly with the board baseline even on skewed viewports
     function layoutParallelDock() {
       const dockTrack = document.getElementById("strikerDockTrack");
       const stage = document.getElementById("boardStage");
@@ -1435,13 +1431,12 @@
       const minX = Math.min(leftDot.x, rightDot.x);
       const maxX = Math.max(leftDot.x, rightDot.x);
       const spanScreenW = Math.max(80, maxX - minX);
-      const pad = 32;
+      const pad = 28;
       const trackW = spanScreenW + pad;
 
-      // Exact board horizontal center
-      const boardCenterX = rect.left + rect.width / 2;
+      const spanMidX = (minX + maxX) / 2 - 12;
       const stageRect = stage.getBoundingClientRect();
-      const relLeft = (boardCenterX - trackW / 2) - stageRect.left;
+      const relLeft = Math.max(8, (spanMidX - trackW / 2) - stageRect.left);
 
       dockTrack.style.width = `${trackW}px`;
       dockTrack.style.left = `${relLeft}px`;
@@ -1452,7 +1447,6 @@
 
     function getParallelKnobCenterInTrack() {
       const dockTrack = document.getElementById("strikerDockTrack");
-      const rect = canvas.getBoundingClientRect();
       const trackRect = dockTrack.getBoundingClientRect();
 
       const leftDot = boardLogicalToViewport(PLAY_MIN + BASE_SPAN, PLAY_MAX - BASE_OFFSET, currentViewRot);
@@ -1525,7 +1519,7 @@
           ? "Coins චලනය වෙමින්..."
           : (!myTurn && currentRoom?.status === "playing")
             ? `${activeLabel} ගේ වාරය — රැඳී සිටින්න`
-            : `${activeLabel} — Slide / 1.5s Hold Aim`;
+            : `${activeLabel} — Slide / 1s Hold Aim`;
     }
 
     function applyRemoteGameState(state) {
@@ -1540,7 +1534,7 @@
       renderPlayerHudCards();
     }
 
-    // ==================== KNOB-ONLY SLIDE + 1.5s HOLD TO AIM ====================
+    // ==================== KNOB-ONLY SLIDE + 1s HOLD TO AIM ====================
     let dockControl = null;
     const dockKnob = document.getElementById("dockKnob");
 
@@ -1586,7 +1580,7 @@
       if (Math.hypot(clientX - pos.viewportX, clientY - pos.viewportY) > 38) return;
 
       dockControl = {
-        mode: "sliding", // "sliding" | "aiming"
+        mode: "sliding",
         startX: clientX,
         startY: clientY,
         startT: sim.strikerT ?? 0.5,
@@ -1614,7 +1608,6 @@
       dockControl.curY = clientY;
 
       if (dockControl.mode === "sliding") {
-        // While sliding left/right, reset 1.5s hold timer so aim never pops up mid-slide
         if (movedDist > 3) {
           armHoldAimTimer();
         }
@@ -2087,7 +2080,6 @@
         ctx.stroke();
       }
 
-      // Level-boosted Aim Line (shown only after 1.5s hold in aiming mode)
       if (dockControl && dockControl.mode === "aiming" && sim.striker.x > 0 && sim.striker.y > 0) {
         const sdx = dockControl.lockedX - dockControl.curX;
         const sdy = dockControl.lockedY - dockControl.curY;
