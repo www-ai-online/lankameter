@@ -380,10 +380,10 @@
   <header class="w-full bg-slate-950/90 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0">
       <span class="text-sm sm:text-base font-extrabold text-amber-400 truncate">CARROM ARENA</span>
-      <span id="miniTurnPill" class="hidden sm:inline-block px-2 py-0.5 rounded bg-slate-800 text-[11px] font-bold text-sky-300">-</span>
+      <span id="miniTurnPill" class="px-2 py-0.5 rounded bg-slate-800 text-[11px] font-bold text-sky-300 truncate">-</span>
     </div>
 
-    <div class="flex items-center gap-1.5">
+    <div class="flex items-center gap-1.5 shrink-0">
       <button type="button" onclick="openSheet('score')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-amber-300 cursor-pointer">
         ලකුණු / නීති
       </button>
@@ -400,7 +400,7 @@
   <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-3">
     <canvas id="carromCanvas" width="720" height="720"></canvas>
     <div id="bottomStatusBar" class="mt-2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] text-slate-300 font-semibold text-center">
-      Disk එක ඇඟිල්ලෙන් slide කර aim කරලා අතහරින්න · ඉහළ buttons වලින් Wallet / Room / Scores බලන්න
+      Disk එක touch කර දෙපැත්තට slide කරන්න · aim අරන් අතහැරියම shoot වේ
     </div>
   </main>
 
@@ -414,7 +414,6 @@
         <button type="button" onclick="closeSheets()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">Close ✕</button>
       </div>
 
-      <!-- Auth Form -->
       <div id="authBox" class="space-y-3">
         <div class="flex gap-2 bg-slate-800 p-1 rounded-xl">
           <button id="tabLogin" type="button" onclick="switchAuthTab('login')" class="flex-1 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">Login</button>
@@ -440,7 +439,6 @@
         </form>
       </div>
 
-      <!-- Logged-in Profile & Ledger -->
       <div id="profileBox" class="hidden space-y-3 text-xs">
         <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-3.5 space-y-1.5">
           <div class="flex justify-between">
@@ -561,8 +559,8 @@
 
       <div class="bg-slate-800/50 rounded-xl p-3.5 space-y-1.5 text-slate-300 leading-relaxed">
         <div class="font-extrabold text-sky-400">සම්මත කැරම් නීති (ICF Rules)</div>
-        <p>1. <b>Disk Aim & Shoot:</b> Striker disk එක ඇඟිල්ලෙන් slide කරලා ඕනෑම දිශාවකට drag කර aim අරන් අතහැරියාම shoot වේ (වෙනම baseline slider නැත).</p>
-        <p>2. <b>Turn Continuation:</b> තම කණ්ඩායමේ coin එකක් pocket වුණොත් turn එක දිගටම යයි.</p>
+        <p>1. <b>Turn Lock:</b> තමන්ගේ වාරය එනකන් අනිත් players ට disk එක සෙලවීමට හෝ shoot කිරීමට නොහැක.</p>
+        <p>2. <b>Slide & Aim:</b> Striker disk එක touch කර දෙපැත්තට slide කරන්න; aim කරලා අතහැරියම shoot වේ (අතහරින්නේ නැතුව disk එක ළඟට ගෙනාවොත් cancel වේ).</p>
         <p>3. <b>Queen & Cover:</b> Queen pocket කළ විට එම පහරින් හෝ ඊළඟ පහරින් තම coin එකක් pocket කර Cover කළ යුතුය; නැතිනම් Queen මැදට පැමිණේ.</p>
         <p>4. <b>Foul:</b> Striker pocket වුණොත් Foul වී due/penalty coin එකක් return වේ.</p>
       </div>
@@ -676,6 +674,7 @@
       document.getElementById("authBox").classList.remove("hidden");
       document.getElementById("profileBox").classList.add("hidden");
       document.getElementById("topCoinBadge").textContent = "Login / Coins";
+      updateGameHud();
     }
 
     function renderWalletHud() {
@@ -816,7 +815,7 @@
       openSheet("score");
     }
 
-    // ==================== FULL BOARD + DIRECT DISK DRAG/AIM/SHOOT ====================
+    // ==================== FULL BOARD + STRICT TURN LOCK + SLIDE/AIM/SHOOT ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -839,24 +838,6 @@
       { x: PLAY_MIN + 22, y: PLAY_MAX - 22 },
       { x: PLAY_MAX - 22, y: PLAY_MAX - 22 }
     ];
-
-    let sim = {
-      mode: "2P",
-      turnSeat: 0,
-      turnTeam: "A",
-      isBreakShot: true,
-      queenStatus: "onBoard",
-      queenOwnerTeam: null,
-      dueCoins: { A: 0, B: 0 },
-      pocketedWhite: 0,
-      pocketedBlack: 0,
-      strikerT: 0.5,
-      pieces: [],
-      striker: { x: CENTER, y: PLAY_MAX - BASE_OFFSET, vx: 0, vy: 0, r: STRIKER_R },
-      phase: "aim", // "aim" | "simulating"
-      pocketedThisShot: [],
-      ruleNote: "Break Shot — Disk එක slide කර aim අරන් අතහරින්න"
-    };
 
     function buildStandardRack() {
       const pieces = [];
@@ -881,6 +862,24 @@
       return pieces;
     }
 
+    function getBaselineY(seat, mode) {
+      if (mode === "2P") return seat === 0 ? PLAY_MAX - BASE_OFFSET : PLAY_MIN + BASE_OFFSET;
+      return (seat % 2 === 0) ? PLAY_MAX - BASE_OFFSET : PLAY_MIN + BASE_OFFSET;
+    }
+
+    function getBaselineX(t) {
+      const clamped = Math.max(0.04, Math.min(0.96, t));
+      const leftX = PLAY_MIN + BASE_SPAN;
+      const rightX = PLAY_MAX - BASE_SPAN;
+      return leftX + (rightX - leftX) * clamped;
+    }
+
+    function tFromBaselineX(x) {
+      const leftX = PLAY_MIN + BASE_SPAN;
+      const rightX = PLAY_MAX - BASE_SPAN;
+      return Math.max(0.04, Math.min(0.96, (x - leftX) / (rightX - leftX)));
+    }
+
     function createInitialGameState(room) {
       return {
         mode: room.mode,
@@ -895,34 +894,17 @@
         strikerT: 0.5,
         pieces: buildStandardRack(),
         striker: { x: CENTER, y: getBaselineY(0, room.mode), vx: 0, vy: 0, r: STRIKER_R },
-        phase: "aim",
+        phase: "aim", // "aim" | "simulating"
         pocketedThisShot: [],
         ruleNote: "Break Shot — Disk එක slide කර aim අරන් අතහරින්න"
       };
     }
 
-    // Initialize local offline/demo board immediately so user can see & test board right away
-    sim = createInitialGameState({ mode: "2P" });
-
-    function getBaselineY(seat, mode) {
-      if (mode === "2P") return seat === 0 ? PLAY_MAX - BASE_OFFSET : PLAY_MIN + BASE_OFFSET;
-      return (seat % 2 === 0) ? PLAY_MAX - BASE_OFFSET : PLAY_MIN + BASE_OFFSET;
-    }
-
-    function getBaselineX(t) {
-      const clamped = Math.max(0.05, Math.min(0.95, t));
-      const leftX = PLAY_MIN + BASE_SPAN;
-      const rightX = PLAY_MAX - BASE_SPAN;
-      return leftX + (rightX - leftX) * clamped;
-    }
-
-    function tFromBaselineX(x) {
-      const leftX = PLAY_MIN + BASE_SPAN;
-      const rightX = PLAY_MAX - BASE_SPAN;
-      return Math.max(0.05, Math.min(0.95, (x - leftX) / (rightX - leftX)));
-    }
+    let sim = createInitialGameState({ mode: "2P" });
 
     function applyRemoteGameState(state) {
+      // Cancel any active local drag when remote turn/state arrives
+      dragState = null;
       sim = JSON.parse(JSON.stringify(state));
       sim.striker.x = getBaselineX(sim.strikerT ?? 0.5);
       sim.striker.y = getBaselineY(sim.turnSeat ?? 0, sim.mode);
@@ -931,13 +913,26 @@
       updateGameHud();
     }
 
+    function isMyTurnStrict() {
+      if (sim.phase !== "aim") return false;
+      if (!currentRoom || currentRoom.status !== "playing") return true; // offline demo mode
+      if (!currentPlayer) return false;
+      const mySeatEntry = Object.entries(currentRoom.players || {}).find(([, p]) => p.playerId === currentPlayer.playerId);
+      if (!mySeatEntry) return false;
+      return Number(mySeatEntry[0]) === Number(sim.turnSeat);
+    }
+
     function updateGameHud() {
       const teamLabel = sim.turnTeam === "A" ? "Team A (White)" : "Team B (Black)";
       const seatPlayer = currentRoom?.players?.[sim.turnSeat];
       const pName = seatPlayer ? `${seatPlayer.name} (S${sim.turnSeat + 1})` : `Seat ${sim.turnSeat + 1}`;
+      const myTurn = isMyTurnStrict();
+      const lockBadge = (currentRoom && currentRoom.status === "playing")
+        ? (myTurn ? " · ඔබේ වාරයයි" : " · වාරය එනතුරු රැඳී සිටින්න")
+        : "";
 
-      document.getElementById("miniTurnPill").textContent = `${pName} · ${teamLabel}`;
-      document.getElementById("hudTurnText").textContent = `${pName} · ${teamLabel}`;
+      document.getElementById("miniTurnPill").textContent = `${pName} · ${teamLabel}${lockBadge}`;
+      document.getElementById("hudTurnText").textContent = `${pName} · ${teamLabel}${lockBadge}`;
 
       let qText = "Board එකේ ඇත";
       if (sim.queenStatus === "pendingCoverA") qText = "Team A Cover කළ යුතුය";
@@ -950,23 +945,21 @@
       document.getElementById("scoreWhite").textContent = `${sim.pocketedWhite} / 9`;
       document.getElementById("scoreBlack").textContent = `${sim.pocketedBlack} / 9`;
       document.getElementById("hudDueCoins").textContent = `${sim.dueCoins?.A || 0} / ${sim.dueCoins?.B || 0}`;
-      document.getElementById("bottomStatusBar").textContent = `${pName} (${teamLabel}) · ${sim.ruleNote}`;
+
+      if (sim.phase === "simulating") {
+        document.getElementById("bottomStatusBar").textContent = "Coins චලනය වෙමින් පවතී — කරුණාකර රැඳී සිටින්න...";
+      } else if (!myTurn) {
+        document.getElementById("bottomStatusBar").textContent = `දැන් ${pName} (${teamLabel}) ගේ වාරයයි — ඔබේ වාරය එනකන් ගැසිය නොහැක.`;
+      } else {
+        document.getElementById("bottomStatusBar").textContent = `${pName} (${teamLabel}) — Disk එක touch කර දෙපැත්තට slide කරන්න, aim කර අතහරින්න.`;
+      }
     }
 
-    function canControlTurn() {
-      if (sim.phase !== "aim") return false;
-      // If not in a live room, allow local testing
-      if (!currentRoom || currentRoom.status !== "playing") return true;
-      if (!currentPlayer) return false;
-      const mySeatEntry = Object.entries(currentRoom.players || {}).find(([, p]) => p.playerId === currentPlayer.playerId);
-      if (!mySeatEntry) return false;
-      return Number(mySeatEntry[0]) === Number(sim.turnSeat);
-    }
-
-    // Direct disk interaction:
-    // - Drag directly on/near striker disk along baseline to position OR pull back/aim to shoot
-    let dragMode = null; // "slide" | "aim" | null
-    let pointerPos = null;
+    // Touch / Mouse interaction:
+    // - Touch on/around striker disk to start sliding along baseline
+    // - Drag left/right along baseline to move disk smoothly back & forth
+    // - Pull back (away from baseline) to aim; if brought back close to striker (< 14px) or released without pulling, cancels shot so you can re-slide or re-aim
+    let dragState = null; // { mode: "sliding" | "aiming", pos: {x, y} }
 
     function getBoardPoint(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
@@ -976,68 +969,79 @@
       };
     }
 
-    function handleDown(clientX, clientY) {
-      if (!canControlTurn()) return;
+    function onPointerStart(clientX, clientY) {
+      if (!isMyTurnStrict()) return;
       const pt = getBoardPoint(clientX, clientY);
-      const dist = Math.hypot(pt.x - sim.striker.x, pt.y - sim.striker.y);
-      if (dist <= 46) {
-        // If dragging mostly horizontally along baseline, slide; if pulling away from baseline, aim
-        const baseY = getBaselineY(sim.turnSeat, sim.mode);
-        if (Math.abs(pt.y - baseY) < 16 && dist < 24) {
-          dragMode = "slide";
-        } else {
-          dragMode = "aim";
-        }
-        pointerPos = pt;
+      const distToStriker = Math.hypot(pt.x - sim.striker.x, pt.y - sim.striker.y);
+      if (distToStriker <= STRIKER_R * 2.4) {
+        dragState = { mode: "sliding", pos: pt };
       }
     }
 
-    function handleMove(clientX, clientY) {
-      if (!dragMode || !canControlTurn()) return;
+    function onPointerDrag(clientX, clientY) {
+      if (!dragState) return;
+      if (!isMyTurnStrict()) {
+        dragState = null;
+        return;
+      }
       const pt = getBoardPoint(clientX, clientY);
-      pointerPos = pt;
+      dragState.pos = pt;
 
-      if (dragMode === "slide") {
-        // Switch to "aim" if user pulls vertically away from baseline
-        const baseY = getBaselineY(sim.turnSeat, sim.mode);
-        if (Math.abs(pt.y - baseY) > 26) {
-          dragMode = "aim";
-          return;
-        }
-        sim.striker.x = Math.max(PLAY_MIN + BASE_SPAN, Math.min(PLAY_MAX - BASE_SPAN, pt.x));
+      const baseY = getBaselineY(sim.turnSeat, sim.mode);
+      const dyFromBase = Math.abs(pt.y - baseY);
+
+      if (dragState.mode === "sliding") {
+        // Move striker horizontally along baseline as long as pointer stays reasonably near baseline
+        const clampedX = Math.max(PLAY_MIN + BASE_SPAN, Math.min(PLAY_MAX - BASE_SPAN, pt.x));
+        sim.striker.x = clampedX;
         sim.striker.y = baseY;
-        sim.strikerT = tFromBaselineX(sim.striker.x);
+        sim.strikerT = tFromBaselineX(clampedX);
+
+        // Once user pulls noticeably away from the baseline, switch to aiming mode from current disk position
+        if (dyFromBase > 28) {
+          dragState.mode = "aiming";
+        }
+      } else if (dragState.mode === "aiming") {
+        // Keep disk locked on baseline while aiming; if user brings finger right back onto striker disk, return to sliding mode
+        const distNow = Math.hypot(pt.x - sim.striker.x, pt.y - sim.striker.y);
+        if (distNow < 16) {
+          dragState.mode = "sliding";
+        }
       }
     }
 
-    async function handleUp() {
-      if (!dragMode) return;
-      const modeUsed = dragMode;
-      const lastPt = pointerPos;
-      dragMode = null;
-      pointerPos = null;
+    async function onPointerRelease() {
+      if (!dragState) return;
+      const currentDrag = dragState;
+      dragState = null;
 
-      if (modeUsed === "aim" && lastPt && canControlTurn()) {
-        // Pull-back vector from pointer toward striker
-        const dx = sim.striker.x - lastPt.x;
-        const dy = sim.striker.y - lastPt.y;
-        const pull = Math.hypot(dx, dy);
-        if (pull >= 10) {
+      if (!isMyTurnStrict()) return;
+
+      if (currentDrag.mode === "aiming" && currentDrag.pos) {
+        const dx = sim.striker.x - currentDrag.pos.x;
+        const dy = sim.striker.y - currentDrag.pos.y;
+        const pullDist = Math.hypot(dx, dy);
+
+        // Minimum pull threshold prevents accidental tap/cancel shots
+        if (pullDist >= 18) {
           const maxPull = 145;
-          const power = Math.min(1, pull / maxPull);
-          const speed = Math.max(4.5, power * 25);
-          const ang = Math.atan2(dy, dx);
+          const powerRatio = Math.min(1, (pullDist - 18) / (maxPull - 18));
+          const speed = Math.max(5, powerRatio * 25);
+          const angle = Math.atan2(dy, dx);
+
           const cmd = {
             shotId: `shot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
             byPlayerId: currentPlayer?.playerId || "LOCAL_TEST",
             strikerT: sim.strikerT,
             strikerX: sim.striker.x,
             strikerY: sim.striker.y,
-            vx: Math.cos(ang) * speed,
-            vy: Math.sin(ang) * speed
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed
           };
+
           lastProcessedShotId = cmd.shotId;
           launchStriker(cmd);
+
           if (currentRoom && currentRoom.status === "playing" && currentRoomCode) {
             await window.carromBackend.sendShot(currentRoomCode, cmd);
           }
@@ -1045,27 +1049,29 @@
       }
     }
 
-    canvas.addEventListener("mousedown", (e) => handleDown(e.clientX, e.clientY));
-    window.addEventListener("mousemove", (e) => handleMove(e.clientX, e.clientY));
-    window.addEventListener("mouseup", () => handleUp());
+    canvas.addEventListener("mousedown", (e) => onPointerStart(e.clientX, e.clientY));
+    window.addEventListener("mousemove", (e) => onPointerDrag(e.clientX, e.clientY));
+    window.addEventListener("mouseup", () => onPointerRelease());
 
     canvas.addEventListener("touchstart", (e) => {
       if (e.touches.length > 0) {
         e.preventDefault();
-        handleDown(e.touches[0].clientX, e.touches[0].clientY);
+        onPointerStart(e.touches[0].clientX, e.touches[0].clientY);
       }
     }, { passive: false });
 
     window.addEventListener("touchmove", (e) => {
-      if (dragMode && e.touches.length > 0) {
+      if (dragState && e.touches.length > 0) {
         e.preventDefault();
-        handleMove(e.touches[0].clientX, e.touches[0].clientY);
+        onPointerDrag(e.touches[0].clientX, e.touches[0].clientY);
       }
     }, { passive: false });
 
-    window.addEventListener("touchend", () => handleUp());
+    window.addEventListener("touchend", () => onPointerRelease());
+    window.addEventListener("touchcancel", () => { dragState = null; });
 
     function triggerRemoteShot(cmd) {
+      dragState = null;
       sim.strikerT = cmd.strikerT;
       sim.striker.x = cmd.strikerX;
       sim.striker.y = cmd.strikerY;
@@ -1430,20 +1436,35 @@
         ctx.restore();
       }
 
-      // Aim line when dragging to aim
-      if (dragMode === "aim" && pointerPos) {
-        const dx = sim.striker.x - pointerPos.x;
-        const dy = sim.striker.y - pointerPos.y;
-        const pull = Math.min(145, Math.hypot(dx, dy));
+      // Aim line when aiming
+      if (dragState && dragState.mode === "aiming" && dragState.pos) {
+        const dx = sim.striker.x - dragState.pos.x;
+        const dy = sim.striker.y - dragState.pos.y;
+        const pull = Math.hypot(dx, dy);
         const ang = Math.atan2(dy, dx);
+
         ctx.save();
-        ctx.setLineDash([8, 6]);
-        ctx.strokeStyle = "#0284c7";
-        ctx.lineWidth = 3;
+        // Pull vector indicator
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(sim.striker.x, sim.striker.y);
-        ctx.lineTo(sim.striker.x + Math.cos(ang) * (pull * 1.8 + 50), sim.striker.y + Math.sin(ang) * (pull * 1.8 + 50));
+        ctx.lineTo(dragState.pos.x, dragState.pos.y);
         ctx.stroke();
+
+        // Forward shot trajectory line
+        if (pull >= 18) {
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(sim.striker.x, sim.striker.y);
+          ctx.lineTo(
+            sim.striker.x + Math.cos(ang) * (Math.min(145, pull) * 1.8 + 55),
+            sim.striker.y + Math.sin(ang) * (Math.min(145, pull) * 1.8 + 55)
+          );
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -1453,6 +1474,15 @@
         ctx.shadowColor = "rgba(0,0,0,0.45)";
         ctx.shadowBlur = 6;
         ctx.shadowOffsetY = 3;
+
+        if (dragState) {
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 3.5;
+        } else {
+          ctx.strokeStyle = "#0c4a6e";
+          ctx.lineWidth = 2.2;
+        }
+
         const sGrad = ctx.createRadialGradient(
           sim.striker.x - 4, sim.striker.y - 4, 2,
           sim.striker.x, sim.striker.y, sim.striker.r
@@ -1464,8 +1494,6 @@
         ctx.beginPath();
         ctx.arc(sim.striker.x, sim.striker.y, sim.striker.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.lineWidth = 2.2;
-        ctx.strokeStyle = "#0c4a6e";
         ctx.stroke();
         ctx.restore();
       }
