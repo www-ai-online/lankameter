@@ -3,25 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Live Carrom Arena — Coins & Rules</title>
+  <title>Live Carrom — Full Board</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
     body {
       font-family: 'Noto Sans Sinhala', sans-serif;
-      background: radial-gradient(circle at top, #1e293b, #090d16);
+      background: #070b12;
       color: #f8fafc;
       margin: 0;
-      touch-action: manipulation;
+      overflow-x: hidden;
     }
     canvas#carromCanvas {
       touch-action: none;
-      max-width: 100%;
-      height: auto;
-      border-radius: 22px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      width: 100%;
+      max-width: 96vw;
+      max-height: 76vh;
+      aspect-ratio: 1 / 1;
+      border-radius: 20px;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75);
+      display: block;
     }
   </style>
   <script type="module">
@@ -45,8 +52,7 @@
     const db = getDatabase(app);
 
     const COIN_PRICE_LKR = 10;
-    const WINNER_SHARE_RATIO = 0.80; // 80% to winner
-    const APP_FEE_RATIO = 0.20;    // 20% app fee
+    const WINNER_SHARE_RATIO = 0.80;
 
     function normalizePhone(raw) {
       return String(raw || "").replace(/\D/g, "");
@@ -59,8 +65,7 @@
     }
 
     function generatePlayerId() {
-      const num = Math.floor(100000 + Math.random() * 900000);
-      return `PLY-${num}`;
+      return `PLY-${Math.floor(100000 + Math.random() * 900000)}`;
     }
 
     async function logCoinTransaction({ playerId, phone, type, coins, amountLkr = 0, note = "", matchId = "" }) {
@@ -69,7 +74,7 @@
         id: txRef.key,
         playerId,
         phone,
-        type, // REGISTER_BONUS, ADMIN_TOPUP, ADMIN_DEDUCT, MATCH_STAKE, MATCH_WIN, MATCH_REFUND
+        type,
         coins,
         amountLkr,
         coinPrice: COIN_PRICE_LKR,
@@ -80,10 +85,6 @@
     }
 
     window.carromBackend = {
-      COIN_PRICE_LKR,
-      WINNER_SHARE_RATIO,
-      APP_FEE_RATIO,
-
       async registerPlayer(phoneRaw, password, name = "") {
         const phone = normalizePhone(phoneRaw);
         if (phone.length < 7) throw new Error("වලංගු Phone Number එකක් ඇතුළත් කරන්න.");
@@ -131,18 +132,15 @@
         if (!phone || !password) throw new Error("Phone Number සහ Password ඇතුළත් කරන්න.");
 
         const phoneIndexSnap = await get(ref(db, `carrom_phone_index/${phone}`));
-        if (!phoneIndexSnap.exists()) {
-          throw new Error("මෙම Phone Number එක හමු නොවීය. කරුණාකර Register වන්න.");
-        }
+        if (!phoneIndexSnap.exists()) throw new Error("මෙම Phone Number එක හමු නොවීය. Register වන්න.");
+
         const playerId = phoneIndexSnap.val();
         const playerSnap = await get(ref(db, `carrom_players/${playerId}`));
         if (!playerSnap.exists()) throw new Error("Player record හමු නොවීය.");
 
         const p = playerSnap.val();
         const pwHash = await hashPassword(password);
-        if (p.passwordHash !== pwHash) {
-          throw new Error("Password වැරදියි.");
-        }
+        if (p.passwordHash !== pwHash) throw new Error("Password වැරදියි.");
         return p;
       },
 
@@ -172,12 +170,12 @@
           mode,
           maxPlayers,
           stakePerPlayer: stake,
-          status: "waiting", // waiting | playing | finished
+          status: "waiting",
           hostId: hostPlayer.playerId,
           players: {
             0: {
               seat: 0,
-              team: "A", // White
+              team: "A",
               playerId: hostPlayer.playerId,
               name: hostPlayer.name,
               phone: hostPlayer.phone,
@@ -198,7 +196,7 @@
         const roomCode = String(roomCodeRaw || "").trim().toUpperCase();
         const roomRef = ref(db, `carrom_rooms/${roomCode}`);
         const snap = await get(roomRef);
-        if (!snap.exists()) throw new Error("Room Code එක වැරදියි හෝ නොපවතී.");
+        if (!snap.exists()) throw new Error("Room Code එක වැරදියි.");
 
         const room = snap.val();
         if (room.status === "finished") throw new Error("මෙම Room එක අවසන් වී ඇත.");
@@ -215,8 +213,6 @@
         let freeSeat = 0;
         while (seatsTaken.includes(freeSeat)) freeSeat++;
 
-        // 2P: seat 0 -> Team A (White), seat 1 -> Team B (Black)
-        // 4P: seats 0,2 -> Team A (White), seats 1,3 -> Team B (Black)
         const team = (room.mode === "4P")
           ? (freeSeat % 2 === 0 ? "A" : "B")
           : (freeSeat === 0 ? "A" : "B");
@@ -229,7 +225,6 @@
           phone: player.phone,
           staked: false
         });
-
         return roomCode;
       },
 
@@ -250,7 +245,7 @@
           const txRes = await runTransaction(pRef, (curr) => {
             if (!curr) return curr;
             const bal = Number(curr.coins) || 0;
-            if (bal < stake) return; // abort
+            if (bal < stake) return;
             return {
               ...curr,
               coins: bal - stake,
@@ -259,7 +254,7 @@
             };
           });
           if (!txRes.committed) {
-            throw new Error(`ඔබ සතුව ප්‍රමාණවත් Coins නැත (අවශ්‍ය: ${stake} Coins / රු. ${stake * COIN_PRICE_LKR}).`);
+            throw new Error(`Coins මදි (අවශ්‍ය: ${stake} Coins / රු. ${stake * COIN_PRICE_LKR}).`);
           }
 
           await update(ref(db, `carrom_rooms/${roomCode}/players/${mySeat}`), { staked: true });
@@ -336,7 +331,7 @@
             type: "MATCH_WIN",
             coins: perWinnerCoins,
             amountLkr: perWinnerCoins * COIN_PRICE_LKR,
-            note: `Won Room ${roomCode} (80% of ${totalPoolCoins} pool; App fee ${appFeeCoins} coins = Rs.${appFeeLkr})`,
+            note: `Won ${roomCode} (80% of ${totalPoolCoins}; Fee ${appFeeCoins} = Rs.${appFeeLkr})`,
             matchId: roomCode
           });
         }
@@ -373,263 +368,208 @@
           status: "finished",
           result: resultObj
         });
-
         await set(ref(db, `carrom_matches/${roomCode}`), resultObj);
         return resultObj;
       }
     };
   </script>
 </head>
-<body class="min-h-screen py-5 px-3 sm:px-6">
-  <div class="max-w-6xl mx-auto space-y-5">
+<body class="min-h-screen flex flex-col justify-between">
 
-    <!-- Top Header & Wallet Bar -->
-    <header class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-xl">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-extrabold text-amber-400">කැරම් තරඟ පිටිය (Live Carrom)</h1>
-        <p class="text-xs text-slate-300 mt-0.5">
-          1 Coin = <span class="font-bold text-emerald-400">රු. 10</span> · දිනන්නාට <span class="font-bold text-amber-300">80%</span> · App ගාස්තුව <span class="font-bold text-rose-300">20%</span> · ICF Standard Rules
-        </p>
+  <!-- Top Compact Bar with Screen Buttons -->
+  <header class="w-full bg-slate-950/90 border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-sm sm:text-base font-extrabold text-amber-400 truncate">CARROM ARENA</span>
+      <span id="miniTurnPill" class="hidden sm:inline-block px-2 py-0.5 rounded bg-slate-800 text-[11px] font-bold text-sky-300">-</span>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <button type="button" onclick="openSheet('score')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-amber-300 cursor-pointer">
+        ලකුණු / නීති
+      </button>
+      <button type="button" onclick="openSheet('room')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-emerald-300 cursor-pointer">
+        Room / Lobby
+      </button>
+      <button type="button" onclick="openSheet('wallet')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold cursor-pointer">
+        <span id="topCoinBadge">Login / Coins</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Board Area (Full / Prominent Screen) -->
+  <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-3">
+    <canvas id="carromCanvas" width="720" height="720"></canvas>
+    <div id="bottomStatusBar" class="mt-2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-[11px] text-slate-300 font-semibold text-center">
+      Disk එක ඇඟිල්ලෙන් slide කර aim කරලා අතහරින්න · ඉහළ buttons වලින් Wallet / Room / Scores බලන්න
+    </div>
+  </main>
+
+  <!-- ==================== SCREEN SHEETS / MODALS ==================== -->
+
+  <!-- 1. Wallet / Auth / History Sheet -->
+  <div id="sheetWallet" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h2 class="text-base font-extrabold text-amber-400">Player Account & Coin Wallet</h2>
+        <button type="button" onclick="closeSheets()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">Close ✕</button>
       </div>
 
-      <div id="userWalletBar" class="hidden flex flex-wrap items-center gap-3 bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-2.5">
-        <div>
-          <div class="text-[11px] text-slate-400">Player ID</div>
-          <div id="hudPlayerId" class="text-sm font-extrabold font-mono text-sky-400">-</div>
+      <!-- Auth Form -->
+      <div id="authBox" class="space-y-3">
+        <div class="flex gap-2 bg-slate-800 p-1 rounded-xl">
+          <button id="tabLogin" type="button" onclick="switchAuthTab('login')" class="flex-1 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">Login</button>
+          <button id="tabRegister" type="button" onclick="switchAuthTab('register')" class="flex-1 py-1.5 rounded-lg text-slate-300 font-bold text-xs cursor-pointer">Register (New ID)</button>
         </div>
-        <div class="h-7 w-px bg-slate-700"></div>
-        <div>
-          <div class="text-[11px] text-slate-400">Player</div>
-          <div id="hudPlayerName" class="text-xs font-bold text-white">-</div>
-        </div>
-        <div class="h-7 w-px bg-slate-700"></div>
-        <div>
-          <div class="text-[11px] text-slate-400">Coins Balance</div>
-          <div class="text-sm font-extrabold text-amber-400">
-            <span id="hudCoins">0</span> Coins <span class="text-xs text-emerald-300 font-semibold">(රු. <span id="hudLkr">0</span>)</span>
+
+        <form onsubmit="handleAuthSubmit(event)" class="space-y-2.5 text-xs">
+          <div id="nameFieldWrap" class="hidden">
+            <label class="block text-slate-300 font-bold mb-1">නම</label>
+            <input id="authName" type="text" placeholder="ඔබේ නම" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
           </div>
-        </div>
-        <div class="h-7 w-px bg-slate-700"></div>
-        <div class="text-xs">
-          <span class="text-emerald-400 font-bold">W: <span id="hudWins">0</span></span> /
-          <span class="text-rose-400 font-bold">L: <span id="hudLosses">0</span></span>
-        </div>
-        <button type="button" onclick="logoutPlayer()" class="ml-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
-          Logout
-        </button>
-      </div>
-    </header>
-
-    <!-- Auth Section (Phone + Password Register / Login) -->
-    <section id="authSection" class="max-w-xl mx-auto bg-slate-900/95 border border-slate-700 rounded-2xl p-6 shadow-2xl">
-      <div class="flex gap-2 mb-5 bg-slate-800 p-1 rounded-xl">
-        <button id="tabLogin" type="button" onclick="switchAuthTab('login')" class="flex-1 py-2 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-sm cursor-pointer">
-          Login
-        </button>
-        <button id="tabRegister" type="button" onclick="switchAuthTab('register')" class="flex-1 py-2 rounded-lg text-slate-300 font-bold text-sm cursor-pointer">
-          Register (New ID)
-        </button>
-      </div>
-
-      <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4 text-sm">
-        <div id="nameFieldWrap" class="hidden">
-          <label class="block text-slate-300 font-bold mb-1">ඔබේ නම (Optional)</label>
-          <input id="authName" type="text" placeholder="උදා: Kasun Perera" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white outline-none focus:border-amber-400" />
-        </div>
-
-        <div>
-          <label class="block text-slate-300 font-bold mb-1">Phone Number</label>
-          <input id="authPhone" type="tel" required placeholder="0771234567" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white outline-none focus:border-amber-400" />
-        </div>
-
-        <div>
-          <label class="block text-slate-300 font-bold mb-1">Password</label>
-          <input id="authPassword" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white outline-none focus:border-amber-400" />
-        </div>
-
-        <p class="text-xs text-slate-400">
-          * Register වූ විට ඔබට ස්වයංක්‍රීයව <span class="text-sky-400 font-mono font-bold">PLY-XXXXXX</span> Player ID එකක් ලැබේ. Coins මිලදී ගැනීම/ලබාදීම Admin App හරහා එම ID එකට සිදු කෙරේ.
-        </p>
-
-        <button id="authSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm cursor-pointer">
-          Login වන්න
-        </button>
-      </form>
-    </section>
-
-    <!-- Main Lobby & Board Area -->
-    <main id="lobbyAndGameSection" class="hidden space-y-5">
-
-      <!-- Room Create / Join Panel -->
-      <div id="lobbyPanel" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 bg-slate-900/90 border border-slate-700 rounded-2xl p-5 space-y-4">
-          <h2 class="text-base font-extrabold text-amber-400">අලුත් තරඟ Room එකක් සාදන්න හෝ සම්බන්ධ වන්න</h2>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div>
-              <label class="block text-slate-300 font-bold mb-1">Players ගණන</label>
-              <select id="roomModeSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white font-bold">
-                <option value="2P">2 Players (1v1 Singles)</option>
-                <option value="4P">4 Players (2v2 Doubles)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-slate-300 font-bold mb-1">එක් අයෙකුගේ Stake (Coins)</label>
-              <select id="roomStakeSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white font-bold">
-                <option value="5">5 Coins (රු. 50)</option>
-                <option value="10" selected>10 Coins (රු. 100)</option>
-                <option value="20">20 Coins (රු. 200)</option>
-                <option value="50">50 Coins (රු. 500)</option>
-              </select>
-            </div>
-            <div class="flex items-end">
-              <button type="button" onclick="handleCreateRoom()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold cursor-pointer">
-                Create Room
-              </button>
-            </div>
-          </div>
-
-          <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-3">
-            <input id="joinRoomCodeInput" type="text" placeholder="Room Code (උදා: CRM-4821)" class="flex-1 min-w-[180px] px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white uppercase font-mono font-bold text-sm" />
-            <button type="button" onclick="handleJoinRoom()" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-slate-950 font-extrabold text-sm cursor-pointer">
-              Join Room
-            </button>
-          </div>
-        </div>
-
-        <!-- Payout Formula Box -->
-        <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-5 text-xs space-y-2.5">
-          <h3 class="text-sm font-extrabold text-emerald-400">Coin & Fee ගණනය (උදා: 2P × 10 Coins)</h3>
-          <p class="text-slate-300">• Player 1 = <span class="font-bold text-white">10 Coins (රු. 100)</span></p>
-          <p class="text-slate-300">• Player 2 = <span class="font-bold text-white">10 Coins (රු. 100)</span></p>
-          <p class="text-slate-300">• මුළු Pool = <span class="font-bold text-amber-300">20 Coins (රු. 200)</span></p>
-          <p class="text-emerald-300 font-bold">• දිනන්නාට (80%) = 16 Coins (රු. 160)</p>
-          <p class="text-rose-300 font-bold">• App ගාස්තුව (20%) = 4 Coins (රු. 40)</p>
-          <p class="text-slate-400 pt-1 border-t border-slate-800">
-            * 4P (2v2) තරඟයකදී එක් අයෙක් 5 Coins බැගින් දැම්මොත් Pool = 20 Coins → Winning Team එකට 16 Coins, App Fee = 4 Coins.
-          </p>
-        </div>
-      </div>
-
-      <!-- Active Room & Stake Lock -->
-      <div id="activeRoomCard" class="hidden bg-slate-900/95 border border-amber-500/50 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div>
-            <span class="text-xs text-slate-400">Room Code:</span>
-            <span id="roomCodeBadge" class="ml-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-mono font-extrabold text-sm">-</span>
-            <span id="roomMetaBadge" class="ml-2 text-xs text-slate-300 font-bold">-</span>
+            <label class="block text-slate-300 font-bold mb-1">Phone Number</label>
+            <input id="authPhone" type="tel" required placeholder="0771234567" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
           </div>
-          <button type="button" onclick="leaveRoomView()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer">
-            Exit Room View
+          <div>
+            <label class="block text-slate-300 font-bold mb-1">Password</label>
+            <input id="authPassword" type="password" required placeholder="••••••••" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white" />
+          </div>
+          <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold cursor-pointer">
+            Login වන්න
+          </button>
+        </form>
+      </div>
+
+      <!-- Logged-in Profile & Ledger -->
+      <div id="profileBox" class="hidden space-y-3 text-xs">
+        <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-3.5 space-y-1.5">
+          <div class="flex justify-between">
+            <span class="text-slate-400">Player ID:</span>
+            <span id="profId" class="font-mono font-extrabold text-sky-400">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Name / Phone:</span>
+            <span id="profNamePhone" class="font-bold text-white">-</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Coins (1 Coin = රු. 10):</span>
+            <span id="profCoins" class="font-extrabold text-amber-400">0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Win / Loss:</span>
+            <span id="profWL" class="font-bold text-emerald-400">0W / 0L</span>
+          </div>
+          <button type="button" onclick="logoutPlayer()" class="mt-2 w-full py-2 rounded-lg bg-rose-600 text-white font-bold cursor-pointer">
+            Logout
           </button>
         </div>
 
-        <div id="seatsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
-
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div id="roomStatusHint" class="text-xs text-amber-300 font-bold"></div>
-          <button id="lockStakeBtn" type="button" onclick="handleLockStake()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm cursor-pointer">
-            Confirm Stake & Ready
-          </button>
-        </div>
-      </div>
-
-      <!-- Carrom Board & Live Match Stage -->
-      <div id="boardStage" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div class="lg:col-span-8 flex flex-col items-center space-y-3">
-          <div class="w-full bg-slate-900 border border-slate-700 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div>
-              <span class="text-slate-400">Turn:</span>
-              <span id="hudTurnText" class="ml-1 font-extrabold text-amber-400">-</span>
-            </div>
-            <div>
-              <span class="text-slate-400">Queen:</span>
-              <span id="hudQueenText" class="ml-1 font-bold text-rose-400">-</span>
-            </div>
-            <div>
-              <span class="text-slate-400">Rule Note:</span>
-              <span id="hudRuleText" class="ml-1 font-semibold text-sky-300">Break Shot</span>
-            </div>
-          </div>
-
-          <canvas id="carromCanvas" width="640" height="640"></canvas>
-
-          <!-- Striker Position & Power Controls -->
-          <div class="w-full bg-slate-900 border border-slate-700 rounded-2xl p-3.5 space-y-2.5 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-300">Striker Baseline Position</span>
-              <span class="text-slate-400">Board මත Drag කර Aim & Power සකසා මුදාහරින්න</span>
-            </div>
-            <input id="strikerSlider" type="range" min="0.18" max="0.82" step="0.005" value="0.5" oninput="onStrikerSlide(this.value)" class="w-full accent-amber-400 cursor-pointer" />
-          </div>
-        </div>
-
-        <!-- Scoreboard & Standard Rules Guide -->
-        <div class="lg:col-span-4 space-y-4">
-          <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 text-xs">
-            <h3 class="text-sm font-extrabold text-amber-400 border-b border-slate-800 pb-2">තරඟ ලකුණු & තත්ත්වය</h3>
-            <div class="flex justify-between">
-              <span class="text-slate-300 font-bold">Team A (White - 9 Coins):</span>
-              <span id="scoreWhite" class="font-extrabold text-white">0 / 9</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-300 font-bold">Team B (Black - 9 Coins):</span>
-              <span id="scoreBlack" class="font-extrabold text-white">0 / 9</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-300 font-bold">Due / Penalty Coins (A / B):</span>
-              <span id="hudDueCoins" class="font-extrabold text-rose-400">0 / 0</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-300 font-bold">Total Pot:</span>
-              <span id="hudPotCoins" class="font-extrabold text-emerald-400">0 Coins</span>
-            </div>
-          </div>
-
-          <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-2 text-[11px] text-slate-300 leading-relaxed">
-            <h3 class="text-xs font-extrabold text-sky-400">සම්මත කැරම් තරඟ නීති (ICF Rules)</h3>
-            <p>1. <b>Break Shot:</b> පළමු පහරින් මැද rack එක කැඩිය යුතුය.</p>
-            <p>2. <b>Turn Continuation:</b> තම කණ්ඩායමේ coin එකක් pocket වුවහොත් නැවත පහරක් ලැබේ.</p>
-            <p>3. <b>Queen & Cover:</b> රතු Queen pocket කළ විට එම පහරින් හෝ ඊළඟ පහරින් තම coin එකක් pocket කර <b>Cover</b> කළ යුතුය; නැතිනම් Queen මැදට පැමිණේ. අවසන් coin එකට පෙර Queen cover කළ යුතුය.</p>
-            <p>4. <b>Striker Foul:</b> Striker pocket වුවහොත් Foul වන අතර due/penalty coin එකක් return වේ.</p>
-            <p>5. <b>2v2 Doubles:</b> Seats 0 & 2 = Team A (White), Seats 1 & 3 = Team B (Black) — clockwise turn.</p>
+        <div>
+          <h3 class="font-extrabold text-amber-300 mb-1.5">Coin ගනුදෙනු ඉතිහාසය</h3>
+          <div class="max-h-48 overflow-y-auto border border-slate-800 rounded-xl">
+            <table class="w-full text-left text-[11px]">
+              <thead class="bg-slate-800 text-slate-400">
+                <tr>
+                  <th class="py-1.5 px-2">Type</th>
+                  <th class="py-1.5 px-2">Coins</th>
+                  <th class="py-1.5 px-2">රු.</th>
+                  <th class="py-1.5 px-2">Note</th>
+                </tr>
+              </thead>
+              <tbody id="txHistoryBody" class="divide-y divide-slate-800"></tbody>
+            </table>
           </div>
         </div>
       </div>
+    </div>
+  </div>
 
-      <!-- Match Result Modal/Banner -->
-      <div id="matchResultCard" class="hidden bg-emerald-950/90 border border-emerald-500 rounded-2xl p-5 space-y-3 shadow-2xl">
-        <h2 class="text-lg font-extrabold text-amber-300">තරඟ ප්‍රතිඵලය (Match Settled)</h2>
-        <div id="resultDetails" class="text-sm text-white space-y-1"></div>
-        <button type="button" onclick="backToLobby()" class="mt-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer">
-          Lobby වෙත යන්න
+  <!-- 2. Room / Stake / Mode Sheet -->
+  <div id="sheetRoom" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xl text-xs">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h2 class="text-base font-extrabold text-emerald-400">Live Match Room (2P / 4P)</h2>
+        <button type="button" onclick="closeSheets()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer">Close ✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-slate-300 font-bold mb-1">Players Mode</label>
+          <select id="roomModeSelect" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold">
+            <option value="2P">2 Players (1v1)</option>
+            <option value="4P">4 Players (2v2)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-300 font-bold mb-1">Stake / Player</label>
+          <select id="roomStakeSelect" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold">
+            <option value="5">5 Coins (රු. 50)</option>
+            <option value="10" selected>10 Coins (රු. 100)</option>
+            <option value="20">20 Coins (රු. 200)</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" onclick="handleCreateRoom()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold cursor-pointer">
+        Create New Room
+      </button>
+
+      <div class="flex gap-2 pt-2 border-t border-slate-800">
+        <input id="joinRoomCodeInput" type="text" placeholder="Room Code (CRM-1234)" class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white uppercase font-mono font-bold" />
+        <button type="button" onclick="handleJoinRoom()" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-extrabold cursor-pointer">Join</button>
+      </div>
+
+      <div id="activeRoomBox" class="hidden bg-slate-800/80 border border-slate-700 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex justify-between items-center">
+          <span class="font-mono font-extrabold text-amber-300" id="roomCodeBadge">-</span>
+          <span class="text-slate-300 font-bold" id="roomMetaBadge">-</span>
+        </div>
+        <div id="seatsGrid" class="grid grid-cols-2 gap-2"></div>
+        <div id="roomStatusHint" class="text-amber-300 font-bold"></div>
+        <button id="lockStakeBtn" type="button" onclick="handleLockStake()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold cursor-pointer">
+          Lock Coins & Ready
         </button>
       </div>
 
-      <!-- Player Coin & Match History -->
-      <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-4 sm:p-5 space-y-3">
-        <h3 class="text-sm font-extrabold text-amber-400">මගේ Coin ගනුදෙනු ඉතිහාසය (Wallet Ledger)</h3>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-slate-800 text-slate-400">
-                <th class="py-2 px-2">වේලාව</th>
-                <th class="py-2 px-2">වර්ගය</th>
-                <th class="py-2 px-2">Coins</th>
-                <th class="py-2 px-2">රුපියල් (රු.10/Coin)</th>
-                <th class="py-2 px-2">විස්තරය</th>
-              </tr>
-            </thead>
-            <tbody id="txHistoryBody" class="divide-y divide-slate-800/80"></tbody>
-          </table>
-        </div>
+      <div class="text-[11px] text-slate-400 bg-slate-800/50 p-3 rounded-xl space-y-1">
+        <div>• උදා: 2 Players × 10 Coins = Pool 20 Coins (රු. 200)</div>
+        <div>• දිනන්නාට 80% = 16 Coins (රු. 160) · App ගාස්තුව 20% = 4 Coins (රු. 40)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Scores, Rules & Result Sheet -->
+  <div id="sheetScore" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xl text-xs">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h2 class="text-base font-extrabold text-amber-400">ලකුණු, තරඟ තත්ත්වය & ICF නීති</h2>
+        <button type="button" onclick="closeSheets()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold cursor-pointer">Close ✕</button>
       </div>
 
-    </main>
+      <div class="bg-slate-800/80 rounded-xl p-3.5 space-y-2">
+        <div class="flex justify-between"><span class="text-slate-400">Turn:</span><span id="hudTurnText" class="font-bold text-amber-300">-</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Queen Status:</span><span id="hudQueenText" class="font-bold text-rose-400">-</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Team A (White):</span><span id="scoreWhite" class="font-extrabold text-white">0 / 9</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Team B (Black):</span><span id="scoreBlack" class="font-extrabold text-white">0 / 9</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Due Coins (A / B):</span><span id="hudDueCoins" class="font-bold text-rose-300">0 / 0</span></div>
+        <div class="text-sky-300 font-semibold pt-1 border-t border-slate-700" id="hudRuleText">-</div>
+      </div>
+
+      <div id="matchResultBox" class="hidden bg-emerald-950/90 border border-emerald-500 rounded-xl p-3.5 space-y-1.5 text-white">
+        <div class="font-extrabold text-amber-300 text-sm">තරඟ ප්‍රතිඵලය</div>
+        <div id="resultDetails"></div>
+      </div>
+
+      <div class="bg-slate-800/50 rounded-xl p-3.5 space-y-1.5 text-slate-300 leading-relaxed">
+        <div class="font-extrabold text-sky-400">සම්මත කැරම් නීති (ICF Rules)</div>
+        <p>1. <b>Disk Aim & Shoot:</b> Striker disk එක ඇඟිල්ලෙන් slide කරලා ඕනෑම දිශාවකට drag කර aim අරන් අතහැරියාම shoot වේ (වෙනම baseline slider නැත).</p>
+        <p>2. <b>Turn Continuation:</b> තම කණ්ඩායමේ coin එකක් pocket වුණොත් turn එක දිගටම යයි.</p>
+        <p>3. <b>Queen & Cover:</b> Queen pocket කළ විට එම පහරින් හෝ ඊළඟ පහරින් තම coin එකක් pocket කර Cover කළ යුතුය; නැතිනම් Queen මැදට පැමිණේ.</p>
+        <p>4. <b>Foul:</b> Striker pocket වුණොත් Foul වී due/penalty coin එකක් return වේ.</p>
+      </div>
+    </div>
   </div>
 
   <script>
-    // ---------- AUTH & LOBBY STATE ----------
     let authMode = "login";
     let currentPlayer = null;
     let currentRoomCode = null;
@@ -639,15 +579,28 @@
     let unsubRoom = null;
     let lastProcessedShotId = null;
 
+    function openSheet(name) {
+      closeSheets();
+      if (name === "wallet") document.getElementById("sheetWallet").classList.remove("hidden");
+      if (name === "room") document.getElementById("sheetRoom").classList.remove("hidden");
+      if (name === "score") document.getElementById("sheetScore").classList.remove("hidden");
+    }
+
+    function closeSheets() {
+      document.getElementById("sheetWallet").classList.add("hidden");
+      document.getElementById("sheetRoom").classList.add("hidden");
+      document.getElementById("sheetScore").classList.add("hidden");
+    }
+
     function switchAuthTab(mode) {
       authMode = mode;
       const isReg = mode === "register";
       document.getElementById("tabLogin").className = !isReg
-        ? "flex-1 py-2 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-sm cursor-pointer"
-        : "flex-1 py-2 rounded-lg text-slate-300 font-bold text-sm cursor-pointer";
+        ? "flex-1 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer"
+        : "flex-1 py-1.5 rounded-lg text-slate-300 font-bold text-xs cursor-pointer";
       document.getElementById("tabRegister").className = isReg
-        ? "flex-1 py-2 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-sm cursor-pointer"
-        : "flex-1 py-2 rounded-lg text-slate-300 font-bold text-sm cursor-pointer";
+        ? "flex-1 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-xs cursor-pointer"
+        : "flex-1 py-1.5 rounded-lg text-slate-300 font-bold text-xs cursor-pointer";
       document.getElementById("nameFieldWrap").classList.toggle("hidden", !isReg);
       document.getElementById("authSubmitBtn").textContent = isReg
         ? "Register වී Player ID ලබාගන්න"
@@ -660,16 +613,16 @@
       const phone = document.getElementById("authPhone").value;
       const pw = document.getElementById("authPassword").value;
       const name = document.getElementById("authName").value;
-
       try {
         let p;
         if (authMode === "register") {
           p = await window.carromBackend.registerPlayer(phone, pw, name);
-          alert(`සාර්ථකව Register විය! ඔබේ Auto Player ID: ${p.playerId}`);
+          alert(`Register සාර්ථකයි! ඔබේ Auto Player ID: ${p.playerId}`);
         } else {
           p = await window.carromBackend.loginPlayer(phone, pw);
         }
         activatePlayerSession(p);
+        closeSheets();
       } catch (err) {
         alert(err.message);
       }
@@ -679,23 +632,37 @@
       currentPlayer = player;
       localStorage.setItem("carrom_session_pid", player.playerId);
 
-      document.getElementById("authSection").classList.add("hidden");
-      document.getElementById("userWalletBar").classList.remove("hidden");
-      document.getElementById("lobbyAndGameSection").classList.remove("hidden");
+      document.getElementById("authBox").classList.add("hidden");
+      document.getElementById("profileBox").classList.remove("hidden");
 
       if (typeof unsubPlayer === "function") unsubPlayer();
       if (typeof unsubTx === "function") unsubTx();
 
       unsubPlayer = window.carromBackend.listenPlayer(player.playerId, (fresh) => {
         currentPlayer = fresh;
-        renderHud();
+        renderWalletHud();
       });
 
-      unsubTx = window.carromBackend.listenPlayerTransactions(player.playerId, (txList) => {
-        renderTxTable(txList);
+      unsubTx = window.carromBackend.listenPlayerTransactions(player.playerId, (list) => {
+        const tbody = document.getElementById("txHistoryBody");
+        if (!list.length) {
+          tbody.innerHTML = `<tr><td colspan="4" class="py-2 px-2 text-center text-slate-500">ගනුදෙනු නොමැත</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = list.map(t => {
+          const c = Number(t.coins) || 0;
+          return `
+            <tr>
+              <td class="py-1.5 px-2 font-mono text-sky-300">${t.type}</td>
+              <td class="py-1.5 px-2 font-bold ${c >= 0 ? "text-emerald-400" : "text-rose-400"}">${c > 0 ? "+" + c : c}</td>
+              <td class="py-1.5 px-2">රු. ${Number(t.amountLkr) || Math.abs(c) * 10}</td>
+              <td class="py-1.5 px-2 text-slate-300">${t.note || "-"}</td>
+            </tr>
+          `;
+        }).join("");
       });
 
-      renderHud();
+      renderWalletHud();
     }
 
     function logoutPlayer() {
@@ -706,54 +673,31 @@
       currentPlayer = null;
       currentRoomCode = null;
       currentRoom = null;
-      document.getElementById("userWalletBar").classList.add("hidden");
-      document.getElementById("lobbyAndGameSection").classList.add("hidden");
-      document.getElementById("authSection").classList.remove("hidden");
+      document.getElementById("authBox").classList.remove("hidden");
+      document.getElementById("profileBox").classList.add("hidden");
+      document.getElementById("topCoinBadge").textContent = "Login / Coins";
     }
 
-    function renderHud() {
+    function renderWalletHud() {
       if (!currentPlayer) return;
       const coins = Number(currentPlayer.coins) || 0;
-      document.getElementById("hudPlayerId").textContent = currentPlayer.playerId;
-      document.getElementById("hudPlayerName").textContent = currentPlayer.name;
-      document.getElementById("hudCoins").textContent = coins;
-      document.getElementById("hudLkr").textContent = coins * 10;
-      document.getElementById("hudWins").textContent = currentPlayer.wins || 0;
-      document.getElementById("hudLosses").textContent = currentPlayer.losses || 0;
-    }
-
-    function renderTxTable(list) {
-      const tbody = document.getElementById("txHistoryBody");
-      if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-3 px-2 text-center text-slate-500">ගනුදෙනු වාර්තා නොමැත.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = list.map(t => {
-        const dt = new Date(t.createdAt || Date.now()).toLocaleString("si-LK");
-        const c = Number(t.coins) || 0;
-        const colorClass = c >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold";
-        return `
-          <tr>
-            <td class="py-2 px-2 text-slate-400 whitespace-nowrap">${dt}</td>
-            <td class="py-2 px-2 font-mono font-bold text-sky-300">${t.type}</td>
-            <td class="py-2 px-2 ${colorClass}">${c > 0 ? "+" + c : c}</td>
-            <td class="py-2 px-2 text-slate-200">රු. ${Number(t.amountLkr) || Math.abs(c) * 10}</td>
-            <td class="py-2 px-2 text-slate-300">${t.note || "-"}</td>
-          </tr>
-        `;
-      }).join("");
+      document.getElementById("topCoinBadge").textContent = `${coins} Coins (රු.${coins * 10})`;
+      document.getElementById("profId").textContent = currentPlayer.playerId;
+      document.getElementById("profNamePhone").textContent = `${currentPlayer.name} · ${currentPlayer.phone}`;
+      document.getElementById("profCoins").textContent = `${coins} Coins (රු. ${coins * 10})`;
+      document.getElementById("profWL").textContent = `${currentPlayer.wins || 0}W / ${currentPlayer.losses || 0}L`;
     }
 
     async function handleCreateRoom() {
-      if (!currentPlayer) return;
+      if (!currentPlayer) {
+        alert("මුලින්ම Login වන්න.");
+        openSheet("wallet");
+        return;
+      }
       const mode = document.getElementById("roomModeSelect").value;
       const stakePerPlayer = Number(document.getElementById("roomStakeSelect").value);
       try {
-        const code = await window.carromBackend.createRoom({
-          hostPlayer: currentPlayer,
-          mode,
-          stakePerPlayer
-        });
+        const code = await window.carromBackend.createRoom({ hostPlayer: currentPlayer, mode, stakePerPlayer });
         attachRoomListener(code);
       } catch (err) {
         alert(err.message);
@@ -761,7 +705,11 @@
     }
 
     async function handleJoinRoom() {
-      if (!currentPlayer) return;
+      if (!currentPlayer) {
+        alert("මුලින්ම Login වන්න.");
+        openSheet("wallet");
+        return;
+      }
       const code = document.getElementById("joinRoomCodeInput").value;
       try {
         const joined = await window.carromBackend.joinRoom(code, currentPlayer);
@@ -774,7 +722,7 @@
     function attachRoomListener(code) {
       currentRoomCode = code;
       if (typeof unsubRoom === "function") unsubRoom();
-      document.getElementById("activeRoomCard").classList.remove("hidden");
+      document.getElementById("activeRoomBox").classList.remove("hidden");
 
       unsubRoom = window.carromBackend.listenRoom(code, (room) => {
         if (!room) return;
@@ -782,8 +730,6 @@
         renderRoomCard(room);
 
         if (room.status === "playing" && room.gameState) {
-          document.getElementById("lobbyPanel").classList.add("hidden");
-          document.getElementById("boardStage").classList.remove("hidden");
           applyRemoteGameState(room.gameState);
           if (room.shotCommand && room.shotCommand.shotId !== lastProcessedShotId) {
             lastProcessedShotId = room.shotCommand.shotId;
@@ -802,164 +748,130 @@
     function renderRoomCard(room) {
       document.getElementById("roomCodeBadge").textContent = room.roomCode;
       document.getElementById("roomMetaBadge").textContent =
-        `${room.mode} · Stake: ${room.stakePerPlayer} Coins (රු. ${room.stakePerPlayer * 10}) · Status: ${room.status.toUpperCase()}`;
+        `${room.mode} · ${room.stakePerPlayer} Coins · ${room.status.toUpperCase()}`;
 
       const seatsObj = room.players || {};
-      const grid = document.getElementById("seatsGrid");
       let html = "";
       for (let i = 0; i < room.maxPlayers; i++) {
         const p = seatsObj[i];
         const teamLabel = (room.mode === "4P")
-          ? (i % 2 === 0 ? "Team A (White)" : "Team B (Black)")
-          : (i === 0 ? "Team A (White)" : "Team B (Black)");
-
+          ? (i % 2 === 0 ? "Team A (W)" : "Team B (B)")
+          : (i === 0 ? "Team A (W)" : "Team B (B)");
         if (p) {
           html += `
-            <div class="rounded-xl p-3 bg-slate-800 border ${p.staked ? "border-emerald-500/70" : "border-slate-700"}">
-              <div class="flex justify-between items-center">
-                <span class="font-bold text-amber-300">Seat ${i + 1} · ${teamLabel}</span>
-                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${p.staked ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}">
-                  ${p.staked ? "STAKED ✓" : "WAITING"}
-                </span>
-              </div>
-              <div class="font-bold text-white mt-1.5">${p.name}</div>
-              <div class="font-mono text-[11px] text-sky-400">${p.playerId}</div>
+            <div class="rounded-lg p-2 bg-slate-900 border ${p.staked ? "border-emerald-500" : "border-slate-700"}">
+              <div class="font-bold text-amber-300">S${i + 1} ${teamLabel} · ${p.staked ? "✓" : "..."}</div>
+              <div class="font-bold text-white truncate">${p.name}</div>
+              <div class="font-mono text-[10px] text-sky-400">${p.playerId}</div>
             </div>
           `;
         } else {
           html += `
-            <div class="rounded-xl p-3 bg-slate-800/40 border border-dashed border-slate-700 flex flex-col justify-center items-center text-slate-500 min-h-[82px]">
-              <span>Seat ${i + 1} (${teamLabel})</span>
-              <span class="text-[11px]">Player එනතුරු...</span>
+            <div class="rounded-lg p-2 bg-slate-900/40 border border-dashed border-slate-700 text-slate-500 flex items-center justify-center">
+              S${i + 1} (${teamLabel}) Waiting...
             </div>
           `;
         }
       }
-      grid.innerHTML = html;
+      document.getElementById("seatsGrid").innerHTML = html;
 
-      const mySeatEntry = Object.values(seatsObj).find(s => s.playerId === currentPlayer.playerId);
-      const lockBtn = document.getElementById("lockStakeBtn");
-      if (mySeatEntry && mySeatEntry.staked) {
-        lockBtn.disabled = true;
-        lockBtn.textContent = "Stake Locked ✓";
-        lockBtn.className = "px-5 py-2.5 rounded-xl bg-emerald-900 text-emerald-300 font-extrabold text-sm cursor-not-allowed";
+      const mySeat = Object.values(seatsObj).find(s => s.playerId === currentPlayer.playerId);
+      const btn = document.getElementById("lockStakeBtn");
+      if (mySeat && mySeat.staked) {
+        btn.disabled = true;
+        btn.textContent = "Stake Locked ✓";
       } else {
-        lockBtn.disabled = false;
-        lockBtn.textContent = `Lock ${room.stakePerPlayer} Coins & Ready`;
-        lockBtn.className = "px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm cursor-pointer";
+        btn.disabled = false;
+        btn.textContent = `Lock ${room.stakePerPlayer} Coins & Start`;
       }
 
       const count = Object.keys(seatsObj).length;
       document.getElementById("roomStatusHint").textContent =
         count < room.maxPlayers
-          ? `Players ${count}/${room.maxPlayers} joined. තව ${room.maxPlayers - count} කෙනෙක් join විය යුතුය.`
-          : "සියලුම Players joined! Match එක ආරම්භ කිරීමට සැමදෙනාම Stake confirm කරන්න.";
+          ? `Joined ${count}/${room.maxPlayers}. තව ${room.maxPlayers - count} කෙනෙක් අවශ්‍යයි.`
+          : "සැමදෙනාම Stake lock කළ විට Board එක live ආරම්භ වේ.";
     }
 
     async function handleLockStake() {
       if (!currentRoomCode || !currentPlayer) return;
       try {
         await window.carromBackend.lockStakeAndMaybeStart(currentRoomCode, currentPlayer.playerId, createInitialGameState);
+        closeSheets();
       } catch (err) {
         alert(err.message);
       }
     }
 
-    function leaveRoomView() {
-      if (typeof unsubRoom === "function") unsubRoom();
-      currentRoomCode = null;
-      currentRoom = null;
-      document.getElementById("activeRoomCard").classList.add("hidden");
-      document.getElementById("boardStage").classList.add("hidden");
-      document.getElementById("lobbyPanel").classList.remove("hidden");
-    }
-
-    function backToLobby() {
-      document.getElementById("matchResultCard").classList.add("hidden");
-      leaveRoomView();
-    }
-
     function showMatchResult(res) {
-      document.getElementById("matchResultCard").classList.remove("hidden");
+      document.getElementById("matchResultBox").classList.remove("hidden");
       const winNames = (res.winners || []).map(w => `${w.name} (${w.playerId})`).join(", ");
       const loseNames = (res.losers || []).map(l => `${l.name} (${l.playerId})`).join(", ");
       document.getElementById("resultDetails").innerHTML = `
-        <p><b>ජයග්‍රාහී කණ්ඩායම:</b> Team ${res.winningTeam} (${res.winningTeam === "A" ? "White" : "Black"}) — ${winNames}</p>
-        <p><b>පරාජිත කණ්ඩායම:</b> ${loseNames}</p>
-        <p><b>හේතුව:</b> ${res.winReason}</p>
-        <p class="text-emerald-300 font-bold"><b>දිනන්නාට ලැබුණු Coins (80%):</b> ${res.perWinnerCoins} Coins / player (Total Winner Pool: ${res.winnerPoolCoins} Coins)</p>
-        <p class="text-rose-300 font-bold"><b>App ගාස්තුව (20%):</b> ${res.appFeeCoins} Coins (රු. ${res.appFeeLkr})</p>
+        <p><b>Winner (Team ${res.winningTeam}):</b> ${winNames}</p>
+        <p><b>Loser:</b> ${loseNames}</p>
+        <p><b>Reason:</b> ${res.winReason}</p>
+        <p class="text-emerald-300 font-bold">Winner Share (80%): ${res.perWinnerCoins} Coins / player</p>
+        <p class="text-rose-300 font-bold">App Fee (20%): ${res.appFeeCoins} Coins (රු. ${res.appFeeLkr})</p>
       `;
+      openSheet("score");
     }
 
-    // ---------- REALISTIC CARROM BOARD + ICF RULES + PHYSICS ENGINE ----------
+    // ==================== FULL BOARD + DIRECT DISK DRAG/AIM/SHOOT ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
-    const BOARD_SIZE = 640;
-    const FRAME_W = 42;
+    const BOARD_SIZE = 720;
+    const FRAME_W = 44;
     const PLAY_MIN = FRAME_W;
     const PLAY_MAX = BOARD_SIZE - FRAME_W;
     const PLAY_SIZE = PLAY_MAX - PLAY_MIN;
     const CENTER = BOARD_SIZE / 2;
 
-    const POCKET_R = 23;
-    const COIN_R = 13.5;
-    const STRIKER_R = 16.5;
+    const POCKET_R = 25;
+    const COIN_R = 14.5;
+    const STRIKER_R = 18;
+    const BASE_OFFSET = 86;
+    const BASE_SPAN = 126;
 
     const POCKETS = [
-      { x: PLAY_MIN + 20, y: PLAY_MIN + 20 },
-      { x: PLAY_MAX - 20, y: PLAY_MIN + 20 },
-      { x: PLAY_MIN + 20, y: PLAY_MAX - 20 },
-      { x: PLAY_MAX - 20, y: PLAY_MAX - 20 }
+      { x: PLAY_MIN + 22, y: PLAY_MIN + 22 },
+      { x: PLAY_MAX - 22, y: PLAY_MIN + 22 },
+      { x: PLAY_MIN + 22, y: PLAY_MAX - 22 },
+      { x: PLAY_MAX - 22, y: PLAY_MAX - 22 }
     ];
 
-    // Local simulation state
     let sim = {
       mode: "2P",
       turnSeat: 0,
-      turnTeam: "A", // "A" = White, "B" = Black
+      turnTeam: "A",
       isBreakShot: true,
-      queenStatus: "onBoard", // "onBoard" | "pendingCoverA" | "pendingCoverB" | "coveredA" | "coveredB" | "returned"
+      queenStatus: "onBoard",
       queenOwnerTeam: null,
       dueCoins: { A: 0, B: 0 },
       pocketedWhite: 0,
       pocketedBlack: 0,
       strikerT: 0.5,
       pieces: [],
-      striker: { x: CENTER, y: PLAY_MAX - 78, vx: 0, vy: 0, r: STRIKER_R },
-      phase: "aim", // "aim" | "simulating" | "settled"
+      striker: { x: CENTER, y: PLAY_MAX - BASE_OFFSET, vx: 0, vy: 0, r: STRIKER_R },
+      phase: "aim", // "aim" | "simulating"
       pocketedThisShot: [],
-      ruleNote: "Break Shot — මැද Rack එක කඩන්න"
+      ruleNote: "Break Shot — Disk එක slide කර aim අරන් අතහරින්න"
     };
 
     function buildStandardRack() {
       const pieces = [];
       let idCounter = 1;
       const addPiece = (type, x, y) => {
-        pieces.push({
-          id: `p_${idCounter++}`,
-          type, // "white" | "black" | "queen"
-          x,
-          y,
-          vx: 0,
-          vy: 0,
-          r: COIN_R,
-          pocketed: false
-        });
+        pieces.push({ id: `p_${idCounter++}`, type, x, y, vx: 0, vy: 0, r: COIN_R, pocketed: false });
       };
-
-      // Queen at center
       addPiece("queen", CENTER, CENTER);
 
-      // Inner ring of 6 pieces (alternating white & black)
       const r1 = COIN_R * 2.08;
       for (let i = 0; i < 6; i++) {
         const ang = (i * Math.PI) / 3;
         addPiece(i % 2 === 0 ? "white" : "black", CENTER + Math.cos(ang) * r1, CENTER + Math.sin(ang) * r1);
       }
 
-      // Outer ring of 12 pieces (8 white + 4 black or balanced 9 white, 9 black, 1 queen)
       const r2 = COIN_R * 4.15;
       const outerTypes = ["white", "black", "white", "white", "black", "white", "white", "black", "white", "white", "black", "white"];
       for (let i = 0; i < 12; i++) {
@@ -985,23 +897,29 @@
         striker: { x: CENTER, y: getBaselineY(0, room.mode), vx: 0, vy: 0, r: STRIKER_R },
         phase: "aim",
         pocketedThisShot: [],
-        ruleNote: "Break Shot — මැද Rack එක කඩන්න"
+        ruleNote: "Break Shot — Disk එක slide කර aim අරන් අතහරින්න"
       };
     }
 
+    // Initialize local offline/demo board immediately so user can see & test board right away
+    sim = createInitialGameState({ mode: "2P" });
+
     function getBaselineY(seat, mode) {
-      // Bottom baseline for seat 0 (and seat 2 in 4P), Top baseline for seat 1 (and seat 3 in 4P)
-      if (mode === "2P") {
-        return seat === 0 ? PLAY_MAX - 78 : PLAY_MIN + 78;
-      }
-      return (seat % 2 === 0) ? PLAY_MAX - 78 : PLAY_MIN + 78;
+      if (mode === "2P") return seat === 0 ? PLAY_MAX - BASE_OFFSET : PLAY_MIN + BASE_OFFSET;
+      return (seat % 2 === 0) ? PLAY_MAX - BASE_OFFSET : PLAY_MIN + BASE_OFFSET;
     }
 
     function getBaselineX(t) {
-      const clamped = Math.max(0.18, Math.min(0.82, t));
-      const leftX = PLAY_MIN + 115;
-      const rightX = PLAY_MAX - 115;
+      const clamped = Math.max(0.05, Math.min(0.95, t));
+      const leftX = PLAY_MIN + BASE_SPAN;
+      const rightX = PLAY_MAX - BASE_SPAN;
       return leftX + (rightX - leftX) * clamped;
+    }
+
+    function tFromBaselineX(x) {
+      const leftX = PLAY_MIN + BASE_SPAN;
+      const rightX = PLAY_MAX - BASE_SPAN;
+      return Math.max(0.05, Math.min(0.95, (x - leftX) / (rightX - leftX)));
     }
 
     function applyRemoteGameState(state) {
@@ -1010,123 +928,147 @@
       sim.striker.y = getBaselineY(sim.turnSeat ?? 0, sim.mode);
       sim.striker.vx = 0;
       sim.striker.vy = 0;
-      document.getElementById("strikerSlider").value = sim.strikerT ?? 0.5;
       updateGameHud();
     }
 
     function updateGameHud() {
       const teamLabel = sim.turnTeam === "A" ? "Team A (White)" : "Team B (Black)";
       const seatPlayer = currentRoom?.players?.[sim.turnSeat];
-      const pName = seatPlayer ? `${seatPlayer.name} (Seat ${sim.turnSeat + 1})` : `Seat ${sim.turnSeat + 1}`;
+      const pName = seatPlayer ? `${seatPlayer.name} (S${sim.turnSeat + 1})` : `Seat ${sim.turnSeat + 1}`;
+
+      document.getElementById("miniTurnPill").textContent = `${pName} · ${teamLabel}`;
       document.getElementById("hudTurnText").textContent = `${pName} · ${teamLabel}`;
 
       let qText = "Board එකේ ඇත";
-      if (sim.queenStatus === "pendingCoverA") qText = "Team A Cover කළ යුතුය!";
-      else if (sim.queenStatus === "pendingCoverB") qText = "Team B Cover කළ යුතුය!";
+      if (sim.queenStatus === "pendingCoverA") qText = "Team A Cover කළ යුතුය";
+      else if (sim.queenStatus === "pendingCoverB") qText = "Team B Cover කළ යුතුය";
       else if (sim.queenStatus === "coveredA") qText = "Team A Covered ✓";
       else if (sim.queenStatus === "coveredB") qText = "Team B Covered ✓";
-      document.getElementById("hudQueenText").textContent = qText;
 
+      document.getElementById("hudQueenText").textContent = qText;
       document.getElementById("hudRuleText").textContent = sim.ruleNote || "-";
       document.getElementById("scoreWhite").textContent = `${sim.pocketedWhite} / 9`;
       document.getElementById("scoreBlack").textContent = `${sim.pocketedBlack} / 9`;
       document.getElementById("hudDueCoins").textContent = `${sim.dueCoins?.A || 0} / ${sim.dueCoins?.B || 0}`;
-
-      if (currentRoom) {
-        const pot = (Number(currentRoom.stakePerPlayer) || 10) * Object.keys(currentRoom.players || {}).length;
-        document.getElementById("hudPotCoins").textContent = `${pot} Coins`;
-      }
+      document.getElementById("bottomStatusBar").textContent = `${pName} (${teamLabel}) · ${sim.ruleNote}`;
     }
 
-    function isMyTurn() {
-      if (!currentRoom || !currentPlayer || currentRoom.status !== "playing") return false;
+    function canControlTurn() {
+      if (sim.phase !== "aim") return false;
+      // If not in a live room, allow local testing
+      if (!currentRoom || currentRoom.status !== "playing") return true;
+      if (!currentPlayer) return false;
       const mySeatEntry = Object.entries(currentRoom.players || {}).find(([, p]) => p.playerId === currentPlayer.playerId);
       if (!mySeatEntry) return false;
-      return Number(mySeatEntry[0]) === Number(sim.turnSeat) && sim.phase === "aim";
+      return Number(mySeatEntry[0]) === Number(sim.turnSeat);
     }
 
-    function onStrikerSlide(val) {
-      if (!isMyTurn()) return;
-      sim.strikerT = Number(val);
-      sim.striker.x = getBaselineX(sim.strikerT);
-      sim.striker.y = getBaselineY(sim.turnSeat, sim.mode);
-    }
+    // Direct disk interaction:
+    // - Drag directly on/near striker disk along baseline to position OR pull back/aim to shoot
+    let dragMode = null; // "slide" | "aim" | null
+    let pointerPos = null;
 
-    // ---------- POINTER AIM & SHOOT ON CANVAS ----------
-    let aiming = false;
-    let aimDragPos = null;
-
-    function getCanvasCoords(e) {
+    function getBoardPoint(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
       return {
         x: ((clientX - rect.left) / rect.width) * BOARD_SIZE,
         y: ((clientY - rect.top) / rect.height) * BOARD_SIZE
       };
     }
 
-    function onPointerDown(e) {
-      if (!isMyTurn()) return;
-      const pos = getCanvasCoords(e);
-      const distToStriker = Math.hypot(pos.x - sim.striker.x, pos.y - sim.striker.y);
-      if (distToStriker <= 45) {
-        aiming = true;
-        aimDragPos = pos;
+    function handleDown(clientX, clientY) {
+      if (!canControlTurn()) return;
+      const pt = getBoardPoint(clientX, clientY);
+      const dist = Math.hypot(pt.x - sim.striker.x, pt.y - sim.striker.y);
+      if (dist <= 46) {
+        // If dragging mostly horizontally along baseline, slide; if pulling away from baseline, aim
+        const baseY = getBaselineY(sim.turnSeat, sim.mode);
+        if (Math.abs(pt.y - baseY) < 16 && dist < 24) {
+          dragMode = "slide";
+        } else {
+          dragMode = "aim";
+        }
+        pointerPos = pt;
       }
     }
 
-    function onPointerMove(e) {
-      if (!aiming) return;
-      aimDragPos = getCanvasCoords(e);
-    }
+    function handleMove(clientX, clientY) {
+      if (!dragMode || !canControlTurn()) return;
+      const pt = getBoardPoint(clientX, clientY);
+      pointerPos = pt;
 
-    async function onPointerUp() {
-      if (!aiming || !aimDragPos) {
-        aiming = false;
-        return;
-      }
-      aiming = false;
-      const dx = sim.striker.x - aimDragPos.x;
-      const dy = sim.striker.y - aimDragPos.y;
-      const pullDist = Math.hypot(dx, dy);
-      if (pullDist < 12) {
-        aimDragPos = null;
-        return;
-      }
-
-      const maxPull = 140;
-      const powerRatio = Math.min(1, pullDist / maxPull);
-      const maxSpeed = 24;
-      const speed = Math.max(4, powerRatio * maxSpeed);
-      const angle = Math.atan2(dy, dx);
-      const vx = Math.cos(angle) * speed;
-      const vy = Math.sin(angle) * speed;
-
-      const shotId = `shot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      lastProcessedShotId = shotId;
-      const shotPayload = {
-        shotId,
-        byPlayerId: currentPlayer.playerId,
-        strikerT: sim.strikerT,
-        strikerX: sim.striker.x,
-        strikerY: sim.striker.y,
-        vx,
-        vy
-      };
-
-      aimDragPos = null;
-      launchStriker(shotPayload);
-      if (currentRoomCode) {
-        await window.carromBackend.sendShot(currentRoomCode, shotPayload);
+      if (dragMode === "slide") {
+        // Switch to "aim" if user pulls vertically away from baseline
+        const baseY = getBaselineY(sim.turnSeat, sim.mode);
+        if (Math.abs(pt.y - baseY) > 26) {
+          dragMode = "aim";
+          return;
+        }
+        sim.striker.x = Math.max(PLAY_MIN + BASE_SPAN, Math.min(PLAY_MAX - BASE_SPAN, pt.x));
+        sim.striker.y = baseY;
+        sim.strikerT = tFromBaselineX(sim.striker.x);
       }
     }
+
+    async function handleUp() {
+      if (!dragMode) return;
+      const modeUsed = dragMode;
+      const lastPt = pointerPos;
+      dragMode = null;
+      pointerPos = null;
+
+      if (modeUsed === "aim" && lastPt && canControlTurn()) {
+        // Pull-back vector from pointer toward striker
+        const dx = sim.striker.x - lastPt.x;
+        const dy = sim.striker.y - lastPt.y;
+        const pull = Math.hypot(dx, dy);
+        if (pull >= 10) {
+          const maxPull = 145;
+          const power = Math.min(1, pull / maxPull);
+          const speed = Math.max(4.5, power * 25);
+          const ang = Math.atan2(dy, dx);
+          const cmd = {
+            shotId: `shot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            byPlayerId: currentPlayer?.playerId || "LOCAL_TEST",
+            strikerT: sim.strikerT,
+            strikerX: sim.striker.x,
+            strikerY: sim.striker.y,
+            vx: Math.cos(ang) * speed,
+            vy: Math.sin(ang) * speed
+          };
+          lastProcessedShotId = cmd.shotId;
+          launchStriker(cmd);
+          if (currentRoom && currentRoom.status === "playing" && currentRoomCode) {
+            await window.carromBackend.sendShot(currentRoomCode, cmd);
+          }
+        }
+      }
+    }
+
+    canvas.addEventListener("mousedown", (e) => handleDown(e.clientX, e.clientY));
+    window.addEventListener("mousemove", (e) => handleMove(e.clientX, e.clientY));
+    window.addEventListener("mouseup", () => handleUp());
+
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        handleDown(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+
+    window.addEventListener("touchmove", (e) => {
+      if (dragMode && e.touches.length > 0) {
+        e.preventDefault();
+        handleMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+
+    window.addEventListener("touchend", () => handleUp());
 
     function triggerRemoteShot(cmd) {
       sim.strikerT = cmd.strikerT;
       sim.striker.x = cmd.strikerX;
       sim.striker.y = cmd.strikerY;
-      document.getElementById("strikerSlider").value = cmd.strikerT;
       launchStriker(cmd);
     }
 
@@ -1138,16 +1080,7 @@
       updateGameHud();
     }
 
-    canvas.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("mousemove", onPointerMove);
-    window.addEventListener("mouseup", onPointerUp);
-
-    canvas.addEventListener("touchstart", (e) => { e.preventDefault(); onPointerDown(e); }, { passive: false });
-    window.addEventListener("touchmove", (e) => { if (aiming) { e.preventDefault(); onPointerMove(e); } }, { passive: false });
-    window.addEventListener("touchend", onPointerUp);
-
-    // ---------- PHYSICS & ICF STANDARD RULES STEP ----------
-    function resolveCircleCollision(a, b, restitution = 0.88) {
+    function resolveCircleCollision(a, b, restitution = 0.89) {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.hypot(dx, dy);
@@ -1158,29 +1091,22 @@
       const ny = dy / dist;
       const overlap = minDist - dist;
 
-      // Positional separation
       const totalMass = (a.mass || 1) + (b.mass || 1);
-      const aShare = (b.mass || 1) / totalMass;
-      const bShare = (a.mass || 1) / totalMass;
-      a.x -= nx * overlap * aShare;
-      a.y -= ny * overlap * aShare;
-      b.x += nx * overlap * bShare;
-      b.y += ny * overlap * bShare;
+      a.x -= nx * overlap * ((b.mass || 1) / totalMass);
+      a.y -= ny * overlap * ((b.mass || 1) / totalMass);
+      b.x += nx * overlap * ((a.mass || 1) / totalMass);
+      b.y += ny * overlap * ((a.mass || 1) / totalMass);
 
-      // Relative velocity along normal
       const rvx = b.vx - a.vx;
       const rvy = b.vy - a.vy;
       const velAlongNormal = rvx * nx + rvy * ny;
       if (velAlongNormal > 0) return;
 
       const impulse = (-(1 + restitution) * velAlongNormal) / (1 / (a.mass || 1) + 1 / (b.mass || 1));
-      const ix = impulse * nx;
-      const iy = impulse * ny;
-
-      a.vx -= ix / (a.mass || 1);
-      a.vy -= iy / (a.mass || 1);
-      b.vx += ix / (b.mass || 1);
-      b.vy += iy / (b.mass || 1);
+      a.vx -= (impulse * nx) / (a.mass || 1);
+      a.vy -= (impulse * ny) / (a.mass || 1);
+      b.vx += (impulse * nx) / (b.mass || 1);
+      b.vy += (impulse * ny) / (b.mass || 1);
     }
 
     function stepPhysics() {
@@ -1192,16 +1118,12 @@
         ...sim.pieces.filter(p => !p.pocketed).map(p => ({ ...p, isStriker: false, mass: 1.0 }))
       ];
 
-      // Integrate positions & wall bounce
       for (const m of allMovers) {
         m.x += m.vx;
         m.y += m.vy;
         m.vx *= friction;
         m.vy *= friction;
-        if (Math.hypot(m.vx, m.vy) < 0.06) {
-          m.vx = 0;
-          m.vy = 0;
-        }
+        if (Math.hypot(m.vx, m.vy) < 0.06) { m.vx = 0; m.vy = 0; }
 
         if (m.x - m.r < PLAY_MIN) { m.x = PLAY_MIN + m.r; m.vx = Math.abs(m.vx) * 0.82; }
         if (m.x + m.r > PLAY_MAX) { m.x = PLAY_MAX - m.r; m.vx = -Math.abs(m.vx) * 0.82; }
@@ -1209,14 +1131,12 @@
         if (m.y + m.r > PLAY_MAX) { m.y = PLAY_MAX - m.r; m.vy = -Math.abs(m.vy) * 0.82; }
       }
 
-      // Circle-circle collisions
       for (let i = 0; i < allMovers.length; i++) {
         for (let j = i + 1; j < allMovers.length; j++) {
-          resolveCircleCollision(allMovers[i], allMovers[j], 0.88);
+          resolveCircleCollision(allMovers[i], allMovers[j], 0.89);
         }
       }
 
-      // Write back positions & check pockets
       let strikerPocketed = false;
       const newPocketed = [];
 
@@ -1225,29 +1145,22 @@
         if (m.isStriker) {
           if (inPocket) {
             strikerPocketed = true;
-            sim.striker.vx = 0;
-            sim.striker.vy = 0;
-            sim.striker.x = -100;
-            sim.striker.y = -100;
+            sim.striker.vx = 0; sim.striker.vy = 0;
+            sim.striker.x = -100; sim.striker.y = -100;
           } else {
-            sim.striker.x = m.x;
-            sim.striker.y = m.y;
-            sim.striker.vx = m.vx;
-            sim.striker.vy = m.vy;
+            sim.striker.x = m.x; sim.striker.y = m.y;
+            sim.striker.vx = m.vx; sim.striker.vy = m.vy;
           }
         } else {
           const orig = sim.pieces.find(p => p.id === m.id);
           if (orig) {
             if (inPocket) {
               orig.pocketed = true;
-              orig.vx = 0;
-              orig.vy = 0;
+              orig.vx = 0; orig.vy = 0;
               newPocketed.push(orig.type);
             } else {
-              orig.x = m.x;
-              orig.y = m.y;
-              orig.vx = m.vx;
-              orig.vy = m.vy;
+              orig.x = m.x; orig.y = m.y;
+              orig.vx = m.vx; orig.vy = m.vy;
             }
           }
         }
@@ -1255,7 +1168,6 @@
 
       sim.pocketedThisShot.push(...newPocketed);
 
-      // Check if all objects stopped
       const movingCount = allMovers.filter(m => {
         if (m.isStriker && strikerPocketed) return false;
         if (!m.isStriker) {
@@ -1265,15 +1177,12 @@
         return Math.hypot(m.vx, m.vy) > 0.08;
       }).length;
 
-      if (movingCount === 0) {
-        evaluateShotAndNextTurn(strikerPocketed);
-      }
+      if (movingCount === 0) evaluateShotAndNextTurn(strikerPocketed);
     }
 
     function returnPieceToCenter(type) {
       const target = sim.pieces.find(p => p.type === type && p.pocketed);
       if (!target) return;
-      // Find non-overlapping spot near center
       for (let attempt = 0; attempt < 25; attempt++) {
         const ang = attempt * 0.65;
         const rad = attempt === 0 ? 0 : COIN_R * 2.15;
@@ -1282,23 +1191,18 @@
         const blocked = sim.pieces.some(p => !p.pocketed && Math.hypot(p.x - cx, p.y - cy) < COIN_R * 2.05);
         if (!blocked) {
           target.pocketed = false;
-          target.x = cx;
-          target.y = cy;
-          target.vx = 0;
-          target.vy = 0;
+          target.x = cx; target.y = cy;
+          target.vx = 0; target.vy = 0;
           return;
         }
       }
       target.pocketed = false;
-      target.x = CENTER;
-      target.y = CENTER;
+      target.x = CENTER; target.y = CENTER;
     }
 
     async function evaluateShotAndNextTurn(strikerPocketed) {
       const activeTeam = sim.turnTeam;
-      const oppTeam = activeTeam === "A" ? "B" : "A";
       const myCoinType = activeTeam === "A" ? "white" : "black";
-
       const pWhite = sim.pocketedThisShot.filter(t => t === "white").length;
       const pBlack = sim.pocketedThisShot.filter(t => t === "black").length;
       const pQueen = sim.pocketedThisShot.filter(t => t === "queen").length;
@@ -1307,44 +1211,38 @@
       let keepTurn = false;
       let notes = [];
 
-      // 1. Foul handling (Striker pocketed)
       if (strikerPocketed) {
         notes.push("Foul! Striker Pocket විය.");
         if (pQueen > 0 && sim.queenStatus !== "coveredA" && sim.queenStatus !== "coveredB") {
           returnPieceToCenter("queen");
           sim.queenStatus = "onBoard";
           sim.queenOwnerTeam = null;
-          notes.push("Queen මැදට return විය.");
         }
-        // Return a pocketed coin of activeTeam or add due coin
         if (myPocketedCount > 0) {
           returnPieceToCenter(myCoinType);
-          notes.push(`Penalty: ${myCoinType.toUpperCase()} coin එකක් board එකට return විය.`);
+          notes.push("Penalty coin return විය.");
         } else {
           sim.dueCoins[activeTeam] = (sim.dueCoins[activeTeam] || 0) + 1;
-          notes.push(`Due Coin +1 (${activeTeam}) — ඊළඟට pocket වන coin එක return වේ.`);
+          notes.push(`Due Coin +1 (${activeTeam}).`);
         }
         keepTurn = false;
       } else {
-        // Apply due coin if any
         if (myPocketedCount > 0 && (sim.dueCoins[activeTeam] || 0) > 0) {
           returnPieceToCenter(myCoinType);
           sim.dueCoins[activeTeam] -= 1;
-          notes.push(`Due Coin cleared: ${myCoinType.toUpperCase()} returned.`);
+          notes.push("Due coin cleared.");
         }
-
-        // 2. Queen & Cover Rule
         if (pQueen > 0) {
           if (myPocketedCount > 0) {
             sim.queenStatus = activeTeam === "A" ? "coveredA" : "coveredB";
             sim.queenOwnerTeam = activeTeam;
             keepTurn = true;
-            notes.push(`Queen Pocketed & Covered by Team ${activeTeam}!`);
+            notes.push(`Queen Pocketed & Covered (${activeTeam})!`);
           } else {
             sim.queenStatus = activeTeam === "A" ? "pendingCoverA" : "pendingCoverB";
             sim.queenOwnerTeam = activeTeam;
             keepTurn = true;
-            notes.push(`Queen Pocketed! ඊළඟ පහරින් Team ${activeTeam} Cover කළ යුතුය.`);
+            notes.push(`Queen Pocketed! Cover කරන්න (${activeTeam}).`);
           }
         } else if (
           (activeTeam === "A" && sim.queenStatus === "pendingCoverA") ||
@@ -1353,47 +1251,43 @@
           if (myPocketedCount > 0) {
             sim.queenStatus = activeTeam === "A" ? "coveredA" : "coveredB";
             keepTurn = true;
-            notes.push(`Queen Covered! ✓`);
+            notes.push("Queen Covered ✓");
           } else {
             returnPieceToCenter("queen");
             sim.queenStatus = "onBoard";
             sim.queenOwnerTeam = null;
             keepTurn = false;
-            notes.push(`Queen Cover නොවූ බැවින් මැදට return විය.`);
+            notes.push("Queen Cover නොවූ බැවින් මැදට ආවේය.");
           }
         } else if (myPocketedCount > 0) {
           keepTurn = true;
-          notes.push(`Good Shot! ${myPocketedCount} coin pocket විය.`);
+          notes.push(`${myPocketedCount} coin pocket විය — නැවත පහරක්.`);
         } else {
-          notes.push("Coin pocket නොවීය — Turn මාරු වේ.");
+          notes.push("Turn මාරු විය.");
         }
       }
 
-      // Recount pocketed coins on board
-      const remWhite = sim.pieces.filter(p => p.type === "white" && !p.pocketed).length;
-      const remBlack = sim.pieces.filter(p => p.type === "black" && !p.pocketed).length;
-      sim.pocketedWhite = 9 - remWhite;
-      sim.pocketedBlack = 9 - remBlack;
+      sim.pocketedWhite = 9 - sim.pieces.filter(p => p.type === "white" && !p.pocketed).length;
+      sim.pocketedBlack = 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length;
 
-      // Check win condition (ICF: must have queen covered before clearing last coin; if cleared early, opponent or return applies)
       const queenCovered = sim.queenStatus === "coveredA" || sim.queenStatus === "coveredB";
       let winnerTeam = null;
       let winReason = "";
 
       if (sim.pocketedWhite >= 9 && queenCovered && sim.queenOwnerTeam === "A") {
         winnerTeam = "A";
-        winReason = "Team A (White) සියලු coins සහ Queen සාර්ථකව pocket කළේය.";
+        winReason = "Team A (White) සියලු coins සහ Queen pocket කළේය.";
       } else if (sim.pocketedBlack >= 9 && queenCovered && sim.queenOwnerTeam === "B") {
         winnerTeam = "B";
-        winReason = "Team B (Black) සියලු coins සහ Queen සාර්ථකව pocket කළේය.";
+        winReason = "Team B (Black) සියලු coins සහ Queen pocket කළේය.";
       } else if (sim.pocketedWhite >= 9 && !queenCovered) {
         returnPieceToCenter("white");
         sim.pocketedWhite = 9 - sim.pieces.filter(p => p.type === "white" && !p.pocketed).length;
-        notes.push("Queen cover කර නොමැති බැවින් අවසන් White coin එක return විය.");
+        notes.push("Queen cover කර නොමැති බැවින් coin return විය.");
       } else if (sim.pocketedBlack >= 9 && !queenCovered) {
         returnPieceToCenter("black");
         sim.pocketedBlack = 9 - sim.pieces.filter(p => p.type === "black" && !p.pocketed).length;
-        notes.push("Queen cover කර නොමැති බැවින් අවසන් Black coin එක return විය.");
+        notes.push("Queen cover කර නොමැති බැවින් coin return විය.");
       }
 
       sim.isBreakShot = false;
@@ -1407,21 +1301,17 @@
           : (sim.turnSeat === 0 ? "A" : "B");
       }
 
-      // Reset striker to baseline
       sim.strikerT = 0.5;
       sim.striker.x = getBaselineX(sim.strikerT);
       sim.striker.y = getBaselineY(sim.turnSeat, sim.mode);
-      sim.striker.vx = 0;
-      sim.striker.vy = 0;
+      sim.striker.vx = 0; sim.striker.vy = 0;
       sim.phase = "aim";
       sim.pocketedThisShot = [];
 
       updateGameHud();
 
-      // Only the active shot sender syncs final turn/win state to prevent duplicate writes
-      const mySeatEntry = Object.entries(currentRoom?.players || {}).find(([, p]) => p.playerId === currentPlayer?.playerId);
-      const isSender = currentRoom?.shotCommand?.byPlayerId === currentPlayer?.playerId;
-      if (isSender && currentRoomCode) {
+      const isSender = currentRoom?.shotCommand?.byPlayerId === (currentPlayer?.playerId || "LOCAL_TEST");
+      if (currentRoom && currentRoom.status === "playing" && isSender && currentRoomCode) {
         await window.carromBackend.syncTurnState(currentRoomCode, sim);
         if (winnerTeam) {
           await window.carromBackend.settleMatchResult(currentRoomCode, currentRoom, winnerTeam, winReason);
@@ -1429,11 +1319,9 @@
       }
     }
 
-    // ---------- REALISTIC CARROM BOARD RENDERING ----------
     function drawBoard() {
       ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE);
 
-      // Outer wooden frame (Rosewood / Teak)
       const woodGrad = ctx.createLinearGradient(0, 0, BOARD_SIZE, BOARD_SIZE);
       woodGrad.addColorStop(0, "#5c2c16");
       woodGrad.addColorStop(0.5, "#3b1a0c");
@@ -1443,74 +1331,66 @@
       ctx.roundRect(0, 0, BOARD_SIZE, BOARD_SIZE, 24);
       ctx.fill();
 
-      // Inner playing surface (Smooth Maple / Birch)
-      const boardGrad = ctx.createRadialGradient(CENTER, CENTER, 40, CENTER, CENTER, PLAY_SIZE * 0.75);
-      boardGrad.addColorStop(0, "#f8e2b0");
-      boardGrad.addColorStop(1, "#e6c27a");
+      const boardGrad = ctx.createRadialGradient(CENTER, CENTER, 45, CENTER, CENTER, PLAY_SIZE * 0.75);
+      boardGrad.addColorStop(0, "#fae5b4");
+      boardGrad.addColorStop(1, "#e5c177");
       ctx.fillStyle = boardGrad;
       ctx.beginPath();
-      ctx.roundRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE, 8);
+      ctx.roundRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE, 10);
       ctx.fill();
 
       ctx.strokeStyle = "#4a2511";
       ctx.lineWidth = 3;
       ctx.strokeRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE);
 
-      // Center circle & rosette
+      // Center circle
       ctx.strokeStyle = "#991b1b";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(CENTER, CENTER, 62, 0, Math.PI * 2);
+      ctx.arc(CENTER, CENTER, 68, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = "#dc2626";
       ctx.beginPath();
-      ctx.arc(CENTER, CENTER, 12, 0, Math.PI * 2);
+      ctx.arc(CENTER, CENTER, 13, 0, Math.PI * 2);
       ctx.fill();
 
-      // 4 Baselines (Top, Bottom, Left, Right)
-      const baseOffset = 78;
-      const lineSpan = 115;
+      // Top & Bottom Baselines
       ctx.strokeStyle = "#7c2d12";
-      ctx.lineWidth = 1.6;
-
-      // Bottom & Top horizontal baselines
-      [PLAY_MAX - baseOffset, PLAY_MIN + baseOffset].forEach((by) => {
+      ctx.lineWidth = 1.8;
+      [PLAY_MAX - BASE_OFFSET, PLAY_MIN + BASE_OFFSET].forEach((by) => {
         ctx.beginPath();
-        ctx.moveTo(PLAY_MIN + lineSpan, by - 7);
-        ctx.lineTo(PLAY_MAX - lineSpan, by - 7);
-        ctx.moveTo(PLAY_MIN + lineSpan, by + 7);
-        ctx.lineTo(PLAY_MAX - lineSpan, by + 7);
+        ctx.moveTo(PLAY_MIN + BASE_SPAN, by - 8);
+        ctx.lineTo(PLAY_MAX - BASE_SPAN, by - 8);
+        ctx.moveTo(PLAY_MIN + BASE_SPAN, by + 8);
+        ctx.lineTo(PLAY_MAX - BASE_SPAN, by + 8);
         ctx.stroke();
 
-        // End circles
-        [PLAY_MIN + lineSpan, PLAY_MAX - lineSpan].forEach((ex) => {
+        [PLAY_MIN + BASE_SPAN, PLAY_MAX - BASE_SPAN].forEach((ex) => {
           ctx.fillStyle = "#dc2626";
           ctx.beginPath();
-          ctx.arc(ex, by, 7.5, 0, Math.PI * 2);
+          ctx.arc(ex, by, 8.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         });
       });
 
-      // Diagonal arrow lines toward pockets
+      // Diagonal arrow lines
       ctx.strokeStyle = "rgba(124, 45, 18, 0.35)";
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       POCKETS.forEach((pk) => {
         const dx = CENTER - pk.x;
         const dy = CENTER - pk.y;
         const len = Math.hypot(dx, dy);
-        const ux = dx / len;
-        const uy = dy / len;
         ctx.beginPath();
-        ctx.moveTo(pk.x + ux * 42, pk.y + uy * 42);
-        ctx.lineTo(pk.x + ux * 155, pk.y + uy * 155);
+        ctx.moveTo(pk.x + (dx / len) * 46, pk.y + (dy / len) * 46);
+        ctx.lineTo(pk.x + (dx / len) * 175, pk.y + (dy / len) * 175);
         ctx.stroke();
       });
 
-      // 4 Pockets
+      // Pockets
       POCKETS.forEach((pk) => {
-        ctx.fillStyle = "#0f172a";
+        ctx.fillStyle = "#0b1120";
         ctx.beginPath();
         ctx.arc(pk.x, pk.y, POCKET_R, 0, Math.PI * 2);
         ctx.fill();
@@ -1519,7 +1399,7 @@
         ctx.stroke();
       });
 
-      // Pieces (White, Black, Queen)
+      // Coins
       for (const p of sim.pieces) {
         if (p.pocketed) continue;
         ctx.save();
@@ -1544,31 +1424,30 @@
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Concentric ring inside coin
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r * 0.55, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Aim line if aiming
-      if (aiming && aimDragPos) {
-        const dx = sim.striker.x - aimDragPos.x;
-        const dy = sim.striker.y - aimDragPos.y;
-        const pull = Math.min(140, Math.hypot(dx, dy));
+      // Aim line when dragging to aim
+      if (dragMode === "aim" && pointerPos) {
+        const dx = sim.striker.x - pointerPos.x;
+        const dy = sim.striker.y - pointerPos.y;
+        const pull = Math.min(145, Math.hypot(dx, dy));
         const ang = Math.atan2(dy, dx);
         ctx.save();
-        ctx.setLineDash([7, 6]);
+        ctx.setLineDash([8, 6]);
         ctx.strokeStyle = "#0284c7";
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(sim.striker.x, sim.striker.y);
-        ctx.lineTo(sim.striker.x + Math.cos(ang) * (pull * 1.6 + 40), sim.striker.y + Math.sin(ang) * (pull * 1.6 + 40));
+        ctx.lineTo(sim.striker.x + Math.cos(ang) * (pull * 1.8 + 50), sim.striker.y + Math.sin(ang) * (pull * 1.8 + 50));
         ctx.stroke();
         ctx.restore();
       }
 
-      // Striker
+      // Striker Disk
       if (sim.striker.x > 0 && sim.striker.y > 0) {
         ctx.save();
         ctx.shadowColor = "rgba(0,0,0,0.45)";
@@ -1579,13 +1458,13 @@
           sim.striker.x, sim.striker.y, sim.striker.r
         );
         sGrad.addColorStop(0, "#ffffff");
-        sGrad.addColorStop(0.7, "#38bdf8");
+        sGrad.addColorStop(0.65, "#38bdf8");
         sGrad.addColorStop(1, "#0369a1");
         ctx.fillStyle = sGrad;
         ctx.beginPath();
         ctx.arc(sim.striker.x, sim.striker.y, sim.striker.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.strokeStyle = "#0c4a6e";
         ctx.stroke();
         ctx.restore();
@@ -1598,10 +1477,10 @@
       requestAnimationFrame(loop);
     }
 
-    // Auto-restore session if present
-    const waitBackend = setInterval(async () => {
+    const waitBackend = setInterval(() => {
       if (window.carromBackend) {
         clearInterval(waitBackend);
+        updateGameHud();
         loop();
         const savedPid = localStorage.getItem("carrom_session_pid");
         if (savedPid) {
