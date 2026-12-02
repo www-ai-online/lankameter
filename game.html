@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool — Simple Dock Aim & Rules</title>
+  <title>Carrom Pool — Parallel Dock & Board Disk</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -432,13 +432,13 @@
 
   <div id="chatToast" class="hidden max-w-md mx-auto mt-1 px-3.5 py-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg text-center"></div>
 
-  <!-- BOARD + BOTTOM DOCK AIM & SLIDE CONTROL -->
+  <!-- BOARD + PARALLEL DOCK SLIDER -->
   <main class="flex-1 flex flex-col items-center justify-center gap-3 my-1">
     <canvas id="carromCanvas" width="720" height="720"></canvas>
 
-    <!-- Bottom Dock: Slide left/right, pull to aim, bring back to cancel, release to shoot -->
-    <div id="strikerDockTrack" class="dock-track relative w-full max-w-[440px] h-12 rounded-full border-2 border-amber-950/90 flex items-center px-6">
-      <div id="dockKnob" class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm shadow-md cursor-grab active:cursor-grabbing border-2 border-white/90" style="left: 0px; margin: 0 auto; position: relative; background: radial-gradient(circle at 30% 30%, #ffffff, #38bdf8 65%, #0369a1 100%); color: #082f49;">
+    <!-- Dock bar sized & aligned parallel to board baseline dots -->
+    <div id="strikerDockTrack" class="dock-track relative h-12 rounded-full border-2 border-amber-950/90 flex items-center">
+      <div id="dockKnob" class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-sm shadow-md cursor-grab active:cursor-grabbing border-2 border-white/90" style="position: absolute; left: 0px; top: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 30% 30%, #ffffff, #38bdf8 65%, #0369a1 100%); color: #082f49;">
         ★
       </div>
     </div>
@@ -450,7 +450,7 @@
     </button>
 
     <div id="liveStatusPill" class="px-3 py-1.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-bold text-amber-200 text-center truncate max-w-[55vw]">
-      පහළ Dock Disk එකෙන් Slide & Aim කරන්න
+      Board Disk එකට සමාන්තරව Dock එකෙන් Slide & Aim කරන්න
     </div>
 
     <button type="button" onclick="openModal('account')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
@@ -560,11 +560,10 @@
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
           <div class="font-extrabold text-amber-300">පාලනය & Board නීති</div>
-          <p>• <b>Dock Disk Slide & Aim:</b> පහළ Dock Disk එක වමට/දකුණට slide කරන්න; ඉහළට/පහළට ඇද aim අරන් අතහැරියම shoot වේ.</p>
-          <p>• <b>Cancel Aim:</b> අතහරින්නේ නැතුව disk එක ළඟට (18px ඇතුළත) ගෙනාවොත් aim එක cancel වී ආයෙත් එහා මෙහා කරන්න පුළුවන්.</p>
-          <p>• <b>No Coin Overlap:</b> Slide කරද්දී කිසිම coin එකක් මත disk එක වැටෙන්නේ නැහැ.</p>
-          <p>• <b>Pocketed Coins:</b> කැපුණු (pocket වුණු) coins board එකෙන් ඉවත් වන අතර ඒවාට නැවත ගැසිය නොහැක.</p>
-          <p>• <b>Strict Turn & Rotation:</b> තමන්ගේ වාරයේදී board එක තමන්ගේ පැත්තට rotate වන අතර, වාරය නැති අයට ගැසිය නොහැක.</p>
+          <p>• <b>Parallel Dock:</b> Board එකේ baseline dot දෙකට සමාන්තරව පහළ dock knob එක ගමන් කරයි.</p>
+          <p>• <b>Slide & Aim:</b> වමට/දකුණට slide කරන්න; ඉහළට/පහළට ඇද aim අරන් අතහැරියම shoot වේ.</p>
+          <p>• <b>Cancel Aim:</b> අතහරින්නේ නැතුව knob එක ළඟට (18px ඇතුළත) ගෙනාවොත් aim cancel වේ.</p>
+          <p>• <b>No Coin Overlap & Pocketed Lock:</b> ඉත්තෝ උඩ disk එක වැටෙන්නේ නැත; කැපුණු ඉත්තන්ට ගැසිය නොහැක.</p>
         </div>
       </div>
     </div>
@@ -875,7 +874,7 @@
       openModalTabRules();
     }
 
-    // ==================== SIMPLE DOCK AIM + NO OVERLAP + POCKETED BLOCK ====================
+    // ==================== PARALLEL DOCK & BOARD ALIGNMENT ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -943,12 +942,10 @@
       return { x: PLAY_MAX - BASE_OFFSET, y: CENTER + offsetAlongBar };
     }
 
-    // Check if placing striker at (sx, sy) overlaps any unpocketed coin
     function overlapsAnyCoin(sx, sy) {
       return sim.pieces.some(p => !p.pocketed && Math.hypot(p.x - sx, p.y - sy) < (p.r + STRIKER_R + 1));
     }
 
-    // Find nearest non-overlapping spot along baseline for given t
     function placeStrikerSafe(seat, mode, desiredT) {
       const clamped = Math.max(0.05, Math.min(0.95, desiredT));
       const pos = getStrikerCoordsForSeat(seat, mode, clamped);
@@ -958,7 +955,6 @@
         sim.striker.y = pos.y;
         return true;
       }
-      // Search nearby t values so striker never lands on top of a coin
       for (let step = 1; step <= 45; step++) {
         for (const dir of [-1, 1]) {
           const candT = Math.max(0.05, Math.min(0.95, clamped + dir * step * 0.02));
@@ -1026,17 +1022,76 @@
       return found ? Number(found[0]) : null;
     }
 
+    // Map board logical point (bx, by) through currentViewRot -> viewport screen (x, y)
+    function boardLogicalToViewport(bx, by) {
+      const rot = computeTargetViewRotation();
+      const dx = bx - CENTER;
+      const dy = by - CENTER;
+      const cos = Math.cos(rot);
+      const sin = Math.sin(rot);
+      const rbx = CENTER + dx * cos - dy * sin;
+      const rby = CENTER + dx * sin + dy * cos;
+
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: rect.left + (rbx / BOARD_SIZE) * rect.width,
+        y: rect.top + (rby / BOARD_SIZE) * rect.height
+      };
+    }
+
+    // Align dock bar width & left/right dot range parallel to board baseline dots
+    function layoutParallelDock() {
+      const dockTrack = document.getElementById("strikerDockTrack");
+      const knob = document.getElementById("dockKnob");
+      const rect = canvas.getBoundingClientRect();
+      if (!dockTrack || !knob || rect.width <= 0) return;
+
+      const leftDotBoardX = PLAY_MIN + BASE_SPAN;
+      const rightDotBoardX = PLAY_MAX - BASE_SPAN;
+      const spanScreenW = ((rightDotBoardX - leftDotBoardX) / BOARD_SIZE) * rect.width;
+
+      // Track width covers the baseline dot-to-dot span plus knob padding
+      const trackW = Math.max(140, spanScreenW + 44);
+      const centerViewportX = rect.left + rect.width / 2;
+      dockTrack.style.width = `${trackW}px`;
+      dockTrack.style.marginLeft = `${Math.max(0, centerViewportX - trackW / 2 - dockTrack.parentElement.getBoundingClientRect().left)}px`;
+
+      updateDockKnobVisual(0, 0, false);
+    }
+
+    // Compute exact screen X inside dockTrack parallel to striker's baseline position
+    function getParallelKnobCenterInTrack() {
+      const dockTrack = document.getElementById("strikerDockTrack");
+      const rect = canvas.getBoundingClientRect();
+      const trackRect = dockTrack.getBoundingClientRect();
+
+      const leftDotBoardX = PLAY_MIN + BASE_SPAN;
+      const rightDotBoardX = PLAY_MAX - BASE_SPAN;
+      const spanHalfBoard = (rightDotBoardX - leftDotBoardX) / 2;
+      const offsetBoardX = (sim.strikerT - 0.5) * 2 * spanHalfBoard;
+
+      const strikerAlignedBoardX = CENTER + offsetBoardX;
+      const viewportPt = boardLogicalToViewport(strikerAlignedBoardX, PLAY_MAX - BASE_OFFSET);
+
+      const relX = viewportPt.x - trackRect.left;
+      const clampedX = Math.max(22, Math.min(trackRect.width - 22, relX));
+      return {
+        x: clampedX,
+        y: trackRect.height / 2,
+        viewportX: trackRect.left + clampedX,
+        viewportY: trackRect.top + trackRect.height / 2
+      };
+    }
+
     function updateDockKnobVisual(pullOffsetX = 0, pullOffsetY = 0, isAiming = false) {
       const knob = document.getElementById("dockKnob");
-      const track = document.getElementById("strikerDockTrack");
-      if (!knob || !track) return;
-      const usableW = Math.max(40, track.clientWidth - 64);
-      const t = Math.max(0.05, Math.min(0.95, sim.strikerT ?? 0.5));
-      const baseX = (t - 0.5) * usableW;
-      // When aiming, pull knob slightly down/along pull vector while keeping clear cancel cue
-      const kx = baseX + (isAiming ? Math.max(-60, Math.min(60, pullOffsetX * 0.45)) : 0);
-      const ky = isAiming ? Math.max(-18, Math.min(36, pullOffsetY * 0.35)) : 0;
-      knob.style.transform = `translate(${kx}px, ${ky}px)`;
+      if (!knob) return;
+      const pos = getParallelKnobCenterInTrack();
+      const kx = pos.x + (isAiming ? Math.max(-55, Math.min(55, pullOffsetX * 0.45)) : 0);
+      const ky = pos.y + (isAiming ? Math.max(-16, Math.min(34, pullOffsetY * 0.35)) : 0);
+      knob.style.left = `${kx}px`;
+      knob.style.top = `${ky}px`;
+      knob.style.transform = "translate(-50%, -50%)";
       knob.style.borderColor = isAiming ? "#facc15" : "rgba(255,255,255,0.9)";
     }
 
@@ -1086,14 +1141,10 @@
       placeStrikerSafe(sim.turnSeat ?? 0, sim.mode, sim.strikerT ?? 0.5);
       sim.striker.vx = 0;
       sim.striker.vy = 0;
-      updateDockKnobVisual(0, 0, false);
+      layoutParallelDock();
       renderPlayerHudCards();
     }
 
-    // ==================== BOTTOM DOCK ONLY CONTROL (SLIDE, AIM, CANCEL, SHOOT) ====================
-    // User slides left/right on dock track to position disk along baseline (avoiding coins).
-    // Pulling down/away from dock track starts aiming; bringing pointer back close to knob (< 18px) cancels aim so user can slide/re-aim freely.
-    // Releasing when pulled >= 18px shoots striker toward board (opposite to pull on screen, converted to board space).
     let dockControl = null;
     const dockTrack = document.getElementById("strikerDockTrack");
 
@@ -1107,26 +1158,28 @@
       };
     }
 
-    function clientXToT(clientX) {
-      const rect = dockTrack.getBoundingClientRect();
-      const pad = 32;
-      return Math.max(0.05, Math.min(0.95, (clientX - (rect.left + pad)) / Math.max(1, rect.width - pad * 2)));
+    // Convert screen clientX directly to strikerT matching board baseline dot span
+    function clientXToParallelT(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const leftDotBoardX = PLAY_MIN + BASE_SPAN;
+      const rightDotBoardX = PLAY_MAX - BASE_SPAN;
+      const leftDotScreenX = rect.left + (leftDotBoardX / BOARD_SIZE) * rect.width;
+      const rightDotScreenX = rect.left + (rightDotBoardX / BOARD_SIZE) * rect.width;
+      const spanScreenW = Math.max(1, rightDotScreenX - leftDotScreenX);
+      return Math.max(0.05, Math.min(0.95, (clientX - leftDotScreenX) / spanScreenW));
     }
 
     function onDockStart(clientX, clientY) {
       if (!isMyTurnStrict()) return;
-      const t = clientXToT(clientX);
+      const t = clientXToParallelT(clientX);
       placeStrikerSafe(sim.turnSeat, sim.mode, t);
       updateDockKnobVisual(0, 0, false);
 
-      const rect = dockTrack.getBoundingClientRect();
-      const knobCenterX = rect.left + 32 + (sim.strikerT - 0.05) / 0.9 * Math.max(1, rect.width - 64);
-      const knobCenterY = rect.top + rect.height / 2;
-
+      const pos = getParallelKnobCenterInTrack();
       dockControl = {
-        mode: "sliding", // "sliding" | "aiming"
-        originX: knobCenterX,
-        originY: knobCenterY,
+        mode: "sliding",
+        originX: pos.viewportX,
+        originY: pos.viewportY,
         curX: clientX,
         curY: clientY
       };
@@ -1143,31 +1196,27 @@
       dockControl.curX = clientX;
       dockControl.curY = clientY;
 
-      const rect = dockTrack.getBoundingClientRect();
-      const knobCenterX = rect.left + 32 + (sim.strikerT - 0.05) / 0.9 * Math.max(1, rect.width - 64);
-      const knobCenterY = rect.top + rect.height / 2;
-
-      const dxFromKnob = clientX - knobCenterX;
-      const dyFromKnob = clientY - knobCenterY;
+      const pos = getParallelKnobCenterInTrack();
+      const dxFromKnob = clientX - pos.viewportX;
+      const dyFromKnob = clientY - pos.viewportY;
       const distFromKnob = Math.hypot(dxFromKnob, dyFromKnob);
 
       if (dockControl.mode === "sliding") {
-        const t = clientXToT(clientX);
+        const t = clientXToParallelT(clientX);
         placeStrikerSafe(sim.turnSeat, sim.mode, t);
         updateDockKnobVisual(0, 0, false);
 
-        // Pull down or away from dock bar (> 24px vertically) enters Aim mode
-        if (Math.abs(clientY - knobCenterY) > 24) {
+        if (Math.abs(clientY - pos.viewportY) > 24) {
           dockControl.mode = "aiming";
-          dockControl.originX = knobCenterX;
-          dockControl.originY = knobCenterY;
-          updateDockKnobVisual(dxFromKnob, dyFromKnob, true);
+          const updated = getParallelKnobCenterInTrack();
+          dockControl.originX = updated.viewportX;
+          dockControl.originY = updated.viewportY;
+          updateDockKnobVisual(clientX - updated.viewportX, clientY - updated.viewportY, true);
         }
       } else if (dockControl.mode === "aiming") {
-        // Bring pointer back near knob (< 18px) to cancel aim and slide again
         if (distFromKnob < 18) {
           dockControl.mode = "sliding";
-          const t = clientXToT(clientX);
+          const t = clientXToParallelT(clientX);
           placeStrikerSafe(sim.turnSeat, sim.mode, t);
           updateDockKnobVisual(0, 0, false);
         } else {
@@ -1185,13 +1234,9 @@
       if (!isMyTurnStrict()) return;
 
       if (ctrl.mode === "aiming") {
-        const rect = dockTrack.getBoundingClientRect();
-        const knobCenterX = rect.left + 32 + (sim.strikerT - 0.05) / 0.9 * Math.max(1, rect.width - 64);
-        const knobCenterY = rect.top + rect.height / 2;
-
-        // Pull vector on screen: from current finger position toward knob (forward direction)
-        const sdx = knobCenterX - ctrl.curX;
-        const sdy = knobCenterY - ctrl.curY;
+        const pos = getParallelKnobCenterInTrack();
+        const sdx = pos.viewportX - ctrl.curX;
+        const sdy = pos.viewportY - ctrl.curY;
         const pull = Math.hypot(sdx, sdy);
 
         if (pull >= 18) {
@@ -1287,7 +1332,6 @@
       if (sim.phase !== "simulating") return;
 
       const friction = 0.985;
-      // Only active (non-pocketed) coins participate in physics — pocketed coins cannot be hit
       const activeCoins = sim.pieces.filter(p => !p.pocketed);
       const allMovers = [
         { ...sim.striker, isStriker: true, mass: 1.45 },
@@ -1470,7 +1514,7 @@
       sim.pocketedThisShot = [];
       sim.stateStamp = `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-      updateDockKnobVisual(0, 0, false);
+      layoutParallelDock();
       renderPlayerHudCards();
 
       const mySeat = getMySeatNumber();
@@ -1499,7 +1543,6 @@
       ctx.rotate(currentViewRot);
       ctx.translate(-CENTER, -CENTER);
 
-      // Frame
       ctx.fillStyle = "#4c1d95";
       ctx.beginPath();
       ctx.roundRect(0, 0, BOARD_SIZE, BOARD_SIZE, 22);
@@ -1512,7 +1555,6 @@
         ctx.fill();
       });
 
-      // Surface
       ctx.fillStyle = "#ebd094";
       ctx.beginPath();
       ctx.roundRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE, 10);
@@ -1522,14 +1564,12 @@
       ctx.lineWidth = 3;
       ctx.strokeRect(PLAY_MIN, PLAY_MIN, PLAY_SIZE, PLAY_SIZE);
 
-      // Center rosette
       ctx.strokeStyle = "rgba(120, 53, 15, 0.32)";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(CENTER, CENTER, 86, 0, Math.PI * 2);
       ctx.stroke();
 
-      // 4 Baselines
       ctx.strokeStyle = "#7c2d12";
       ctx.lineWidth = 1.8;
       [PLAY_MAX - BASE_OFFSET, PLAY_MIN + BASE_OFFSET].forEach((by) => {
@@ -1564,7 +1604,6 @@
         });
       });
 
-      // Pockets
       POCKETS.forEach((pk) => {
         ctx.fillStyle = "#090d16";
         ctx.beginPath();
@@ -1572,7 +1611,6 @@
         ctx.fill();
       });
 
-      // Active Coins only (pocketed coins are not drawn and cannot be hit)
       for (const p of sim.pieces) {
         if (p.pocketed) continue;
         if (p.type === "white") {
@@ -1593,7 +1631,6 @@
         ctx.stroke();
       }
 
-      // Aim line from board striker when aiming on bottom dock
       if (dockControl && dockControl.mode === "aiming" && sim.striker.x > 0 && sim.striker.y > 0) {
         const sdx = dockControl.originX - dockControl.curX;
         const sdy = dockControl.originY - dockControl.curY;
@@ -1613,7 +1650,6 @@
         }
       }
 
-      // Striker Disk on Board
       if (sim.striker.x > 0 && sim.striker.y > 0) {
         ctx.fillStyle = "#38bdf8";
         ctx.strokeStyle = dockControl ? "#facc15" : "#0c4a6e";
@@ -1642,7 +1678,7 @@
       if (window.carromBackend) {
         clearInterval(waitBackend);
         currentViewRot = computeTargetViewRotation();
-        updateDockKnobVisual(0, 0, false);
+        layoutParallelDock();
         renderPlayerHudCards();
         loop();
 
@@ -1655,7 +1691,7 @@
       }
     }, 100);
 
-    window.addEventListener("resize", () => updateDockKnobVisual(0, 0, false));
+    window.addEventListener("resize", layoutParallelDock);
   </script>
 </body>
 </html>
