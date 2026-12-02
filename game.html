@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrom Pool — Left-Aligned Dock, 1s Hold Aim, Reload Tab, Levels & Resume</title>
+  <title>Carrom Pool — Pull-Back Aim, Dock +3cm Right, Reload Tab, Levels & Resume</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -574,7 +574,7 @@
 
   <div id="chatToast" class="hidden max-w-md mx-auto mt-1 px-3.5 py-1.5 rounded-full bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg text-center"></div>
 
-  <!-- BOARD + LEFT-ALIGNED PARALLEL DOCK -->
+  <!-- BOARD + PARALLEL DOCK (+3cm RIGHT) -->
   <main id="boardStage" class="flex-1 flex flex-col justify-center gap-3 my-1 relative w-full">
     <canvas id="carromCanvas" width="720" height="720" class="mx-auto"></canvas>
 
@@ -599,7 +599,7 @@
     </button>
 
     <div id="liveStatusPill" class="px-3 py-1.5 rounded-full bg-black/40 border border-white/15 text-[11px] font-bold text-amber-200 text-center truncate max-w-[55vw]">
-      Slide කර 1s Hold කර Aim කරන්න
+      Slide කර පස්සට අදින්න
     </div>
 
     <button type="button" onclick="openModal('account')" class="gold-btn w-14 h-14 rounded-full flex items-center justify-center text-slate-950 text-xl font-extrabold cursor-pointer">
@@ -777,7 +777,7 @@
         </div>
         <div class="bg-slate-800/70 rounded-xl p-3 space-y-1.5 text-slate-300 leading-relaxed">
           <div class="font-extrabold text-amber-300">පාලනය, Levels & Resume නීති</div>
-          <p>• <b>1s Hold Aim:</b> Knob එක hold කරගෙන තත්පර 1ක් සිටින විට aim line පෙන්වයි; slide කරද්දී aim එක එන්නේ නැත.</p>
+          <p>• <b>Pull-Back Aim:</b> කොච්චර slide කළත් aim line එක එන්නේ නැත; පස්සට ඇදපු ගමන් aim line එක පෙන්වයි.</p>
           <p>• <b>Level Up & Aim Boost:</b> Level 1 සිට ඉහළට යන විට aim length වැඩි වන අතර සමාන level players පමණක් set වේ.</p>
           <p>• <b>Signal / Refresh Resume:</b> Signal නැති වුණත් refresh කළත් නැවතුණ තැනින්ම resume වේ (coins/progress අපතේ නොයයි).</p>
         </div>
@@ -800,7 +800,8 @@
   </div>
 
   <script>
-    const HOLD_TO_AIM_MS = 1000; // 1.0 second hold before aim appears
+    const DOCK_SHIFT_RIGHT_PX = 113; // ~3cm right shift as requested
+    const PULL_TO_AIM_PX = 14;       // instant aim as soon as pulled backward
 
     let authMode = "login";
     let currentPlayer = null;
@@ -1220,7 +1221,7 @@
       }, 2100);
     }
 
-    // ==================== BOARD, LEFT-ALIGNED DOCK, RESUME & 1s HOLD AIM ====================
+    // ==================== BOARD, DOCK +3cm RIGHT, RESUME & PULL-BACK AIM ====================
     const canvas = document.getElementById("carromCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -1418,7 +1419,7 @@
       };
     }
 
-    // Shifted slightly left so it aligns cleanly with the board baseline even on skewed viewports
+    // Shifted +3cm (~113px) to the right as requested
     function layoutParallelDock() {
       const dockTrack = document.getElementById("strikerDockTrack");
       const stage = document.getElementById("boardStage");
@@ -1434,9 +1435,10 @@
       const pad = 28;
       const trackW = spanScreenW + pad;
 
-      const spanMidX = (minX + maxX) / 2 - 12;
+      const spanMidX = (minX + maxX) / 2 + DOCK_SHIFT_RIGHT_PX;
       const stageRect = stage.getBoundingClientRect();
-      const relLeft = Math.max(8, (spanMidX - trackW / 2) - stageRect.left);
+      const maxLeft = Math.max(0, stageRect.width - trackW - 6);
+      const relLeft = Math.max(0, Math.min(maxLeft, (spanMidX - trackW / 2) - stageRect.left));
 
       dockTrack.style.width = `${trackW}px`;
       dockTrack.style.left = `${relLeft}px`;
@@ -1519,11 +1521,10 @@
           ? "Coins චලනය වෙමින්..."
           : (!myTurn && currentRoom?.status === "playing")
             ? `${activeLabel} ගේ වාරය — රැඳී සිටින්න`
-            : `${activeLabel} — Slide / 1s Hold Aim`;
+            : `${activeLabel} — Slide / පස්සට ඇද Aim කරන්න`;
     }
 
     function applyRemoteGameState(state) {
-      clearDockHoldTimer();
       dockControl = null;
       sim = JSON.parse(JSON.stringify(state));
       placeStrikerSafe(sim.turnSeat ?? 0, sim.mode, sim.strikerT ?? 0.5);
@@ -1534,16 +1535,9 @@
       renderPlayerHudCards();
     }
 
-    // ==================== KNOB-ONLY SLIDE + 1s HOLD TO AIM ====================
+    // ==================== KNOB-ONLY SLIDE + INSTANT PULL-BACK AIM ====================
     let dockControl = null;
     const dockKnob = document.getElementById("dockKnob");
-
-    function clearDockHoldTimer() {
-      if (dockControl?.holdTimer) {
-        clearTimeout(dockControl.holdTimer);
-        dockControl.holdTimer = null;
-      }
-    }
 
     function screenVecToBoardVec(svx, svy) {
       const cos = Math.cos(-currentViewRot);
@@ -1560,71 +1554,62 @@
       return Math.max(1, Math.hypot(rightDot.x - leftDot.x, rightDot.y - leftDot.y));
     }
 
-    function armHoldAimTimer() {
-      clearDockHoldTimer();
-      if (!dockControl || dockControl.mode === "aiming") return;
-      dockControl.holdTimer = setTimeout(() => {
-        if (!dockControl || dockControl.mode === "aiming") return;
-        const pos = getParallelKnobCenterInTrack();
-        dockControl.mode = "aiming";
-        dockControl.lockedX = pos.viewportX;
-        dockControl.lockedY = pos.viewportY;
-        updateDockKnobVisual(true);
-        showToast("Aim Ready! ඇද අතහරින්න 🎯");
-      }, HOLD_TO_AIM_MS);
-    }
-
     function onKnobStart(clientX, clientY) {
       if (!isMyTurnStrict()) return;
       const pos = getParallelKnobCenterInTrack();
       if (Math.hypot(clientX - pos.viewportX, clientY - pos.viewportY) > 38) return;
 
       dockControl = {
-        mode: "sliding",
+        mode: "sliding", // "sliding" | "aiming"
         startX: clientX,
         startY: clientY,
         startT: sim.strikerT ?? 0.5,
-        lockedX: pos.viewportX,
-        lockedY: pos.viewportY,
+        anchorX: pos.viewportX,
+        anchorY: pos.viewportY,
         curX: clientX,
-        curY: clientY,
-        holdTimer: null
+        curY: clientY
       };
       updateDockKnobVisual(false);
-      armHoldAimTimer();
     }
 
+    // As soon as the user pulls backward/downward (or away from sliding), enter aiming immediately
     function onKnobMove(clientX, clientY) {
       if (!dockControl) return;
       if (!isMyTurnStrict()) {
-        clearDockHoldTimer();
         dockControl = null;
         updateDockKnobVisual(false);
         return;
       }
 
-      const movedDist = Math.hypot(clientX - dockControl.curX, clientY - dockControl.curY);
       dockControl.curX = clientX;
       dockControl.curY = clientY;
 
+      const dxFromAnchor = clientX - dockControl.anchorX;
+      const dyFromAnchor = clientY - dockControl.anchorY;
+      const pullDist = Math.hypot(dxFromAnchor, dyFromAnchor);
+
+      // Pulling downward/backward (dy > PULL_TO_AIM_PX) immediately switches to aiming mode
       if (dockControl.mode === "sliding") {
-        if (movedDist > 3) {
-          armHoldAimTimer();
+        if (dyFromAnchor > PULL_TO_AIM_PX || (pullDist > PULL_TO_AIM_PX + 10 && Math.abs(dyFromAnchor) > Math.abs(dxFromAnchor) * 0.55)) {
+          dockControl.mode = "aiming";
+          updateDockKnobVisual(true);
+        } else {
+          const deltaX = clientX - dockControl.startX;
+          const spanW = getBaselineSpanScreenWidth();
+          const nextT = Math.max(0.0, Math.min(1.0, dockControl.startT + deltaX / spanW));
+          placeStrikerSafe(sim.turnSeat, sim.mode, nextT);
+          const pos = getParallelKnobCenterInTrack();
+          dockControl.anchorX = pos.viewportX;
+          dockControl.anchorY = pos.viewportY;
+          updateDockKnobVisual(false);
         }
-        const deltaX = clientX - dockControl.startX;
-        const spanW = getBaselineSpanScreenWidth();
-        const nextT = Math.max(0.0, Math.min(1.0, dockControl.startT + deltaX / spanW));
-        placeStrikerSafe(sim.turnSeat, sim.mode, nextT);
-        updateDockKnobVisual(false);
       } else if (dockControl.mode === "aiming") {
-        const distToLocked = Math.hypot(clientX - dockControl.lockedX, clientY - dockControl.lockedY);
-        if (distToLocked < 18) {
+        if (pullDist < 12) {
           dockControl.mode = "sliding";
           dockControl.startX = clientX;
           dockControl.startY = clientY;
           dockControl.startT = sim.strikerT ?? 0.5;
           updateDockKnobVisual(false);
-          armHoldAimTimer();
         } else {
           updateDockKnobVisual(true);
         }
@@ -1633,7 +1618,6 @@
 
     async function onKnobEnd() {
       if (!dockControl) return;
-      clearDockHoldTimer();
       const ctrl = dockControl;
       dockControl = null;
       updateDockKnobVisual(false);
@@ -1642,13 +1626,13 @@
       if (!isMyTurnStrict()) return;
 
       if (ctrl.mode === "aiming") {
-        const sdx = ctrl.lockedX - ctrl.curX;
-        const sdy = ctrl.lockedY - ctrl.curY;
+        const sdx = ctrl.anchorX - ctrl.curX;
+        const sdy = ctrl.anchorY - ctrl.curY;
         const pull = Math.hypot(sdx, sdy);
 
-        if (pull >= 18) {
+        if (pull >= 16) {
           const maxPull = 140;
-          const power = Math.min(1, (pull - 18) / (maxPull - 18));
+          const power = Math.min(1, (pull - 16) / (maxPull - 16));
           const speed = Math.max(5.5, power * 23);
           const boardDir = screenVecToBoardVec(sdx / pull, sdy / pull);
 
@@ -1688,10 +1672,9 @@
       }
     }, { passive: false });
     window.addEventListener("touchend", () => { if (dockControl) onKnobEnd(); });
-    window.addEventListener("touchcancel", () => { clearDockHoldTimer(); dockControl = null; updateDockKnobVisual(false); });
+    window.addEventListener("touchcancel", () => { dockControl = null; updateDockKnobVisual(false); });
 
     function triggerRemoteShot(cmd) {
-      clearDockHoldTimer();
       dockControl = null;
       updateDockKnobVisual(false);
       sim.strikerT = cmd.strikerT;
@@ -2081,10 +2064,10 @@
       }
 
       if (dockControl && dockControl.mode === "aiming" && sim.striker.x > 0 && sim.striker.y > 0) {
-        const sdx = dockControl.lockedX - dockControl.curX;
-        const sdy = dockControl.lockedY - dockControl.curY;
+        const sdx = dockControl.anchorX - dockControl.curX;
+        const sdy = dockControl.anchorY - dockControl.curY;
         const pull = Math.hypot(sdx, sdy);
-        if (pull >= 18) {
+        if (pull >= 16) {
           const lv = Number(currentPlayer?.level) || 1;
           const aimBoost = getAimBoostMultiplier(lv);
           const bDir = screenVecToBoardVec(sdx / pull, sdy / pull);
