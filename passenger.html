@@ -52,25 +52,40 @@
     let incomingCallId = null;
     let incomingCallData = null;
     let isMuted = false;
+    let isCamOff = false;
     let isSpeakerOff = false;
 
-    function resetAudioControls() {
+    function resetMediaControls() {
       isMuted = false;
+      isCamOff = false;
       isSpeakerOff = false;
+
       const muteBtn = document.getElementById("muteBtn");
+      const camBtn = document.getElementById("camBtn");
       const spkBtn = document.getElementById("speakerBtn");
+
       if (muteBtn) {
         muteBtn.textContent = "Mute";
         muteBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
+      }
+      if (camBtn) {
+        camBtn.textContent = "Cam: On";
+        camBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
       }
       if (spkBtn) {
         spkBtn.textContent = "Speaker: On";
         spkBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
       }
-      const audioEl = document.getElementById("remoteAudio");
-      if (audioEl) {
-        audioEl.muted = false;
-        audioEl.volume = 1;
+
+      const remoteVid = document.getElementById("remoteVideo");
+      const localVid = document.getElementById("localVideo");
+      if (remoteVid) {
+        remoteVid.srcObject = null;
+        remoteVid.muted = false;
+        remoteVid.volume = 1;
+      }
+      if (localVid) {
+        localVid.srcObject = null;
       }
     }
 
@@ -85,14 +100,16 @@
       activeCallId = null;
       incomingCallId = null;
       incomingCallData = null;
-      resetAudioControls();
+      resetMediaControls();
+
       document.getElementById("incomingBanner").classList.add("hidden");
+      document.getElementById("videoStage").classList.add("hidden");
       document.getElementById("activeCallBanner").classList.add("hidden");
 
       if (showEnded) {
         document.getElementById("activeCallBanner").classList.remove("hidden");
         document.getElementById("activeCallControls").classList.add("hidden");
-        document.getElementById("activeCallLabel").textContent = "Call එක අවසන් විය.";
+        document.getElementById("activeCallLabel").textContent = "Video Call එක අවසන් විය.";
         setTimeout(() => {
           document.getElementById("activeCallBanner").classList.add("hidden");
           document.getElementById("activeCallControls").classList.remove("hidden");
@@ -113,35 +130,60 @@
         : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
     };
 
+    window.toggleCam = function () {
+      if (!localStream) return;
+      const track = localStream.getVideoTracks()[0];
+      if (!track) return;
+      isCamOff = !isCamOff;
+      track.enabled = !isCamOff;
+      const btn = document.getElementById("camBtn");
+      btn.textContent = isCamOff ? "Cam: Off" : "Cam: On";
+      btn.className = isCamOff
+        ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
+    };
+
     window.toggleSpeaker = function () {
-      const audioEl = document.getElementById("remoteAudio");
+      const remoteVid = document.getElementById("remoteVideo");
       const btn = document.getElementById("speakerBtn");
-      if (!audioEl) return;
+      if (!remoteVid) return;
       isSpeakerOff = !isSpeakerOff;
-      audioEl.muted = isSpeakerOff;
-      audioEl.volume = isSpeakerOff ? 0 : 1;
+      remoteVid.muted = isSpeakerOff;
+      remoteVid.volume = isSpeakerOff ? 0 : 1;
       btn.textContent = isSpeakerOff ? "Speaker: Off" : "Speaker: On";
       btn.className = isSpeakerOff
         ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
         : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
     };
 
+    async function openCameraAndMic() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+      const localVid = document.getElementById("localVideo");
+      localVid.srcObject = stream;
+      localVid.play().catch(() => {});
+      return stream;
+    }
+
     window.callEntryApp = async function (targetRefCode, vehicleLabel) {
       try {
         cleanupCall(false);
         document.getElementById("activeCallBanner").classList.remove("hidden");
         document.getElementById("activeCallControls").classList.remove("hidden");
-        document.getElementById("activeCallLabel").textContent = `${vehicleLabel} (${PEER_APP_ID}) වෙත Call සම්බන්ධ කරමින්...`;
+        document.getElementById("videoStage").classList.remove("hidden");
+        document.getElementById("activeCallLabel").textContent = `${vehicleLabel} (${PEER_APP_ID}) වෙත Video Call සම්බන්ධ කරමින්...`;
 
-        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        localStream = await openCameraAndMic();
         pc = new RTCPeerConnection(rtcConfig);
         localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
         pc.ontrack = (event) => {
-          const audioEl = document.getElementById("remoteAudio");
-          audioEl.srcObject = event.streams[0];
-          audioEl.play().catch(() => {});
-          document.getElementById("activeCallLabel").textContent = `සජීවී Call — ${vehicleLabel}`;
+          const remoteVid = document.getElementById("remoteVideo");
+          remoteVid.srcObject = event.streams[0];
+          remoteVid.play().catch(() => {});
+          document.getElementById("activeCallLabel").textContent = `සජීවී Video Call — ${vehicleLabel}`;
         };
 
         const callRef = push(ref(db, "voice_calls"));
@@ -157,6 +199,7 @@
         await pc.setLocalDescription(offer);
 
         await set(callRef, {
+          callType: "video",
           fromAppId: MY_APP_ID,
           toAppId: PEER_APP_ID,
           targetRefCode,
@@ -181,7 +224,7 @@
           try { await pc.addIceCandidate(new RTCIceCandidate(snap.val())); } catch (_) {}
         });
       } catch (err) {
-        alert("Microphone අවසරය හෝ Call සම්බන්ධතාවය අසාර්ථකයි: " + err.message);
+        alert("Camera / Microphone අවසරය හෝ Video Call සම්බන්ධතාවය අසාර්ථකයි: " + err.message);
         cleanupCall(false);
       }
     };
@@ -196,16 +239,17 @@
         activeCallId = callId;
         document.getElementById("activeCallBanner").classList.remove("hidden");
         document.getElementById("activeCallControls").classList.remove("hidden");
-        document.getElementById("activeCallLabel").textContent = `සජීවී Call — ${callData.vehicleLabel || callData.fromAppId}`;
+        document.getElementById("videoStage").classList.remove("hidden");
+        document.getElementById("activeCallLabel").textContent = `සජීවී Video Call — ${callData.vehicleLabel || callData.fromAppId}`;
 
-        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        localStream = await openCameraAndMic();
         pc = new RTCPeerConnection(rtcConfig);
         localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
         pc.ontrack = (event) => {
-          const audioEl = document.getElementById("remoteAudio");
-          audioEl.srcObject = event.streams[0];
-          audioEl.play().catch(() => {});
+          const remoteVid = document.getElementById("remoteVideo");
+          remoteVid.srcObject = event.streams[0];
+          remoteVid.play().catch(() => {});
         };
 
         pc.onicecandidate = (event) => {
@@ -232,7 +276,7 @@
           if (snap.val() === "ended") cleanupCall(true);
         });
       } catch (err) {
-        alert("Microphone අවසරය ලබා ගැනීමට නොහැක: " + err.message);
+        alert("Camera / Microphone අවසරය ලබා ගැනීමට නොහැක: " + err.message);
         cleanupCall(false);
       }
     };
@@ -260,7 +304,7 @@
         incomingCallId = snap.key;
         incomingCallData = data;
         document.getElementById("incomingText").textContent =
-          `Incoming Call (${data.fromAppId} → ${data.vehicleLabel || "වාහනය"})`;
+          `Incoming Video Call (${data.fromAppId} → ${data.vehicleLabel || "වාහනය"})`;
         document.getElementById("incomingBanner").classList.remove("hidden");
       }
     });
@@ -277,12 +321,10 @@
   </script>
 </head>
 <body class="min-h-screen py-6 px-4">
-  <audio id="remoteAudio" autoplay playsinline></audio>
-
   <div class="max-w-5xl mx-auto space-y-5">
     <!-- Incoming Call Banner -->
     <div id="incomingBanner" class="hidden bg-amber-500 text-slate-950 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow">
-      <div class="text-sm font-extrabold" id="incomingText">Incoming Call...</div>
+      <div class="text-sm font-extrabold" id="incomingText">Incoming Video Call...</div>
       <div class="flex items-center gap-2">
         <button type="button" onclick="acceptIncomingCall()" class="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">Accept</button>
         <button type="button" onclick="rejectIncomingCall()" class="px-3.5 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-extrabold cursor-pointer">Reject</button>
@@ -293,11 +335,14 @@
     <div id="activeCallBanner" class="hidden bg-emerald-900 text-white rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow">
       <div class="flex items-center gap-2 text-sm font-bold">
         <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span id="activeCallLabel">සජීවී Call ක්‍රියාත්මකයි</span>
+        <span id="activeCallLabel">සජීවී Video Call ක්‍රියාත්මකයි</span>
       </div>
-      <div id="activeCallControls" class="flex items-center gap-2">
+      <div id="activeCallControls" class="flex flex-wrap items-center gap-2">
         <button id="muteBtn" type="button" onclick="toggleMute()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
           Mute
+        </button>
+        <button id="camBtn" type="button" onclick="toggleCam()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
+          Cam: On
         </button>
         <button id="speakerBtn" type="button" onclick="toggleSpeaker()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
           Speaker: On
@@ -306,6 +351,12 @@
           Cut Call
         </button>
       </div>
+    </div>
+
+    <!-- Video Call Stage -->
+    <div id="videoStage" class="hidden relative bg-slate-950 rounded-2xl overflow-hidden shadow border border-slate-800 aspect-video">
+      <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+      <video id="localVideo" autoplay playsinline muted class="w-28 sm:w-36 aspect-video object-cover rounded-xl border-2 border-white/80 shadow-lg absolute bottom-3 right-3 bg-slate-900"></video>
     </div>
 
     <!-- Vehicle Type Counts -->
@@ -334,7 +385,7 @@
             <th class="py-3 px-3">රාජකාරි ස්ථානය</th>
             <th class="py-3 px-3">වාහන අංකය</th>
             <th class="py-3 px-3">වාහන වර්ගය</th>
-            <th class="py-3 px-3 text-center">Call</th>
+            <th class="py-3 px-3 text-center">Video Call</th>
           </tr>
         </thead>
         <tbody id="viewTableBody" class="divide-y divide-slate-100"></tbody>
@@ -420,7 +471,7 @@
           <td class="py-3 px-3 font-mono font-bold">${hi(v.vehicleNo, rawQ)}</td>
           <td class="py-3 px-3">${esc(v.vehicleType)}</td>
           <td class="py-3 px-3 text-center whitespace-nowrap">
-            <button type="button" onclick="callEntryApp('${esc(v.id)}', '${esc(v.vehicleNo)}')" class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-bold text-xs cursor-pointer">Call</button>
+            <button type="button" onclick="callEntryApp('${esc(v.id)}', '${esc(v.vehicleNo)}')" class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-bold text-xs cursor-pointer">Video Call</button>
           </td>
         </tr>
       `).join("");
