@@ -36,7 +36,7 @@
     const registryRef = ref(db, "parking_vehicles");
 
     const MY_APP_ID = "entry_app";
-    const TARGET_APP_ID = "viewer_app";
+    const PEER_APP_ID = "viewer_app";
 
     const rtcConfig = {
       iceServers: [
@@ -48,12 +48,14 @@
     let pc = null;
     let localStream = null;
     let activeCallId = null;
-    let answerUnsub = null;
-    let iceUnsub = null;
+    let callWatchUnsub = null;
+    let remoteIceUnsub = null;
+    let incomingCallId = null;
+    let incomingCallData = null;
     let isMuted = false;
     let isSpeakerOff = false;
 
-    function resetControlsUI() {
+    function resetAudioControls() {
       isMuted = false;
       isSpeakerOff = false;
       const muteBtn = document.getElementById("muteBtn");
@@ -67,22 +69,34 @@
         spkBtn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
       }
       const audioEl = document.getElementById("remoteAudio");
-      if (audioEl) audioEl.muted = false;
+      if (audioEl) {
+        audioEl.muted = false;
+        audioEl.volume = 1;
+      }
     }
 
-    function setCallUI(statusText, calling = false) {
-      const bar = document.getElementById("callStatusBar");
-      const txt = document.getElementById("callStatusText");
-      const controls = document.getElementById("callControls");
-      txt.textContent = statusText;
-      bar.classList.remove("hidden");
-      controls.classList.toggle("hidden", !calling);
-    }
-
-    function hideCallUI() {
-      document.getElementById("callStatusBar").classList.add("hidden");
+    function cleanupCall(showEnded = false) {
+      if (typeof callWatchUnsub === "function") { callWatchUnsub(); callWatchUnsub = null; }
+      if (typeof remoteIceUnsub === "function") { remoteIceUnsub(); remoteIceUnsub = null; }
+      if (pc) { pc.close(); pc = null; }
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+      activeCallId = null;
+      incomingCallId = null;
+      incomingCallData = null;
+      resetAudioControls();
+      document.getElementById("incomingBanner").classList.add("hidden");
       document.getElementById("callControls").classList.add("hidden");
-      resetControlsUI();
+
+      if (showEnded) {
+        document.getElementById("callStatusBar").classList.remove("hidden");
+        document.getElementById("callStatusText").textContent = "Call එක අවසන් විය.";
+        setTimeout(() => document.getElementById("callStatusBar").classList.add("hidden"), 2500);
+      } else {
+        document.getElementById("callStatusBar").classList.add("hidden");
+      }
     }
 
     window.toggleMute = function () {
@@ -91,51 +105,42 @@
       if (!track) return;
       isMuted = !isMuted;
       track.enabled = !isMuted;
-
       const btn = document.getElementById("muteBtn");
-      if (isMuted) {
-        btn.textContent = "Unmute";
-        btn.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer";
-      } else {
-        btn.textContent = "Mute";
-        btn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-      }
+      btn.textContent = isMuted ? "Unmute" : "Mute";
+      btn.className = isMuted
+        ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
     };
 
-    window.toggleSpeaker = async function () {
+    window.toggleSpeaker = function () {
       const audioEl = document.getElementById("remoteAudio");
       const btn = document.getElementById("speakerBtn");
       if (!audioEl) return;
-
       isSpeakerOff = !isSpeakerOff;
       audioEl.muted = isSpeakerOff;
       audioEl.volume = isSpeakerOff ? 0 : 1;
-
-      if (isSpeakerOff) {
-        btn.textContent = "Speaker: Off";
-        btn.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer";
-      } else {
-        btn.textContent = "Speaker: On";
-        btn.className = "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
-      }
+      btn.textContent = isSpeakerOff ? "Speaker: Off" : "Speaker: On";
+      btn.className = isSpeakerOff
+        ? "px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+        : "px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer";
     };
 
     window.startVehicleCall = async function (targetRefCode, vehicleLabel) {
       try {
-        await window.endVoiceCall(false);
-        resetControlsUI();
-        setCallUI(`${vehicleLabel} (${targetRefCode}) වෙත Call සම්බන්ධ කරමින්...`, true);
+        cleanupCall(false);
+        document.getElementById("callStatusBar").classList.remove("hidden");
+        document.getElementById("callControls").classList.remove("hidden");
+        document.getElementById("callStatusText").textContent = `${vehicleLabel} (${PEER_APP_ID}) වෙත Call සම්බන්ධ කරමින්...`;
 
         localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
         pc = new RTCPeerConnection(rtcConfig);
-
         localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
         pc.ontrack = (event) => {
           const audioEl = document.getElementById("remoteAudio");
           audioEl.srcObject = event.streams[0];
           audioEl.play().catch(() => {});
-          setCallUI(`සජීවී Call ක්‍රියාත්මකයි — ${vehicleLabel}`, true);
+          document.getElementById("callStatusText").textContent = `සජීවී Call — ${vehicleLabel}`;
         };
 
         const callRef = push(ref(db, "voice_calls"));
@@ -152,7 +157,7 @@
 
         await set(callRef, {
           fromAppId: MY_APP_ID,
-          toAppId: TARGET_APP_ID,
+          toAppId: PEER_APP_ID,
           targetRefCode,
           vehicleLabel,
           status: "ringing",
@@ -160,49 +165,104 @@
           createdAt: Date.now()
         });
 
-        answerUnsub = onValue(ref(db, `voice_calls/${activeCallId}`), async (snap) => {
+        callWatchUnsub = onValue(ref(db, `voice_calls/${activeCallId}`), async (snap) => {
           const data = snap.val();
           if (!data || !pc) return;
-          if (data.status === "rejected") {
-            setCallUI("Call එක ප්‍රතික්ෂේප කරන ලදී.", false);
-            await window.endVoiceCall(false);
+          if (data.status === "ended" || data.status === "rejected") {
+            cleanupCall(true);
           } else if (data.answer && !pc.currentRemoteDescription) {
             await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
           }
         });
 
-        iceUnsub = onChildAdded(ref(db, `voice_calls/${activeCallId}/calleeCandidates`), async (snap) => {
+        remoteIceUnsub = onChildAdded(ref(db, `voice_calls/${activeCallId}/calleeCandidates`), async (snap) => {
           if (!pc) return;
-          try {
-            await pc.addIceCandidate(new RTCIceCandidate(snap.val()));
-          } catch (_) {}
+          try { await pc.addIceCandidate(new RTCIceCandidate(snap.val())); } catch (_) {}
         });
       } catch (err) {
         alert("Microphone අවසරය හෝ Call සම්බන්ධතාවය අසාර්ථකයි: " + err.message);
-        await window.endVoiceCall(false);
+        cleanupCall(false);
       }
     };
 
-    window.endVoiceCall = async function (showEnded = true) {
-      if (typeof answerUnsub === "function") { answerUnsub(); answerUnsub = null; }
-      if (typeof iceUnsub === "function") { iceUnsub(); iceUnsub = null; }
-      if (pc) { pc.close(); pc = null; }
-      if (localStream) {
-        localStream.getTracks().forEach(t => t.stop());
-        localStream = null;
-      }
-      if (activeCallId) {
-        try { await update(ref(db, `voice_calls/${activeCallId}`), { status: "ended" }); } catch (_) {}
-        activeCallId = null;
-      }
-      resetControlsUI();
-      if (showEnded) {
-        setCallUI("Call එක අවසන් විය.", false);
-        setTimeout(hideCallUI, 2500);
-      } else {
-        hideCallUI();
+    window.acceptIncomingCall = async function () {
+      if (!incomingCallId || !incomingCallData || !incomingCallData.offer) return;
+      const callId = incomingCallId;
+      const callData = incomingCallData;
+
+      try {
+        cleanupCall(false);
+        activeCallId = callId;
+        document.getElementById("callStatusBar").classList.remove("hidden");
+        document.getElementById("callControls").classList.remove("hidden");
+        document.getElementById("callStatusText").textContent = `සජීවී Call — ${callData.vehicleLabel || callData.fromAppId}`;
+
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        pc = new RTCPeerConnection(rtcConfig);
+        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+        pc.ontrack = (event) => {
+          const audioEl = document.getElementById("remoteAudio");
+          audioEl.srcObject = event.streams[0];
+          audioEl.play().catch(() => {});
+        };
+
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            push(ref(db, `voice_calls/${callId}/calleeCandidates`), event.candidate.toJSON());
+          }
+        };
+
+        await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+
+        await update(ref(db, `voice_calls/${callId}`), {
+          status: "connected",
+          answer: { type: answer.type, sdp: answer.sdp }
+        });
+
+        remoteIceUnsub = onChildAdded(ref(db, `voice_calls/${callId}/callerCandidates`), async (snap) => {
+          if (!pc) return;
+          try { await pc.addIceCandidate(new RTCIceCandidate(snap.val())); } catch (_) {}
+        });
+
+        callWatchUnsub = onValue(ref(db, `voice_calls/${callId}/status`), (snap) => {
+          if (snap.val() === "ended") cleanupCall(true);
+        });
+      } catch (err) {
+        alert("Microphone අවසරය ලබා ගැනීමට නොහැක: " + err.message);
+        cleanupCall(false);
       }
     };
+
+    window.rejectIncomingCall = async function () {
+      if (incomingCallId) {
+        try { await update(ref(db, `voice_calls/${incomingCallId}`), { status: "rejected" }); } catch (_) {}
+      }
+      cleanupCall(false);
+    };
+
+    window.endVoiceCall = async function () {
+      const id = activeCallId;
+      cleanupCall(true);
+      if (id) {
+        try { await update(ref(db, `voice_calls/${id}`), { status: "ended" }); } catch (_) {}
+      }
+    };
+
+    onChildAdded(ref(db, "voice_calls"), (snap) => {
+      const data = snap.val();
+      if (!data) return;
+      const isRecent = (Date.now() - (data.createdAt || 0)) < 60000;
+      if (data.toAppId === MY_APP_ID && data.status === "ringing" && data.offer && isRecent && !activeCallId) {
+        incomingCallId = snap.key;
+        incomingCallData = data;
+        document.getElementById("incomingText").textContent =
+          `Incoming Call (${data.fromAppId} → ${data.vehicleLabel || "වාහනය"})`;
+        document.getElementById("incomingBanner").classList.remove("hidden");
+      }
+    });
 
     window.parkingSync = {
       addVehicle(data) {
@@ -229,6 +289,15 @@
   <audio id="remoteAudio" autoplay playsinline></audio>
 
   <div class="max-w-3xl mx-auto space-y-6">
+    <!-- Incoming Call Banner -->
+    <div id="incomingBanner" class="hidden bg-amber-500 text-slate-950 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow">
+      <div class="text-sm font-extrabold" id="incomingText">Incoming Call...</div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="acceptIncomingCall()" class="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">Accept</button>
+        <button type="button" onclick="rejectIncomingCall()" class="px-3.5 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-extrabold cursor-pointer">Reject</button>
+      </div>
+    </div>
+
     <!-- Active Call Bar -->
     <div id="callStatusBar" class="hidden bg-emerald-900 text-white rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow">
       <div class="flex items-center gap-2 text-sm font-bold">
@@ -242,7 +311,7 @@
         <button id="speakerBtn" type="button" onclick="toggleSpeaker()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer">
           Speaker: On
         </button>
-        <button id="hangupBtn" type="button" onclick="endVoiceCall(true)" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">
+        <button id="hangupBtn" type="button" onclick="endVoiceCall()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">
           Cut Call
         </button>
       </div>
