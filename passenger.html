@@ -18,7 +18,7 @@
   </style>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getDatabase, ref, onValue, push, update, onChildAdded } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
@@ -34,6 +34,115 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
+    const MY_APP_ID = "viewer_app";
+    const rtcConfig = {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    };
+
+    let pc = null;
+    let localStream = null;
+    let incomingCallId = null;
+    let incomingCallData = null;
+    let iceUnsub = null;
+    let callStateUnsub = null;
+
+    function resetCallState() {
+      if (typeof iceUnsub === "function") { iceUnsub(); iceUnsub = null; }
+      if (typeof callStateUnsub === "function") { callStateUnsub(); callStateUnsub = null; }
+      if (pc) { pc.close(); pc = null; }
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+      incomingCallId = null;
+      incomingCallData = null;
+      document.getElementById("incomingBanner").classList.add("hidden");
+      document.getElementById("activeCallBanner").classList.add("hidden");
+    }
+
+    window.acceptIncomingCall = async function () {
+      if (!incomingCallId || !incomingCallData || !incomingCallData.offer) return;
+      const callId = incomingCallId;
+      const callData = incomingCallData;
+
+      try {
+        document.getElementById("incomingBanner").classList.add("hidden");
+        document.getElementById("activeCallBanner").classList.remove("hidden");
+        document.getElementById("activeCallLabel").textContent = `සජීවී Call — ${callData.vehicleLabel || callData.fromAppId}`;
+
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        pc = new RTCPeerConnection(rtcConfig);
+
+        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+        pc.ontrack = (event) => {
+          const audioEl = document.getElementById("remoteAudio");
+          audioEl.srcObject = event.streams[0];
+          audioEl.play().catch(() => {});
+        };
+
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            push(ref(db, `voice_calls/${callId}/calleeCandidates`), event.candidate.toJSON());
+          }
+        };
+
+        await pc.setRemoteDescription(new RTCSessionDescription(callData.offer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+
+        await update(ref(db, `voice_calls/${callId}`), {
+          status: "connected",
+          answer: { type: answer.type, sdp: answer.sdp }
+        });
+
+        iceUnsub = onChildAdded(ref(db, `voice_calls/${callId}/callerCandidates`), async (snap) => {
+          if (!pc) return;
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(snap.val()));
+          } catch (_) {}
+        });
+
+        callStateUnsub = onValue(ref(db, `voice_calls/${callId}/status`), (snap) => {
+          if (snap.val() === "ended") resetCallState();
+        });
+      } catch (err) {
+        alert("Microphone අවසරය ලබා ගැනීමට නොහැක: " + err.message);
+        resetCallState();
+      }
+    };
+
+    window.rejectIncomingCall = async function () {
+      if (incomingCallId) {
+        try { await update(ref(db, `voice_calls/${incomingCallId}`), { status: "rejected" }); } catch (_) {}
+      }
+      resetCallState();
+    };
+
+    window.hangupReceiverCall = async function () {
+      const id = incomingCallId;
+      resetCallState();
+      if (id) {
+        try { await update(ref(db, `voice_calls/${id}`), { status: "ended" }); } catch (_) {}
+      }
+    };
+
+    onChildAdded(ref(db, "voice_calls"), (snap) => {
+      const data = snap.val();
+      if (!data) return;
+      const isRecent = (Date.now() - (data.createdAt || 0)) < 60000;
+      if (data.toAppId === MY_APP_ID && data.status === "ringing" && data.offer && isRecent) {
+        incomingCallId = snap.key;
+        incomingCallData = data;
+        document.getElementById("incomingText").textContent =
+          `Incoming Call (${data.fromAppId} → ${data.vehicleLabel || "වාහනය"})`;
+        document.getElementById("incomingBanner").classList.remove("hidden");
+      }
+    });
+
     window.parkingViewer = {
       listenVehicles(cb) {
         onValue(ref(db, "parking_vehicles"), (snap) => {
@@ -46,7 +155,27 @@
   </script>
 </head>
 <body class="min-h-screen py-6 px-4">
+  <audio id="remoteAudio" autoplay playsinline></audio>
+
   <div class="max-w-5xl mx-auto space-y-5">
+    <!-- Incoming Call Banner -->
+    <div id="incomingBanner" class="hidden bg-amber-500 text-slate-950 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow">
+      <div class="text-sm font-extrabold" id="incomingText">Incoming Call...</div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="acceptIncomingCall()" class="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">Accept</button>
+        <button type="button" onclick="rejectIncomingCall()" class="px-3.5 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-extrabold cursor-pointer">Reject</button>
+      </div>
+    </div>
+
+    <!-- Active Call Banner -->
+    <div id="activeCallBanner" class="hidden bg-emerald-900 text-white rounded-2xl px-4 py-3 flex items-center justify-between shadow">
+      <div class="flex items-center gap-2 text-sm font-bold">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="activeCallLabel">සජීවී Call ක්‍රියාත්මකයි</span>
+      </div>
+      <button type="button" onclick="hangupReceiverCall()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-extrabold cursor-pointer">Cut Call</button>
+    </div>
+
     <!-- Vehicle Type Counts -->
     <div id="countsGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5"></div>
 
