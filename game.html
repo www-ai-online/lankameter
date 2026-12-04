@@ -1,667 +1,1067 @@
+```html
 <!DOCTYPE html>
 <html lang="si">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Carrom Admin Panel — Reloads, Top-Up Receipts, Chat & Providers</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    body {
-      font-family: 'Noto Sans Sinhala', sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
-      margin: 0;
-    }
-  </style>
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getDatabase, ref, set, push, update, onValue, runTransaction
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
-      authDomain: "lankameter-live.firebaseapp.com",
-      databaseURL: "https://lankameter-live-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "lankameter-live",
-      storageBucket: "lankameter-live.firebasestorage.app",
-      messagingSenderId: "476929876037",
-      appId: "1:476929876037:web:df35a09b1242a3c59a832c",
-      measurementId: "G-L0K7SDKL4K"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    const COIN_PRICE_LKR = 10;
-
-    async function hashPassword(pw) {
-      const enc = new TextEncoder().encode(String(pw));
-      const buf = await crypto.subtle.digest("SHA-256", enc);
-      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-
-    async function writeAdminTx({ playerId, phone, type, coins, note = "" }) {
-      const txRef = push(ref(db, "carrom_transactions"));
-      await set(txRef, {
-        id: txRef.key,
-        playerId,
-        phone: phone || "",
-        type,
-        coins,
-        amountLkr: Math.abs(coins) * COIN_PRICE_LKR,
-        coinPrice: COIN_PRICE_LKR,
-        note,
-        createdAt: Date.now()
-      });
-    }
-
-    window.carromAdmin = {
-      listenPlayers(cb) {
-        return onValue(ref(db, "carrom_players"), (snap) => {
-          const list = Object.values(snap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-          cb(list);
-        });
-      },
-
-      listenTransactions(cb) {
-        return onValue(ref(db, "carrom_transactions"), (snap) => {
-          const list = Object.values(snap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-          cb(list);
-        });
-      },
-
-      listenMatches(cb) {
-        return onValue(ref(db, "carrom_matches"), (snap) => {
-          const list = Object.values(snap.val() || {}).sort((a, b) => (b.finishedAt || 0) - (a.finishedAt || 0));
-          cb(list);
-        });
-      },
-
-      listenReloadRequests(cb) {
-        return onValue(ref(db, "carrom_reload_requests"), (snap) => {
-          const list = Object.values(snap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-          cb(list);
-        });
-      },
-
-      async markReloadSuccess(requestId) {
-        await update(ref(db, `carrom_reload_requests/${requestId}`), {
-          status: "success",
-          completedAt: Date.now()
-        });
-      },
-
-      listenProviders(cb) {
-        return onValue(ref(db, "carrom_reload_providers"), (snap) => {
-          const val = snap.val();
-          if (!val) {
-            cb([{ id: "dialog", name: "Dialog", active: true }]);
-            return;
-          }
-          cb(Object.values(val));
-        });
-      },
-
-      async addProvider(name) {
-        const clean = String(name || "").trim();
-        if (!clean) throw new Error("Provider නම ඇතුළත් කරන්න.");
-        const pRef = push(ref(db, "carrom_reload_providers"));
-        await set(pRef, { id: pRef.key, name: clean, active: true, createdAt: Date.now() });
-      },
-
-      listenTopupRequests(cb) {
-        return onValue(ref(db, "carrom_topup_requests"), (snap) => {
-          const list = Object.values(snap.val() || {}).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-          cb(list);
-        });
-      },
-
-      async approveTopupAndIssueReceipt(req) {
-        const coins = Number(req.coinsRequested) || 0;
-        if (coins <= 0) throw new Error("වලංගු Coin ප්‍රමාණයක් නැත.");
-
-        let targetPhone = req.playerPhone || "";
-        const res = await runTransaction(ref(db, `carrom_players/${req.playerId}`), (curr) => {
-          if (!curr) return curr;
-          targetPhone = curr.phone || targetPhone;
-          return {
-            ...curr,
-            coins: (Number(curr.coins) || 0) + coins,
-            updatedAt: Date.now()
-          };
-        });
-        if (!res.committed) throw new Error("Player හමු නොවීය.");
-
-        const receiptNo = `RCP-${Math.floor(100000 + Math.random() * 900000)}`;
-        const approvedAt = Date.now();
-        await update(ref(db, `carrom_topup_requests/${req.requestId}`), {
-          status: "approved",
-          receiptNo,
-          approvedAt
-        });
-
-        await writeAdminTx({
-          playerId: req.playerId,
-          phone: targetPhone,
-          type: "TOPUP_APPROVED",
-          coins,
-          note: `Receipt ${receiptNo} · Ref: ${req.paymentRef || "-"}`
-        });
-
-        return { ...req, receiptNo, approvedAt, status: "approved" };
-      },
-
-      listenAllSupportChats(cb) {
-        return onValue(ref(db, "carrom_support_chats"), (snap) => {
-          cb(snap.val() || {});
-        });
-      },
-
-      async sendAdminReply(playerId, text) {
-        const clean = String(text || "").trim();
-        if (!playerId || !clean) return;
-        const mRef = push(ref(db, `carrom_support_chats/${playerId}`));
-        await set(mRef, {
-          id: mRef.key,
-          sender: "admin",
-          senderName: "Admin",
-          playerId,
-          text: clean,
-          createdAt: Date.now()
-        });
-      },
-
-      async adjustCoins(playerId, deltaCoins, reason = "Admin coin top-up") {
-        const delta = Number(deltaCoins);
-        if (!playerId || !Number.isFinite(delta) || delta === 0) {
-          throw new Error("Player ID සහ වලංගු Coin ප්‍රමාණයක් ඇතුළත් කරන්න.");
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>වාහන විස්තර වාර්තාව - Vehicle Parking Registry</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans Sinhala & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Sinhala"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
         }
-        let targetPhone = "";
-        const res = await runTransaction(ref(db, `carrom_players/${playerId}`), (curr) => {
-          if (!curr) return curr;
-          targetPhone = curr.phone || "";
-          const nextCoins = (Number(curr.coins) || 0) + delta;
-          if (nextCoins < 0) return;
-          return { ...curr, coins: nextCoins, updatedAt: Date.now() };
-        });
-        if (!res.committed) {
-          throw new Error("Player හමු නොවීය හෝ Coins balance 0 ට වඩා අඩු විය නොහැක.");
+    </script>
+    <style>
+        /* Print Styles for clean report printing */
+        @media print {
+            body {
+                background: white !important;
+                color: black !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .shadow-sm, .shadow-md, .shadow-lg {
+                box-shadow: none !important;
+            }
+            table {
+                border-collapse: collapse !important;
+                width: 100% !important;
+            }
+            th, td {
+                border: 1px solid #cbd5e1 !important;
+                padding: 8px !important;
+                font-size: 12px !important;
+            }
+            .badge-print {
+                border: 1px solid #94a3b8 !important;
+                background: transparent !important;
+                color: black !important;
+            }
         }
-        await writeAdminTx({
-          playerId,
-          phone: targetPhone,
-          type: delta > 0 ? "ADMIN_TOPUP" : "ADMIN_DEDUCT",
-          coins: delta,
-          note: reason
-        });
-      },
-
-      async changePlayerPassword(playerId, newPassword) {
-        if (!playerId || !newPassword || newPassword.length < 4) {
-          throw new Error("Player ID සහ අවම අකුරු 4ක නව Password එකක් ඇතුළත් කරන්න.");
-        }
-        const pwHash = await hashPassword(newPassword);
-        await update(ref(db, `carrom_players/${playerId}`), { passwordHash: pwHash, updatedAt: Date.now() });
-        await writeAdminTx({ playerId, phone: "", type: "ADMIN_PW_CHANGE", coins: 0, note: "Password updated by Admin" });
-      }
-    };
-  </script>
+    </style>
 </head>
-<body class="min-h-screen py-5 px-4">
-  <div class="max-w-6xl mx-auto space-y-5">
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
 
-    <!-- Top Header & Clean Section Navigation -->
-    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-lg font-extrabold text-slate-900">Carrom Admin Control Panel</h1>
-        <p class="text-xs text-slate-500">1 Coin = රු. 10 · Reload Success · Coin Top-Up & Receipt · Player Support Chat</p>
-      </div>
-      <div class="flex flex-wrap gap-2 text-xs font-extrabold">
-        <button id="secBtnReloads" type="button" onclick="showAdminSection('reloads')" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white cursor-pointer">Reloads & Providers</button>
-        <button id="secBtnTopup" type="button" onclick="showAdminSection('topup')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 cursor-pointer">Top-Up & Receipts</button>
-        <button id="secBtnChat" type="button" onclick="showAdminSection('chat')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 cursor-pointer">Player Chat</button>
-        <button id="secBtnPlayers" type="button" onclick="showAdminSection('players')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 cursor-pointer">Players & Logs</button>
-      </div>
+    <!-- Top Navigation Bar -->
+    <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg no-print sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600/30 border border-blue-400/30 p-2.5 rounded-xl text-blue-300">
+                    <i class="fa-solid fa-car-side text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">වාහන විස්තර වාර්තාව</h1>
+                    <p class="text-xs sm:text-sm text-blue-200/80">වාහන නැවැත්වීමේ ස්ථානයේ තොරතුරු කළමනාකරණ පද්ධතිය</p>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium px-3.5 py-2.5 rounded-xl transition flex items-center gap-2 shadow-sm cursor-pointer">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Excel / CSV බාගන්න</span>
+                </button>
+                <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-medium px-3.5 py-2.5 rounded-xl transition flex items-center gap-2 shadow-sm cursor-pointer">
+                    <i class="fa-solid fa-print"></i>
+                    <span>වාර්තාව මුද්‍රණය (Print)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Print Header (Visible only when printing) -->
+    <div class="hidden print-only text-center mb-6 pt-4">
+        <h1 class="text-2xl font-bold text-slate-900">වාහන නැවැත්වීමේ ස්ථානය - වාහන විස්තර වාර්තාව</h1>
+        <p class="text-sm text-slate-600 mt-1" id="printDate"></p>
     </div>
 
-    <!-- Summary Strip -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-        <div class="text-xs text-slate-500 font-bold">Players</div>
-        <div id="statPlayers" class="text-xl font-extrabold text-slate-900 mt-0.5">0</div>
-      </div>
-      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-        <div class="text-xs text-slate-500 font-bold">Total Coins</div>
-        <div id="statTotalCoins" class="text-xl font-extrabold text-amber-600 mt-0.5">0</div>
-      </div>
-      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-        <div class="text-xs text-slate-500 font-bold">Pending Reloads</div>
-        <div id="statPendingReloads" class="text-xl font-extrabold text-rose-600 mt-0.5">0</div>
-      </div>
-      <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-        <div class="text-xs text-slate-500 font-bold">App Fee (20%)</div>
-        <div class="text-xl font-extrabold text-emerald-700 mt-0.5">රු. <span id="statAppLkr">0</span></div>
-      </div>
+    <!-- Main Container -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow space-y-6">
+
+        <!-- Toast Notification Container -->
+        <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
+
+        <!-- Summary Statistics Section (වාහන වර්ගයන් අනුව වාහන ගණන) -->
+        <section aria-label="Vehicle Summary">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie text-blue-600"></i>
+                    <span>වාහන වර්ගයන් අනුව වාහන ගණන (සාරාංශය)</span>
+                </h2>
+                <span class="text-xs text-slate-500 no-print">වර්ගයක් මත ක්ලික් කිරීමෙන් පෙරහන් (Filter) කළ හැක</span>
+            </div>
+
+            <!-- Dynamic Stats Grid -->
+            <div id="statsGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+                <!-- Cards rendered via JavaScript -->
+            </div>
+        </section>
+
+        <!-- Instant Search Bar Section -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 no-print">
+            <div class="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+                <div class="flex-grow relative">
+                    <label for="searchInput" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                        ක්ෂණික සෙවුම (Instant Search) — රෙජි අංකය, නම හෝ වාහන අංකය ඇතුළත් කරන්න:
+                    </label>
+                    <div class="relative flex items-center">
+                        <span class="absolute left-4 text-blue-600 pointer-events-none">
+                            <i class="fa-solid fa-magnifying-glass text-lg"></i>
+                        </span>
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="උදා: 45892, කමල්, WP CAB-1234..." 
+                            class="w-full pl-11 pr-12 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition text-sm sm:text-base font-medium"
+                            autocomplete="off"
+                        >
+                        <button 
+                            id="clearSearchBtn" 
+                            onclick="clearSearch()" 
+                            class="hidden absolute right-3 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200/60 transition cursor-pointer"
+                            title="සෙවුම මකන්න"
+                        >
+                            <i class="fa-solid fa-xmark text-lg"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Vehicle Type Quick Filter -->
+                <div class="md:w-64">
+                    <label for="typeFilter" class="block text-xs font-semibold text-slate-600 mb-1.5">
+                        වාහන වර්ගය අනුව තෝරන්න:
+                    </label>
+                    <select 
+                        id="typeFilter" 
+                        onchange="renderTable()"
+                        class="w-full px-3.5 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white transition text-sm sm:text-base font-medium cursor-pointer"
+                    >
+                        <option value="ALL">සියලුම වාහන වර්ග (All)</option>
+                        <option value="කාර්">කාර් (Car)</option>
+                        <option value="යතුරුපැදි">යතුරුපැදි (Motorcycle)</option>
+                        <option value="ත්‍රිරෝද රථ">ත්‍රිරෝද රථ (Three-Wheeler)</option>
+                        <option value="වෑන්">වෑන් (Van)</option>
+                        <option value="ජීප් / කැබ්">ජීප් / කැබ් (Jeep / Cab)</option>
+                        <option value="බස් / ලොරි">බස් / ලොරි (Bus / Lorry)</option>
+                        <option value="වෙනත්">වෙනත් (Other)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Instant Search Match Preview Banner (Appears when typing in search) -->
+            <div id="instantMatchAlert" class="hidden mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm">
+                <span class="text-blue-700 font-medium flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span id="matchCountText">ගැලපෙන වාර්තා 0 ක් හමුවිය.</span>
+                </span>
+                <button onclick="clearSearch()" class="text-slate-500 hover:text-blue-600 underline font-medium cursor-pointer">
+                    සියලුම වාර්තා පෙන්වන්න
+                </button>
+            </div>
+        </section>
+
+        <!-- Main Content Grid: Form on Left/Top, Table on Right/Bottom -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Data Entry Form Card (4 columns on large screens) -->
+            <section class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 no-print">
+                <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                    <h2 id="formTitle" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-plus-circle text-blue-600"></i>
+                        <span>නව වාහනයක් ඇතුළත් කරන්න</span>
+                    </h2>
+                    <span id="editBadge" class="hidden bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">
+                        සංස්කරණය (Edit)
+                    </span>
+                </div>
+
+                <form id="vehicleForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                    <input type="hidden" id="editId" value="">
+
+                    <!-- 1. අ/අ (Serial No) -->
+                    <div>
+                        <label for="serialNo" class="block text-sm font-semibold text-slate-700 mb-1">
+                            1. අ/අ (අනුක්‍රමික අංකය) <span class="text-red-500">*</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="serialNo" 
+                            required
+                            placeholder="උදා: 01" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
+                        >
+                    </div>
+
+                    <!-- 2. රෙජි අංකය (Reg No) -->
+                    <div>
+                        <label for="regNo" class="block text-sm font-semibold text-slate-700 mb-1">
+                            2. රෙජි අංකය <span class="text-red-500">*</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="regNo" 
+                            required
+                            placeholder="උදා: 45821" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
+                        >
+                    </div>
+
+                    <!-- 3. නිලය (Rank) -->
+                    <div>
+                        <label for="rank" class="block text-sm font-semibold text-slate-700 mb-1">
+                            3. නිලය <span class="text-red-500">*</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="rank" 
+                            required
+                            placeholder="උදා: පො.කො. / සැරයන් / ප.පො.ප." 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
+                        >
+                    </div>
+
+                    <!-- 4. නම (Name) -->
+                    <div>
+                        <label for="ownerName" class="block text-sm font-semibold text-slate-700 mb-1">
+                            4. නම <span class="text-red-500">*</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="ownerName" 
+                            required
+                            placeholder="උදා: කේ.ඒ. සුනිල් පෙරේරා" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
+                        >
+                    </div>
+
+                    <!-- 5. රාජකාරි ස්ථානය (Duty Station) -->
+                    <div>
+                        <label for="dutyStation" class="block text-sm font-semibold text-slate-700 mb-1">
+                            5. රාජකාරි ස්ථානය <span class="text-red-500">*</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="dutyStation" 
+                            required
+                            placeholder="උදා: පරිපාලන අංශය / රථවාහන අංශය" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
+                        >
+                    </div>
+
+                    <!-- 6. වාහන අංකය (Vehicle Number) -->
+                    <div>
+                        <label for="vehicleNo" class="block text-sm font-semibold text-slate-700 mb-1">
+                            6. වාහන අංකය <span class="text-red-500">*</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="vehicleNo" 
+                            required
+                            placeholder="උදා: WP CAB-4512" 
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm font-semibold"
+                        >
+                    </div>
+
+                    <!-- 7. වාහන වර්ගය (Vehicle Type) -->
+                    <div>
+                        <label for="vehicleType" class="block text-sm font-semibold text-slate-700 mb-1">
+                            7. වාහන වර්ගය <span class="text-red-500">*</span>
+                        </label>
+                        <select 
+                            id="vehicleType" 
+                            required
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm cursor-pointer"
+                        >
+                            <option value="" disabled selected>වාහන වර්ගය තෝරන්න...</option>
+                            <option value="කාර්">කාර් (Car)</option>
+                            <option value="යතුරුපැදි">යතුරුපැදි (Motorcycle)</option>
+                            <option value="ත්‍රිරෝද රථ">ත්‍රිරෝද රථ (Three-Wheeler)</option>
+                            <option value="වෑන්">වෑන් (Van)</option>
+                            <option value="ජීප් / කැබ්">ජීප් / කැබ් (Jeep / Cab)</option>
+                            <option value="බස් / ලොරි">බස් / ලොරි (Bus / Lorry)</option>
+                            <option value="වෙනත්">වෙනත් (Other)</option>
+                        </select>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="pt-2 flex items-center gap-3">
+                        <button 
+                            type="submit" 
+                            id="submitBtn"
+                            class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span id="submitBtnText">ඇතුළත් කරන්න</span>
+                        </button>
+                        <button 
+                            type="button" 
+                            id="cancelEditBtn" 
+                            onclick="resetForm()"
+                            class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer"
+                        >
+                            අවලංගු කරන්න
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Data Table Section (8 columns on large screens, full width when printing) -->
+            <section class="lg:col-span-8 print:col-span-12 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-table-list text-blue-600"></i>
+                            <span>වාහන ලේඛනය</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">පෙන්වන වාර්තා ගණන: <strong id="showingCount" class="text-slate-800">0</strong></p>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button 
+                            onclick="openConfirmModal('reset')" 
+                            class="text-xs font-medium text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 px-3 py-2 rounded-lg transition cursor-pointer"
+                            title="ආදර්ශ දත්ත නැවත ලබාගන්න"
+                        >
+                            <i class="fa-solid fa-rotate-left mr-1"></i> ආදර්ශ දත්ත
+                        </button>
+                        <button 
+                            onclick="openConfirmModal('clearAll')" 
+                            class="text-xs font-medium text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-2 rounded-lg transition cursor-pointer"
+                            title="සියලුම දත්ත මකා දමන්න"
+                        >
+                            <i class="fa-solid fa-trash-can mr-1"></i> සියල්ල මකන්න
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Responsive Table Wrapper -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                <th class="py-3.5 px-3 whitespace-nowrap">අ/අ</th>
+                                <th class="py-3.5 px-3 whitespace-nowrap">රෙජි අංකය</th>
+                                <th class="py-3.5 px-3 whitespace-nowrap">නිලය</th>
+                                <th class="py-3.5 px-3">නම</th>
+                                <th class="py-3.5 px-3">රාජකාරි ස්ථානය</th>
+                                <th class="py-3.5 px-3 whitespace-nowrap">වාහන අංකය</th>
+                                <th class="py-3.5 px-3 whitespace-nowrap">වාහන වර්ගය</th>
+                                <th class="py-3.5 px-3 text-center no-print">ක්‍රියාමාර්ග</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vehicleTableBody" class="divide-y divide-slate-100 text-sm text-slate-700">
+                            <!-- Rows dynamically populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State (Shown when no records exist or no search matches) -->
+                <div id="emptyState" class="hidden py-12 px-4 text-center">
+                    <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-slate-100 text-slate-400 mb-3">
+                        <i class="fa-solid fa-car-burst text-2xl"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-700" id="emptyStateTitle">වාහන තොරතුරු කිසිවක් නොමැත</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto" id="emptyStateDesc">
+                        වම් පස ඇති පෝරමය භාවිතා කර නව වාහන විස්තර ඇතුළත් කරන්න.
+                    </p>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Custom Confirmation Modal (Replaces browser confirm/alert) -->
+    <div id="confirmModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 transform transition-all">
+            <div class="flex items-center gap-3 mb-3">
+                <div id="modalIconBg" class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                    <i id="modalIcon" class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="modalTitle" class="text-lg font-bold text-slate-900">තහවුරු කරන්න</h3>
+            </div>
+            <p id="modalMessage" class="text-sm text-slate-600 mb-6 leading-relaxed">
+                ඔබට මෙම ක්‍රියාව සිදු කිරීමට අවශ්‍ය බව විශ්වාසද?
+            </p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+                    නැත (අවලංගු)
+                </button>
+                <button id="modalConfirmBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition cursor-pointer">
+                    ඔව්, ඉදිරියට යන්න
+                </button>
+            </div>
+        </div>
     </div>
 
-    <!-- SECTION 1: RELOAD REQUESTS & PROVIDERS -->
-    <section id="secReloads" class="space-y-4">
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-base font-extrabold text-slate-900">Reload Providers කළමනාකරණය</h2>
-          <p class="text-xs text-slate-500">අනාගතයේ නව Reload Providers ලා පහසුවෙන් ඇඩ් කරන්න.</p>
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-2">
+            <p>වාහන නැවැත්වීමේ ස්ථානයේ වාහන විස්තර වාර්තා පද්ධතිය</p>
+            <p>දත්ත ඔබගේ පරිගණකයේ / දුරකථනයේ ස්වයංක්‍රීයව සුරැකේ (Auto-Saved)</p>
         </div>
-        <form onsubmit="handleAddProvider(event)" class="flex gap-2">
-          <input id="newProviderName" type="text" required placeholder="උදා: Mobitel / Hutch / Airtel" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
-          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">+ Add Provider</button>
-        </form>
-        <div id="providerChips" class="w-full flex flex-wrap gap-1.5 pt-1"></div>
-      </div>
+    </footer>
 
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-        <h2 class="text-base font-extrabold text-slate-900">Reload Requests (Reload Success කිරීම)</h2>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
-                <th class="py-2 px-3">Player</th>
-                <th class="py-2 px-3">Provider / Type</th>
-                <th class="py-2 px-3">Number</th>
-                <th class="py-2 px-3">Coins / රු.</th>
-                <th class="py-2 px-3">Status</th>
-                <th class="py-2 px-3 text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody id="reloadRequestsBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    <!-- Application Logic -->
+    <script>
+        // Storage Key
+        const STORAGE_KEY = 'sinhala_vehicle_parking_records_v1';
 
-    <!-- SECTION 2: COIN TOP-UP & RECEIPTS -->
-    <section id="secTopup" class="hidden space-y-4">
-      <form id="coinAdjustForm" onsubmit="handleCoinAdjust(event)" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3 text-xs sm:text-sm">
-        <h2 class="text-base font-extrabold text-slate-900">Direct Coin Top-Up / Adjust</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input id="coinTargetPid" type="text" required placeholder="Player ID (PLY-123456)" class="px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold uppercase" />
-          <input id="coinDeltaInput" type="number" required placeholder="Coins (+10 / -5)" class="px-3 py-2 rounded-xl border border-slate-300 font-bold" />
-          <input id="coinNoteInput" type="text" placeholder="Payment Ref / Note" class="px-3 py-2 rounded-xl border border-slate-300" />
-        </div>
-        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold cursor-pointer">Balance යාවත්කාලීන කරන්න</button>
-      </form>
+        // Vehicle Types Configuration with Icons & Colors
+        const VEHICLE_TYPES = [
+            { name: 'කාර්', label: 'කාර්', icon: 'fa-car', color: 'blue' },
+            { name: 'යතුරුපැදි', label: 'යතුරුපැදි', icon: 'fa-motorcycle', color: 'emerald' },
+            { name: 'ත්‍රිරෝද රථ', label: 'ත්‍රිරෝද රථ', icon: 'fa-taxi', color: 'amber' },
+            { name: 'වෑන්', label: 'වෑන්', icon: 'fa-van-shuttle', color: 'indigo' },
+            { name: 'ජීප් / කැබ්', label: 'ජීප් / කැබ්', icon: 'fa-truck-pickup', color: 'purple' },
+            { name: 'බස් / ලොරි', label: 'බස් / ලොරි', icon: 'fa-bus', color: 'rose' },
+            { name: 'වෙනත්', label: 'වෙනත්', icon: 'fa-car-side', color: 'slate' }
+        ];
 
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-        <h2 class="text-base font-extrabold text-slate-900">Coin Top-Up Requests & Receipts</h2>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
-                <th class="py-2 px-3">Player</th>
-                <th class="py-2 px-3">Coins</th>
-                <th class="py-2 px-3">මුදල (රු.)</th>
-                <th class="py-2 px-3">Payment Ref</th>
-                <th class="py-2 px-3">Receipt No</th>
-                <th class="py-2 px-3 text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody id="topupRequestsBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
+        // Sample Data for First-Time Users
+        const SAMPLE_DATA = [
+            {
+                id: 'rec_1',
+                serialNo: '01',
+                regNo: '45821',
+                rank: 'පො.ප.',
+                ownerName: 'කේ.ඒ. සුනිල් පෙරේරා',
+                dutyStation: 'පරිපාලන අංශය',
+                vehicleNo: 'WP CAB-4512',
+                vehicleType: 'කාර්'
+            },
+            {
+                id: 'rec_2',
+                serialNo: '02',
+                regNo: '78412',
+                rank: 'පො.සැ.',
+                ownerName: 'ආර්.එම්. නිමල් බණ්ඩාර',
+                dutyStation: 'රථවාහන අංශය',
+                vehicleNo: 'WP BEX-8821',
+                vehicleType: 'යතුරුපැදි'
+            },
+            {
+                id: 'rec_3',
+                serialNo: '03',
+                regNo: '89104',
+                rank: 'පො.කො.',
+                ownerName: 'ඩබ්. කසුන් චාමර',
+                dutyStation: 'අපරාධ අංශය',
+                vehicleNo: 'WP BFC-1920',
+                vehicleType: 'යතුරුපැදි'
+            },
+            {
+                id: 'rec_4',
+                serialNo: '04',
+                regNo: '32190',
+                rank: 'ප්‍ර.පො.ප.',
+                ownerName: 'එච්.එම්. අසංක ජයවර්ධන',
+                dutyStation: 'මූලස්ථානය',
+                vehicleNo: 'WP PE-7740',
+                vehicleType: 'ජීප් / කැබ්'
+            }
+        ];
 
-      <div id="adminReceiptCard" class="hidden bg-white border-2 border-slate-900 rounded-2xl p-5 max-w-md shadow-md text-xs space-y-2">
-        <div class="flex justify-between items-center border-b pb-2">
-          <span class="font-extrabold text-sm">OFFICIAL COIN RECEIPT</span>
-          <button type="button" onclick="window.print()" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold cursor-pointer">Print</button>
-        </div>
-        <div id="adminReceiptContent" class="font-mono space-y-1"></div>
-      </div>
-    </section>
+        // Application State
+        let records = [];
+        let pendingConfirmAction = null;
 
-    <!-- SECTION 3: PLAYER SUPPORT CHAT -->
-    <section id="secChat" class="hidden bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="border-r border-slate-200 pr-2 space-y-2">
-          <h2 class="text-sm font-extrabold text-slate-900">Players Chat List</h2>
-          <div id="chatPlayerList" class="space-y-1.5 max-h-80 overflow-y-auto text-xs"></div>
-        </div>
-        <div class="md:col-span-2 flex flex-col justify-between space-y-3">
-          <div>
-            <div id="activeChatHeader" class="text-sm font-extrabold text-slate-900 border-b pb-2">Player කෙනෙක් තෝරන්න</div>
-            <div id="adminChatThread" class="h-64 overflow-y-auto bg-slate-50 rounded-xl p-3 mt-2 space-y-2 text-xs border border-slate-200"></div>
-          </div>
-          <form onsubmit="handleAdminChatSend(event)" class="flex gap-2">
-            <input id="adminChatInput" type="text" placeholder="Player ගේ ගැටලුවට පිළිතුරු ලියන්න..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-extrabold cursor-pointer">Reply</button>
-          </form>
-        </div>
-      </div>
-    </section>
+        // Initialize Application on Load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadRecords();
+            setNextSerialNumber();
+            updatePrintDate();
+            renderAll();
 
-    <!-- SECTION 4: PLAYERS, PASSWORD RESET & LOGS -->
-    <section id="secPlayers" class="hidden space-y-4">
-      <form id="pwChangeForm" onsubmit="handlePwChange(event)" class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-end gap-3 text-xs">
-        <div class="flex-1 min-w-[160px]">
-          <label class="block font-bold text-slate-700 mb-1">Player ID</label>
-          <input id="pwTargetPid" type="text" required placeholder="PLY-123456" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono font-bold uppercase" />
-        </div>
-        <div class="flex-1 min-w-[160px]">
-          <label class="block font-bold text-slate-700 mb-1">නව Password</label>
-          <input id="pwNewInput" type="text" required placeholder="Min 4 chars" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
-        </div>
-        <button type="submit" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white font-extrabold cursor-pointer">Reset Password</button>
-      </form>
+            // Setup Instant Search Input Event Listener
+            const searchInput = document.getElementById('searchInput');
+            searchInput.addEventListener('input', () => {
+                const clearBtn = document.getElementById('clearSearchBtn');
+                if (searchInput.value.trim().length > 0) {
+                    clearBtn.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                }
+                renderTable();
+            });
+        });
 
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-base font-extrabold text-slate-900">Players ලැයිස්තුව</h2>
-          <input id="playerSearch" type="text" oninput="renderPlayers()" placeholder="ID, Phone හෝ නම සොයන්න..." class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs w-60" />
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
-                <th class="py-2 px-3">Player ID</th>
-                <th class="py-2 px-3">Phone</th>
-                <th class="py-2 px-3">නම</th>
-                <th class="py-2 px-3">Level</th>
-                <th class="py-2 px-3">Coins (රු.)</th>
-                <th class="py-2 px-3">W / L</th>
-                <th class="py-2 px-3 text-center">Action</th>
-              </tr>
-            </thead>
-            <tbody id="playersTableBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
+        // Load Records from LocalStorage
+        function loadRecords() {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored !== null) {
+                    records = JSON.parse(stored);
+                } else {
+                    // First time visit: load sample data
+                    records = [...SAMPLE_DATA];
+                    saveRecords();
+                }
+            } catch (error) {
+                console.error('Error loading records:', error);
+                records = [...SAMPLE_DATA];
+            }
+        }
 
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-2">
-        <h2 class="text-sm font-extrabold text-slate-900">Transactions Ledger</h2>
-        <div class="overflow-x-auto max-h-64 overflow-y-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-slate-700">
-                <th class="py-2 px-3">වේලාව</th>
-                <th class="py-2 px-3">Player ID</th>
-                <th class="py-2 px-3">Type</th>
-                <th class="py-2 px-3">Coins</th>
-                <th class="py-2 px-3">රු.</th>
-                <th class="py-2 px-3">Note</th>
-              </tr>
-            </thead>
-            <tbody id="adminTxBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+        // Save Records to LocalStorage
+        function saveRecords() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (error) {
+                console.error('Error saving records:', error);
+                showToast('දත්ත සුරැකීමේදී දෝෂයක් ඇතිවිය.', 'error');
+            }
+        }
 
-  </div>
+        // Auto-suggest next Serial Number (අ/අ)
+        function setNextSerialNumber() {
+            const editId = document.getElementById('editId').value;
+            if (editId) return; // Don't overwrite while editing
 
-  <script>
-    let allPlayers = [];
-    let allMatches = [];
-    let allTx = [];
-    let allReloads = [];
-    let allTopups = [];
-    let allProviders = [];
-    let supportChatsByPlayer = {};
-    let selectedChatPid = null;
+            const nextNum = records.length + 1;
+            const formatted = nextNum < 10 ? `0${nextNum}` : `${nextNum}`;
+            document.getElementById('serialNo').value = formatted;
+        }
 
-    function showAdminSection(sec) {
-      const secs = { reloads: "secReloads", topup: "secTopup", chat: "secChat", players: "secPlayers" };
-      const btns = { reloads: "secBtnReloads", topup: "secBtnTopup", chat: "secBtnChat", players: "secBtnPlayers" };
-      Object.entries(secs).forEach(([k, id]) => {
-        document.getElementById(id).classList.toggle("hidden", k !== sec);
-        document.getElementById(btns[k]).className = (k === sec)
-          ? "px-3.5 py-2 rounded-xl bg-slate-900 text-white cursor-pointer"
-          : "px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 cursor-pointer";
-      });
-    }
+        // Update current date for printed report
+        function updatePrintDate() {
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('si-LK', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            document.getElementById('printDate').textContent = `වාර්තාව සකස් කළ දිනය: ${dateStr}`;
+        }
 
-    function esc(s) {
-      return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[m]));
-    }
+        // Render Both Stats & Table
+        function renderAll() {
+            renderStats();
+            renderTable();
+        }
 
-    function updateSummary() {
-      document.getElementById("statPlayers").textContent = allPlayers.length;
-      const totalCoins = allPlayers.reduce((sum, p) => sum + (Number(p.coins) || 0), 0);
-      document.getElementById("statTotalCoins").textContent = totalCoins;
-      const pendingReloads = allReloads.filter(r => r.status !== "success" && r.status !== "approved").length;
-      document.getElementById("statPendingReloads").textContent = pendingReloads;
-      const appLkr = allMatches.reduce((sum, m) => sum + (Number(m.appFeeLkr) || 0), 0);
-      document.getElementById("statAppLkr").textContent = appLkr;
-    }
+        // Render Vehicle Type Summary Cards (වාහන වර්ගයන් අනුව වාහන ගණන)
+        function renderStats() {
+            const statsGrid = document.getElementById('statsGrid');
+            const currentFilter = document.getElementById('typeFilter').value;
 
-    function renderProviders() {
-      document.getElementById("providerChips").innerHTML = allProviders.map(pr =>
-        `<span class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-extrabold">${esc(pr.name)}</span>`
-      ).join("");
-    }
+            // Count totals
+            const totalCount = records.length;
+            const countsByType = {};
+            VEHICLE_TYPES.forEach(t => countsByType[t.name] = 0);
 
-    async function handleAddProvider(e) {
-      e.preventDefault();
-      const inp = document.getElementById("newProviderName");
-      try {
-        await window.carromAdmin.addProvider(inp.value);
-        inp.value = "";
-      } catch (err) {
-        alert(err.message);
-      }
-    }
+            records.forEach(rec => {
+                if (countsByType.hasOwnProperty(rec.vehicleType)) {
+                    countsByType[rec.vehicleType]++;
+                } else {
+                    countsByType['වෙනත්']++;
+                }
+            });
 
-    function renderReloadRequests() {
-      document.getElementById("reloadRequestsBody").innerHTML = allReloads.map(r => {
-        const done = r.status === "success" || r.status === "approved";
-        return `
-          <tr>
-            <td class="py-2 px-3 font-bold">${esc(r.playerName)} <span class="font-mono text-blue-700">(${esc(r.playerId)})</span></td>
-            <td class="py-2 px-3 font-semibold">${esc(r.provider)} · ${esc(r.connectionType)}</td>
-            <td class="py-2 px-3 font-mono">${esc(r.dialogNumber)}</td>
-            <td class="py-2 px-3 font-extrabold">${r.coinsUsed}C / රු. ${Number(r.reloadAmountLkr || 0).toFixed(2)}</td>
-            <td class="py-2 px-3 font-extrabold ${done ? "text-emerald-700" : "text-amber-700"}">${done ? "Reload Success ✓" : "Pending"}</td>
-            <td class="py-2 px-3 text-center">
-              ${done ? `<span class="text-xs text-slate-400">Completed</span>`
-                : `<button type="button" onclick="markReloadDone('${esc(r.requestId)}')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">Reload Success</button>`}
-            </td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    async function markReloadDone(requestId) {
-      await window.carromAdmin.markReloadSuccess(requestId);
-    }
-
-    function renderTopupRequests() {
-      document.getElementById("topupRequestsBody").innerHTML = allTopups.map(req => {
-        const approved = req.status === "approved";
-        return `
-          <tr>
-            <td class="py-2 px-3 font-bold">${esc(req.playerName)} <span class="font-mono text-blue-700">(${esc(req.playerId)})</span></td>
-            <td class="py-2 px-3 font-extrabold text-amber-700">+${req.coinsRequested} Coins</td>
-            <td class="py-2 px-3 font-bold">රු. ${Number(req.amountLkr || 0).toFixed(2)}</td>
-            <td class="py-2 px-3 font-mono">${esc(req.paymentRef || "-")}</td>
-            <td class="py-2 px-3 font-mono text-emerald-700 font-bold">${esc(req.receiptNo || "-")}</td>
-            <td class="py-2 px-3 text-center whitespace-nowrap">
-              ${!approved
-                ? `<button type="button" onclick='approveTopup(${JSON.stringify(req)})' class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold cursor-pointer mr-1">Approve & Receipt</button>`
-                : `<button type="button" onclick='showAdminReceipt(${JSON.stringify(req)})' class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold cursor-pointer">View Receipt</button>`}
-            </td>
-          </tr>
-        `;
-      }).join("");
-    }
-
-    async function approveTopup(req) {
-      try {
-        const updated = await window.carromAdmin.approveTopupAndIssueReceipt(req);
-        showAdminReceipt(updated);
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    function showAdminReceipt(req) {
-      document.getElementById("adminReceiptCard").classList.remove("hidden");
-      document.getElementById("adminReceiptContent").innerHTML = `
-        <div><b>Receipt No:</b> ${esc(req.receiptNo)}</div>
-        <div><b>Player:</b> ${esc(req.playerName)} (${esc(req.playerId)})</div>
-        <div><b>Phone:</b> ${esc(req.playerPhone)}</div>
-        <div><b>Coins Credited:</b> +${req.coinsRequested} Coins</div>
-        <div><b>Amount:</b> රු. ${Number(req.amountLkr || 0).toFixed(2)}</div>
-        <div><b>Payment Ref:</b> ${esc(req.paymentRef || "-")}</div>
-        <div><b>Issued:</b> ${new Date(req.approvedAt || Date.now()).toLocaleString("si-LK")}</div>
-      `;
-    }
-
-    function renderChatListAndThread() {
-      const pids = Object.keys(supportChatsByPlayer || {});
-      if (!selectedChatPid && pids.length > 0) selectedChatPid = pids[0];
-
-      document.getElementById("chatPlayerList").innerHTML = pids.length
-        ? pids.map(pid => {
-            const p = allPlayers.find(x => x.playerId === pid);
-            const active = pid === selectedChatPid;
-            return `
-              <button type="button" onclick="selectChatPlayer('${esc(pid)}')" class="w-full text-left px-3 py-2 rounded-xl border ${active ? "bg-slate-900 text-white border-slate-900" : "bg-slate-50 text-slate-800 border-slate-200"} cursor-pointer">
-                <div class="font-extrabold">${esc(p?.name || pid)}</div>
-                <div class="font-mono text-[10px] opacity-75">${esc(pid)}</div>
-              </button>
+            // Build Total Card HTML
+            const isAllSelected = currentFilter === 'ALL';
+            let html = `
+                <div onclick="filterByTypeCard('ALL')" 
+                     class="cursor-pointer rounded-2xl p-3.5 border transition-all flex flex-col justify-between ${
+                         isAllSelected 
+                         ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-blue-500/40' 
+                         : 'bg-white text-slate-800 border-slate-200 hover:border-blue-400 shadow-xs'
+                     }">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold ${isAllSelected ? 'text-blue-300' : 'text-slate-500'}">මුළු වාහන</span>
+                        <div class="w-7 h-7 rounded-lg ${isAllSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'} flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-layer-group"></i>
+                        </div>
+                    </div>
+                    <div class="text-2xl font-extrabold tracking-tight">${totalCount}</div>
+                </div>
             `;
-          }).join("")
-        : `<div class="text-slate-400">Support messages නොමැත.</div>`;
 
-      const header = document.getElementById("activeChatHeader");
-      const thread = document.getElementById("adminChatThread");
-      if (!selectedChatPid) {
-        header.textContent = "Player කෙනෙක් තෝරන්න";
-        thread.innerHTML = "";
-        return;
-      }
-      const p = allPlayers.find(x => x.playerId === selectedChatPid);
-      header.textContent = `${p?.name || selectedChatPid} (${selectedChatPid})`;
+            // Color mappings for Tailwind safety
+            const badgeColors = {
+                blue: { bg: 'bg-blue-50', text: 'text-blue-600', activeBg: 'bg-blue-600', ring: 'ring-blue-500/30', border: 'border-blue-600' },
+                emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600', activeBg: 'bg-emerald-600', ring: 'ring-emerald-500/30', border: 'border-emerald-600' },
+                amber: { bg: 'bg-amber-50', text: 'text-amber-600', activeBg: 'bg-amber-600', ring: 'ring-amber-500/30', border: 'border-amber-600' },
+                indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', activeBg: 'bg-indigo-600', ring: 'ring-indigo-500/30', border: 'border-indigo-600' },
+                purple: { bg: 'bg-purple-50', text: 'text-purple-600', activeBg: 'bg-purple-600', ring: 'ring-purple-500/30', border: 'border-purple-600' },
+                rose: { bg: 'bg-rose-50', text: 'text-rose-600', activeBg: 'bg-rose-600', ring: 'ring-rose-500/30', border: 'border-rose-600' },
+                slate: { bg: 'bg-slate-100', text: 'text-slate-600', activeBg: 'bg-slate-700', ring: 'ring-slate-500/30', border: 'border-slate-700' }
+            };
 
-      const msgs = Object.values(supportChatsByPlayer[selectedChatPid] || {})
-        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            // Build Individual Type Cards
+            VEHICLE_TYPES.forEach(type => {
+                const count = countsByType[type.name] || 0;
+                const isSelected = currentFilter === type.name;
+                const c = badgeColors[type.color] || badgeColors.slate;
 
-      thread.innerHTML = msgs.map(m => {
-        const isAdmin = m.sender === "admin";
-        return `
-          <div class="rounded-xl p-2.5 ${isAdmin ? "bg-blue-600 text-white ml-8" : "bg-white border border-slate-200 text-slate-900 mr-8"}">
-            <div class="text-[10px] font-bold opacity-75">${isAdmin ? "Admin" : esc(m.senderName || "Player")}</div>
-            <div>${esc(m.text)}</div>
-          </div>
-        `;
-      }).join("");
-      thread.scrollTop = thread.scrollHeight;
-    }
+                html += `
+                    <div onclick="filterByTypeCard('${type.name}')" 
+                         class="cursor-pointer rounded-2xl p-3.5 border transition-all flex flex-col justify-between ${
+                             isSelected 
+                             ? `${c.activeBg} text-white ${c.border} shadow-md ring-2 ${c.ring}` 
+                             : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300 shadow-xs'
+                         }">
+                        <div class="flex items-center justify-between mb-2 gap-1">
+                            <span class="text-xs font-bold truncate ${isSelected ? 'text-white/90' : 'text-slate-600'}" title="${type.label}">
+                                ${type.label}
+                            </span>
+                            <div class="w-7 h-7 rounded-lg shrink-0 ${isSelected ? 'bg-white/20 text-white' : `${c.bg} ${c.text}`} flex items-center justify-center text-xs">
+                                <i class="fa-solid ${type.icon}"></i>
+                            </div>
+                        </div>
+                        <div class="text-2xl font-extrabold tracking-tight">${count}</div>
+                    </div>
+                `;
+            });
 
-    function selectChatPlayer(pid) {
-      selectedChatPid = pid;
-      renderChatListAndThread();
-    }
+            statsGrid.innerHTML = html;
+        }
 
-    async function handleAdminChatSend(e) {
-      e.preventDefault();
-      if (!selectedChatPid) return;
-      const inp = document.getElementById("adminChatInput");
-      const txt = inp.value.trim();
-      if (!txt) return;
-      inp.value = "";
-      await window.carromAdmin.sendAdminReply(selectedChatPid, txt);
-    }
+        // Click on Summary Card to Filter Table
+        function filterByTypeCard(typeName) {
+            const typeFilter = document.getElementById('typeFilter');
+            if (typeFilter.value === typeName && typeName !== 'ALL') {
+                typeFilter.value = 'ALL'; // Toggle off if clicked again
+            } else {
+                typeFilter.value = typeName;
+            }
+            renderAll();
+        }
 
-    function renderPlayers() {
-      const q = (document.getElementById("playerSearch").value || "").trim().toLowerCase();
-      const filtered = allPlayers.filter(p => {
-        if (!q) return true;
-        return (
-          String(p.playerId || "").toLowerCase().includes(q) ||
-          String(p.phone || "").toLowerCase().includes(q) ||
-          String(p.name || "").toLowerCase().includes(q)
-        );
-      });
+        // Escape HTML to prevent XSS
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
 
-      document.getElementById("playersTableBody").innerHTML = filtered.map(p => {
-        const coins = Number(p.coins) || 0;
-        return `
-          <tr>
-            <td class="py-2 px-3 font-mono font-extrabold text-blue-700">${esc(p.playerId)}</td>
-            <td class="py-2 px-3 font-mono">${esc(p.phone)}</td>
-            <td class="py-2 px-3 font-semibold">${esc(p.name)}</td>
-            <td class="py-2 px-3 font-bold">Lv.${p.level || 1}</td>
-            <td class="py-2 px-3 font-extrabold text-amber-700">${coins} (රු. ${coins * 10})</td>
-            <td class="py-2 px-3 font-bold">${p.wins || 0}W / ${p.losses || 0}L</td>
-            <td class="py-2 px-3 text-center">
-              <button type="button" onclick="quickGive10('${esc(p.playerId)}')" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-extrabold cursor-pointer">+10 Coins</button>
-            </td>
-          </tr>
-        `;
-      }).join("");
-    }
+        // Highlight matching search text in table cells
+        function highlightText(text, query) {
+            const safeText = escapeHTML(text);
+            if (!query) return safeText;
+            const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedQuery})`, 'gi');
+            return safeText.replace(regex, '<mark class="bg-amber-200 text-slate-900 px-0.5 rounded-xs font-bold">$1</mark>');
+        }
 
-    async function quickGive10(pid) {
-      await window.carromAdmin.adjustCoins(pid, 10, "Quick +10 Coins");
-    }
+        // Get Badge Styling for Vehicle Type
+        function getVehicleTypeBadge(type) {
+            const map = {
+                'කාර්': 'bg-blue-50 text-blue-700 border-blue-200',
+                'යතුරුපැදි': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                'ත්‍රිරෝද රථ': 'bg-amber-50 text-amber-700 border-amber-200',
+                'වෑන්': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                'ජීප් / කැබ්': 'bg-purple-50 text-purple-700 border-purple-200',
+                'බස් / ලොරි': 'bg-rose-50 text-rose-700 border-rose-200',
+                'වෙනත්': 'bg-slate-100 text-slate-700 border-slate-200'
+            };
+            const classes = map[type] || map['වෙනත්'];
+            return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border badge-print ${classes}">${escapeHTML(type)}</span>`;
+        }
 
-    async function handleCoinAdjust(e) {
-      e.preventDefault();
-      const pid = document.getElementById("coinTargetPid").value.trim().toUpperCase();
-      const delta = Number(document.getElementById("coinDeltaInput").value);
-      const note = document.getElementById("coinNoteInput").value.trim() || "Admin coin adjustment";
-      try {
-        await window.carromAdmin.adjustCoins(pid, delta, note);
-        document.getElementById("coinAdjustForm").reset();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
+        // Render Data Table with Instant Search & Filter
+        function renderTable() {
+            const tbody = document.getElementById('vehicleTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const showingCount = document.getElementById('showingCount');
+            const instantMatchAlert = document.getElementById('instantMatchAlert');
+            const matchCountText = document.getElementById('matchCountText');
 
-    async function handlePwChange(e) {
-      e.preventDefault();
-      const pid = document.getElementById("pwTargetPid").value.trim().toUpperCase();
-      const newPw = document.getElementById("pwNewInput").value;
-      try {
-        await window.carromAdmin.changePlayerPassword(pid, newPw);
-        alert("Password වෙනස් කරන ලදී.");
-        document.getElementById("pwChangeForm").reset();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
+            const rawQuery = document.getElementById('searchInput').value.trim();
+            const query = rawQuery.toLowerCase();
+            const typeFilter = document.getElementById('typeFilter').value;
 
-    function renderAdminTx() {
-      document.getElementById("adminTxBody").innerHTML = allTx.map(t => {
-        const dt = new Date(t.createdAt || Date.now()).toLocaleString("si-LK");
-        const c = Number(t.coins) || 0;
-        return `
-          <tr>
-            <td class="py-2 px-3 text-slate-500 whitespace-nowrap">${dt}</td>
-            <td class="py-2 px-3 font-mono font-bold text-blue-700">${esc(t.playerId)}</td>
-            <td class="py-2 px-3 font-mono">${esc(t.type)}</td>
-            <td class="py-2 px-3 font-extrabold ${c >= 0 ? "text-emerald-700" : "text-rose-600"}">${c > 0 ? "+" + c : c}</td>
-            <td class="py-2 px-3 font-semibold">රු. ${Number(t.amountLkr) || 0}</td>
-            <td class="py-2 px-3 text-slate-600">${esc(t.note || "-")}</td>
-          </tr>
-        `;
-      }).join("");
-    }
+            // Update active styling on stat cards
+            renderStats();
 
-    const waitAdmin = setInterval(() => {
-      if (window.carromAdmin) {
-        clearInterval(waitAdmin);
-        window.carromAdmin.listenPlayers((list) => { allPlayers = list; updateSummary(); renderPlayers(); renderChatListAndThread(); });
-        window.carromAdmin.listenMatches((list) => { allMatches = list; updateSummary(); });
-        window.carromAdmin.listenTransactions((list) => { allTx = list; renderAdminTx(); });
-        window.carromAdmin.listenReloadRequests((list) => { allReloads = list; updateSummary(); renderReloadRequests(); });
-        window.carromAdmin.listenTopupRequests((list) => { allTopups = list; renderTopupRequests(); });
-        window.carromAdmin.listenProviders((list) => { allProviders = list; renderProviders(); });
-        window.carromAdmin.listenAllSupportChats((map) => { supportChatsByPlayer = map; renderChatListAndThread(); });
-      }
-    }, 100);
-  </script>
+            // Filter records: Search specifically checks රෙජි අංකය, නම, වාහන අංකය (and අ/අ if typed)
+            const filtered = records.filter(rec => {
+                const matchesType = typeFilter === 'ALL' || rec.vehicleType === typeFilter;
+                if (!matchesType) return false;
+
+                if (!query) return true;
+
+                const regMatch = (rec.regNo || '').toLowerCase().includes(query);
+                const nameMatch = (rec.ownerName || '').toLowerCase().includes(query);
+                const vehicleNoMatch = (rec.vehicleNo || '').toLowerCase().includes(query);
+                const serialMatch = (rec.serialNo || '').toLowerCase().includes(query);
+
+                return regMatch || nameMatch || vehicleNoMatch || serialMatch;
+            });
+
+            showingCount.textContent = filtered.length;
+
+            // Show/Hide Instant Search Feedback Banner
+            if (rawQuery.length > 0 || typeFilter !== 'ALL') {
+                instantMatchAlert.classList.remove('hidden');
+                matchCountText.textContent = `සෙවුමට අදාළව වාහන විස්තර ${filtered.length} ක් හමුවිය.`;
+            } else {
+                instantMatchAlert.classList.add('hidden');
+            }
+
+            // Handle Empty State
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                if (records.length > 0) {
+                    document.getElementById('emptyStateTitle').textContent = 'ගැලපෙන වාහන විස්තර හමු නොවීය';
+                    document.getElementById('emptyStateDesc').textContent = `"${rawQuery}" සඳහා කිසිදු වාර්තාවක් නොමැත. කරුණාකර වෙනත් රෙජි අංකයක්, නමක් හෝ වාහන අංකයක් පරීක්ෂා කරන්න.`;
+                } else {
+                    document.getElementById('emptyStateTitle').textContent = 'වාහන තොරතුරු කිසිවක් නොමැත';
+                    document.getElementById('emptyStateDesc').textContent = 'වම් පස ඇති පෝරමය භාවිතා කර නව වාහන විස්තර ඇතුළත් කරන්න.';
+                }
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            // Render Table Rows
+            tbody.innerHTML = filtered.map(rec => `
+                <tr class="hover:bg-blue-50/40 transition-colors group">
+                    <td class="py-3.5 px-3 font-semibold text-slate-900 whitespace-nowrap">
+                        ${highlightText(rec.serialNo, rawQuery)}
+                    </td>
+                    <td class="py-3.5 px-3 font-medium text-slate-800 whitespace-nowrap">
+                        ${highlightText(rec.regNo, rawQuery)}
+                    </td>
+                    <td class="py-3.5 px-3 text-slate-700 whitespace-nowrap">
+                        ${escapeHTML(rec.rank)}
+                    </td>
+                    <td class="py-3.5 px-3 font-medium text-slate-900">
+                        ${highlightText(rec.ownerName, rawQuery)}
+                    </td>
+                    <td class="py-3.5 px-3 text-slate-700">
+                        ${escapeHTML(rec.dutyStation)}
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                        <span class="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-1 rounded-md border border-slate-200/80 text-xs sm:text-sm">
+                            ${highlightText(rec.vehicleNo, rawQuery)}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-3 whitespace-nowrap">
+                        ${getVehicleTypeBadge(rec.vehicleType)}
+                    </td>
+                    <td class="py-3.5 px-3 text-center whitespace-nowrap no-print">
+                        <div class="inline-flex items-center gap-1.5">
+                            <button 
+                                onclick="editRecord('${rec.id}')" 
+                                class="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition cursor-pointer" 
+                                title="සංස්කරණය කරන්න (Edit)"
+                            >
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button 
+                                onclick="deleteRecord('${rec.id}')" 
+                                class="p-2 text-red-600 hover:bg-red-100 rounded-lg transition cursor-pointer" 
+                                title="මකා දමන්න (Delete)"
+                            >
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Clear Search & Filter
+        function clearSearch() {
+            const searchInput = document.getElementById('searchInput');
+            searchInput.value = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            document.getElementById('typeFilter').value = 'ALL';
+            renderAll();
+            searchInput.focus();
+        }
+
+        // Handle Form Submit (Add or Update Record)
+        function handleFormSubmit(event) {
+            event.preventDefault();
+
+            const editId = document.getElementById('editId').value;
+            const serialNo = document.getElementById('serialNo').value.trim();
+            const regNo = document.getElementById('regNo').value.trim();
+            const rank = document.getElementById('rank').value.trim();
+            const ownerName = document.getElementById('ownerName').value.trim();
+            const dutyStation = document.getElementById('dutyStation').value.trim();
+            const vehicleNo = document.getElementById('vehicleNo').value.trim().toUpperCase();
+            const vehicleType = document.getElementById('vehicleType').value;
+
+            if (!serialNo || !regNo || !rank || !ownerName || !dutyStation || !vehicleNo || !vehicleType) {
+                showToast('කරුණාකර සියලුම ක්ෂේත්‍ර සම්පූර්ණ කරන්න.', 'error');
+                return;
+            }
+
+            if (editId) {
+                // Update existing record
+                const index = records.findIndex(r => r.id === editId);
+                if (index !== -1) {
+                    records[index] = {
+                        id: editId,
+                        serialNo,
+                        regNo,
+                        rank,
+                        ownerName,
+                        dutyStation,
+                        vehicleNo,
+                        vehicleType
+                    };
+                    showToast('වාහන විස්තර සාර්ථකව යාවත්කාලීන කරන ලදී!', 'success');
+                }
+            } else {
+                // Add new record
+                const newRecord = {
+                    id: 'rec_' + Date.now(),
+                    serialNo,
+                    regNo,
+                    rank,
+                    ownerName,
+                    dutyStation,
+                    vehicleNo,
+                    vehicleType
+                };
+                records.push(newRecord);
+                showToast('නව වාහනය සාර්ථකව ඇතුළත් කරන ලදී!', 'success');
+            }
+
+            saveRecords();
+            resetForm();
+            renderAll();
+        }
+
+        // Populate Form to Edit Record
+        function editRecord(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            document.getElementById('editId').value = rec.id;
+            document.getElementById('serialNo').value = rec.serialNo;
+            document.getElementById('regNo').value = rec.regNo;
+            document.getElementById('rank').value = rec.rank;
+            document.getElementById('ownerName').value = rec.ownerName;
+            document.getElementById('dutyStation').value = rec.dutyStation;
+            document.getElementById('vehicleNo').value = rec.vehicleNo;
+            document.getElementById('vehicleType').value = rec.vehicleType;
+
+            // Update Form UI to Edit Mode
+            document.getElementById('formTitle').innerHTML = `
+                <i class="fa-solid fa-pen-to-square text-amber-600"></i>
+                <span>වාහන විස්තර සංස්කරණය</span>
+            `;
+            document.getElementById('editBadge').classList.remove('hidden');
+            document.getElementById('submitBtnText').textContent = 'යාවත්කාලීන කරන්න';
+            document.getElementById('submitBtn').classList.replace('bg-blue-600', 'bg-amber-600');
+            document.getElementById('submitBtn').classList.replace('hover:bg-blue-700', 'hover:bg-amber-700');
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+            // Scroll smoothly to form on mobile
+            document.getElementById('vehicleForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // Reset Form back to Add Mode
+        function resetForm() {
+            document.getElementById('vehicleForm').reset();
+            document.getElementById('editId').value = '';
+
+            document.getElementById('formTitle').innerHTML = `
+                <i class="fa-solid fa-plus-circle text-blue-600"></i>
+                <span>නව වාහනයක් ඇතුළත් කරන්න</span>
+            `;
+            document.getElementById('editBadge').classList.add('hidden');
+            document.getElementById('submitBtnText').textContent = 'ඇතුළත් කරන්න';
+            document.getElementById('submitBtn').classList.replace('bg-amber-600', 'bg-blue-600');
+            document.getElementById('submitBtn').classList.replace('hover:bg-amber-700', 'hover:bg-blue-700');
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+
+            setNextSerialNumber();
+        }
+
+        // Delete Single Record with Confirmation
+        function deleteRecord(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            openConfirmModal('deleteOne', rec);
+        }
+
+        // Custom Modal Handlers
+        function openConfirmModal(actionType, payload = null) {
+            const modal = document.getElementById('confirmModal');
+            const title = document.getElementById('modalTitle');
+            const msg = document.getElementById('modalMessage');
+            const confirmBtn = document.getElementById('modalConfirmBtn');
+            const iconBg = document.getElementById('modalIconBg');
+            const icon = document.getElementById('modalIcon');
+
+            pendingConfirmAction = { type: actionType, payload };
+
+            if (actionType === 'deleteOne') {
+                title.textContent = 'වාර්තාව මකා දමන්නද?';
+                msg.innerHTML = `වාහන අංක <strong>${escapeHTML(payload.vehicleNo)}</strong> (${escapeHTML(payload.ownerName)}) හි තොරතුරු මකා දැමීමට ඔබට විශ්වාසද?`;
+                iconBg.className = 'w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0';
+                icon.className = 'fa-solid fa-trash-can text-lg';
+                confirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition cursor-pointer';
+                confirmBtn.textContent = 'ඔව්, මකන්න';
+            } else if (actionType === 'clearAll') {
+                title.textContent = 'සියලුම දත්ත මකන්නද?';
+                msg.textContent = 'ලේඛනයේ ඇති සියලුම වාහන විස්තර ස්ථිරවම මැකී යනු ඇත. ඔබට ඉදිරියට යාමට අවශ්‍යද?';
+                iconBg.className = 'w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0';
+                icon.className = 'fa-solid fa-triangle-exclamation text-lg';
+                confirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition cursor-pointer';
+                confirmBtn.textContent = 'ඔව්, සියල්ල මකන්න';
+            } else if (actionType === 'reset') {
+                title.textContent = 'ආදර්ශ දත්ත ලබාගන්නද?';
+                msg.textContent = 'දැනට ඇති දත්ත වෙනුවට ආදර්ශ වාහන විස්තර 4ක් ඇතුළත් වනු ඇත.';
+                iconBg.className = 'w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0';
+                icon.className = 'fa-solid fa-rotate-left text-lg';
+                confirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer';
+                confirmBtn.textContent = 'ඔව්, ලබාගන්න';
+            }
+
+            confirmBtn.onclick = executeConfirmAction;
+            modal.classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            pendingConfirmAction = null;
+        }
+
+        function executeConfirmAction() {
+            if (!pendingConfirmAction) return;
+
+            const { type, payload } = pendingConfirmAction;
+
+            if (type === 'deleteOne' && payload) {
+                records = records.filter(r => r.id !== payload.id);
+                if (document.getElementById('editId').value === payload.id) {
+                    resetForm();
+                }
+                showToast('වාර්තාව මකා දමන ලදී.', 'info');
+            } else if (type === 'clearAll') {
+                records = [];
+                resetForm();
+                showToast('සියලුම වාහන විස්තර මකා දමන ලදී.', 'info');
+            } else if (type === 'reset') {
+                records = [...SAMPLE_DATA];
+                resetForm();
+                showToast('ආදර්ශ දත්ත නැවත ඇතුළත් කරන ලදී.', 'success');
+            }
+
+            saveRecords();
+            setNextSerialNumber();
+            renderAll();
+            closeConfirmModal();
+        }
+
+        // Export Records to CSV (with UTF-8 BOM for proper Sinhala display in Excel)
+        function exportToCSV() {
+            if (records.length === 0) {
+                showToast('බාගත කිරීමට වාහන විස්තර කිසිවක් නොමැත.', 'error');
+                return;
+            }
+
+            const headers = ['අ/අ', 'රෙජි අංකය', 'නිලය', 'නම', 'රාජකාරි ස්ථානය', 'වාහන අංකය', 'වාහන වර්ගය'];
+            const rows = records.map(r => [
+                r.serialNo,
+                r.regNo,
+                r.rank,
+                r.ownerName,
+                r.dutyStation,
+                r.vehicleNo,
+                r.vehicleType
+            ]);
+
+            // Escape CSV fields
+            const csvContent = [
+                headers.join(','),
+                ...rows.map(row => row.map(val => `"${String(val || '').replace(/"/g, '""')}"`).join(','))
+            ].join('\n');
+
+            // Add UTF-8 BOM so Microsoft Excel renders Sinhala characters properly
+            const bom = '\uFEFF';
+            const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `වාහන_විස්තර_වාර්තාව_${dateStr}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Excel / CSV වාර්තාව බාගත විය!', 'success');
+        }
+
+        // Toast Notification Helper
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-red-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info}"></i>
+                <span>${escapeHTML(message)}</span>
+            `;
+
+            container.appendChild(toast);
+
+            // Trigger entrance animation
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            // Remove after 3 seconds
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
 </body>
 </html>
+```
