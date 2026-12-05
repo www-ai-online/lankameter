@@ -1,1067 +1,1406 @@
-```html
 <!DOCTYPE html>
 <html lang="si">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>වාහන විස්තර වාර්තාව - Vehicle Parking Registry</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Noto Sans Sinhala & Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Noto Sans Sinhala"', 'Inter', 'sans-serif'],
-                    },
-                    colors: {
-                        primary: {
-                            50: '#eff6ff',
-                            100: '#dbeafe',
-                            500: '#3b82f6',
-                            600: '#2563eb',
-                            700: '#1d4ed8',
-                            800: '#1e40af',
-                            900: '#1e3a8a',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* Print Styles for clean report printing */
-        @media print {
-            body {
-                background: white !important;
-                color: black !important;
-            }
-            .no-print {
-                display: none !important;
-            }
-            .print-only {
-                display: block !important;
-            }
-            .shadow-sm, .shadow-md, .shadow-lg {
-                box-shadow: none !important;
-            }
-            table {
-                border-collapse: collapse !important;
-                width: 100% !important;
-            }
-            th, td {
-                border: 1px solid #cbd5e1 !important;
-                padding: 8px !important;
-                font-size: 12px !important;
-            }
-            .badge-print {
-                border: 1px solid #94a3b8 !important;
-                background: transparent !important;
-                color: black !important;
-            }
-        }
-    </style>
-</head>
-<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070d19" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LankaPassenger" />
+  <title>LankaPassenger • Cash Ride Booking</title>
 
-    <!-- Top Navigation Bar -->
-    <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg no-print sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <div class="flex items-center gap-3">
-                <div class="bg-blue-600/30 border border-blue-400/30 p-2.5 rounded-xl text-blue-300">
-                    <i class="fa-solid fa-car-side text-2xl"></i>
-                </div>
-                <div>
-                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">වාහන විස්තර වාර්තාව</h1>
-                    <p class="text-xs sm:text-sm text-blue-200/80">වාහන නැවැත්වීමේ ස්ථානයේ තොරතුරු කළමනාකරණ පද්ධතිය</p>
-                </div>
-            </div>
-            
-            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-                <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium px-3.5 py-2.5 rounded-xl transition flex items-center gap-2 shadow-sm cursor-pointer">
-                    <i class="fa-solid fa-file-excel"></i>
-                    <span>Excel / CSV බාගන්න</span>
-                </button>
-                <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-medium px-3.5 py-2.5 rounded-xl transition flex items-center gap-2 shadow-sm cursor-pointer">
-                    <i class="fa-solid fa-print"></i>
-                    <span>වාර්තාව මුද්‍රණය (Print)</span>
-                </button>
-            </div>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    :root {
+      --bg: #070d19; --surface: #0e1729; --card: #131f36; --card-2: #182744;
+      --border: rgba(148, 163, 184, 0.16); --text: #f8fafc; --muted: #94a3b8;
+      --emerald: #10b981; --amber: #f59e0b; --red: #ef4444; --sky: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Sinhala", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.45; }
+    .app { max-width: 540px; margin: 0 auto; padding: 12px 12px 44px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px; margin-bottom: 10px; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon { width: 40px; height: 40px; border-radius: 12px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
+    .brand-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .brand-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .pill-cash { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+    .uid-pill { font-family: monospace; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(56, 189, 248, 0.15); color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .sub-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; }
+    .dot.offline { background: var(--red); }
+    .btn-icon { width: 36px; height: 36px; border-radius: 50%; background: var(--card); border: 1px solid var(--emerald); color: var(--text); cursor: pointer; overflow: hidden; display: grid; place-items: center; flex-shrink: 0; }
+    .btn-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; position: relative; }
+    .card-label { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+    .trip-type-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .trip-tab-btn { padding: 9px 10px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer; text-align: center; }
+    .trip-tab-btn.active { border-color: var(--emerald); background: rgba(16, 185, 129, 0.16); color: #34d399; }
+
+    .loc-block { position: relative; margin-bottom: 9px; }
+    .loc-block:last-child { margin-bottom: 0; }
+    .loc-row { display: flex; align-items: center; gap: 7px; }
+    .badge-loc { padding: 4px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
+    .badge-start { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.4); padding: 4px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
+    .badge-stop { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); padding: 4px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
+    .badge-end { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.4); padding: 4px 8px; border-radius: 8px; font-size: 10.5px; font-weight: 800; flex-shrink: 0; }
+
+    .loc-input { width: 100%; flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 9px 10px; color: var(--text); font-size: 12.5px; outline: none; }
+    .loc-input:focus { border-color: var(--emerald); }
+
+    .suggest-box { position: absolute; left: 0; right: 0; top: 42px; background: #0b1324; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; max-height: 220px; overflow-y: auto; z-index: 950; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65); display: none; }
+    .suggest-box.show { display: block; }
+    .suggest-item { padding: 9px 11px; border-bottom: 1px solid rgba(148, 163, 184, 0.1); cursor: pointer; font-size: 12px; }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover { background: rgba(16, 185, 129, 0.14); }
+    .suggest-title { font-weight: 700; color: #f8fafc; }
+    .suggest-sub { font-size: 10.5px; color: #94a3b8; margin-top: 1px; }
+
+    .btn-mini { background: var(--card-2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 8px 10px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 10px; position: relative; }
+    #map { width: 100%; height: 270px; z-index: 1; }
+    .map-footer-si { padding: 7px 10px; font-size: 11px; color: #cbd5e1; background: #0b1322; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+    .vehicles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .veh-btn { background: var(--surface); border: 1.5px solid var(--border); border-radius: 13px; padding: 9px 6px; color: var(--text); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .veh-btn.selected { border-color: var(--emerald); background: rgba(16, 185, 129, 0.16); }
+    .veh-emoji { font-size: 20px; }
+    .veh-si { font-size: 11.5px; font-weight: 700; }
+    .veh-en { font-size: 10px; color: var(--muted); }
+    .veh-price { font-family: monospace; font-size: 11px; font-weight: 800; color: #34d399; margin-top: 2px; }
+
+    .summary-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+    .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .metric { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+    .metric-title { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .metric-val { font-size: 18px; font-weight: 800; color: var(--text); }
+    .metric-val.fare { color: #34d399; }
+    .tariff-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; flex-wrap: wrap; }
+    .cash-tag { color: #34d399; font-weight: 700; }
+
+    .btn-request { width: 100%; border: none; border-radius: 15px; padding: 14px 16px; font-size: 14px; font-weight: 800; background: var(--emerald); color: #04130d; cursor: pointer; }
+    .btn-request:disabled { background: #1e293b; color: #64748b; cursor: not-allowed; }
+
+    .status-card { margin-top: 10px; background: var(--card); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 16px; padding: 12px; display: none; }
+    .status-card.show { display: block; }
+    .status-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .status-badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .status-badge.accepted { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+
+    .driver-assigned-box { background: var(--surface); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 14px; padding: 11px; margin-top: 8px; display: none; }
+    .driver-assigned-box.show { display: block; }
+    .driver-card-row { display: flex; align-items: center; gap: 10px; }
+    .driver-card-row img { width: 54px; height: 54px; border-radius: 12px; object-fit: cover; border: 1.5px solid var(--emerald); }
+    .live-eta-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .live-eta-cell { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 7px 9px; font-size: 11.5px; }
+
+    .btn-cancel-req { margin-top: 8px; width: 100%; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; border-radius: 11px; padding: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .hist-item { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 10px; margin-bottom: 8px; font-size: 12px; }
+    .hist-map { width: 100%; height: 140px; border-radius: 10px; margin-top: 8px; overflow: hidden; border: 1px solid var(--border); }
+
+    .overlay-modal { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.9); z-index: 2500; display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto; }
+    .overlay-modal.hidden { display: none; }
+    .modal-box { width: 100%; max-width: 460px; max-height: 88vh; overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; }
+    .modal-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .field-group { margin-bottom: 9px; }
+    .field-label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .btn-primary { width: 100%; border: none; border-radius: 12px; padding: 11px; background: var(--emerald); color: #04130d; font-weight: 800; font-size: 13px; cursor: pointer; margin-top: 4px; }
+    .btn-secondary { width: 100%; border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: var(--card-2); color: var(--text); font-weight: 700; font-size: 12px; cursor: pointer; margin-top: 6px; }
+    .btn-danger { width: 100%; border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 12px; padding: 10px; background: rgba(239, 68, 68, 0.16); color: #fca5a5; font-weight: 800; font-size: 12px; cursor: pointer; margin-top: 6px; }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(20px); background: #0f172a; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.3); padding: 9px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: 0.15s ease; z-index: 3000; white-space: nowrap; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAnalytics, isSupported as isAnalyticsSupported, logEvent } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+    import { getDatabase, ref, set, onValue, update, get, push, goOnline } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCfY-s8Vd8_n8KveceRI20xz6hiRdnBc1s",
+      authDomain: "lankameter-live.firebaseapp.com",
+      databaseURL: "https://lankameter-live-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "lankameter-live",
+      storageBucket: "lankameter-live.firebasestorage.app",
+      messagingSenderId: "476929876037",
+      appId: "1:476929876037:web:df35a09b1242a3c59a832c",
+      measurementId: "G-L0K7SDKL4K"
+    };
+
+    const fbApp = initializeApp(firebaseConfig);
+    let analytics = null;
+    isAnalyticsSupported().then((supported) => {
+      if (supported) {
+        analytics = getAnalytics(fbApp);
+        logEvent(analytics, "passenger_app_open");
+      }
+    }).catch(() => {});
+
+    const db = getDatabase(fbApp);
+    try { goOnline(db); } catch (_) {}
+
+    function cleanObj(obj) {
+      const out = {};
+      Object.entries(obj || {}).forEach(([k, v]) => {
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+
+    window.passengerFb = {
+      trackEvent(name, params = {}) {
+        if (analytics) { try { logEvent(analytics, name, params); } catch (_) {} }
+      },
+      savePassengerAccount(uid, acc) {
+        if (!uid) return Promise.resolve();
+        return set(ref(db, `passenger_accounts/${uid}`), cleanObj({ ...acc, updatedAt: Date.now() })).catch(() => {});
+      },
+      async getPassengerAccount(uid) {
+        if (!uid) return null;
+        try {
+          const s = await get(ref(db, `passenger_accounts/${uid}`));
+          return s.exists() ? s.val() : null;
+        } catch (_) { return null; }
+      },
+      savePassengerProfile(uid, profile) {
+        if (!uid) return Promise.resolve();
+        return set(ref(db, `passengers/${uid}`), cleanObj({ ...profile, updatedAt: Date.now() })).catch(() => {});
+      },
+      sendRequest(reqId, payload) {
+        const clean = cleanObj({ ...payload, sentAtMs: Date.now() });
+        const p1 = set(ref(db, `hire_requests/${reqId}`), clean);
+        const p2 = set(ref(db, `live_hire_queue/${reqId}`), clean).catch(() => {});
+        return Promise.all([p1, p2]);
+      },
+      cancelRequest(reqId, status = "CANCELLED") {
+        if (!reqId) return Promise.resolve();
+        const upd = { status, updatedAt: Date.now() };
+        return Promise.all([
+          update(ref(db, `hire_requests/${reqId}`), upd).catch(() => {}),
+          update(ref(db, `live_hire_queue/${reqId}`), upd).catch(() => {})
+        ]);
+      },
+      watchRequest(reqId, cb) {
+        onValue(ref(db, `hire_requests/${reqId}`), (snap) => {
+          if (snap.exists()) cb(snap.val());
+        });
+      },
+      watchDrivers(cb) {
+        onValue(ref(db, "drivers"), (snap) => {
+          cb(snap.val() || {});
+        });
+      },
+      watchChat(reqId, cb) {
+        if (!reqId) return;
+        onValue(ref(db, `hire_chats/${reqId}`), (snap) => cb(snap.val() || {}));
+      },
+      sendChat(reqId, msg) {
+        if (!reqId) return;
+        push(ref(db, `hire_chats/${reqId}`), cleanObj(msg)).catch(() => {});
+      },
+      savePassengerTripHistory(uid, trip) {
+        if (!uid || !trip?.tripId) return Promise.resolve();
+        return set(ref(db, `passenger_history/${uid}/${trip.tripId}`), cleanObj(trip)).catch(() => {});
+      }
+    };
+  </script>
+</head>
+<body>
+  <div class="overlay-modal" id="pAuthModal">
+    <div class="modal-box">
+      <div class="modal-title">
+        <span id="pAuthTitle">Passenger Register</span>
+        <button type="button" class="btn-mini" id="btnTogglePAuthMode">Login වෙන්න</button>
+      </div>
+
+      <form id="pRegisterForm">
+        <div class="field-group">
+          <label class="field-label">නම (Full Name)</label>
+          <input type="text" class="loc-input" id="pRegName" required placeholder="නිමාලි සිල්වා" />
         </div>
+        <div class="field-group">
+          <label class="field-label">හැඳුනුම්පත් අංකය (NIC)</label>
+          <input type="text" class="loc-input" id="pRegNic" required placeholder="199812345678" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">දුරකථන අංකය</label>
+          <input type="tel" class="loc-input" id="pRegPhone" required placeholder="07XXXXXXXX" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Gmail</label>
+          <input type="email" class="loc-input" id="pRegEmail" required placeholder="passenger@gmail.com" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Password</label>
+          <input type="password" class="loc-input" id="pRegPassword" required minlength="4" placeholder="••••••••" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Profile Photo (Optional)</label>
+          <input type="file" accept="image/*" id="pRegPhoto" class="loc-input" />
+        </div>
+        <button type="submit" class="btn-primary">Verify Code යවන්න</button>
+      </form>
+
+      <form id="pLoginForm" style="display:none;">
+        <div class="field-group">
+          <label class="field-label">Gmail</label>
+          <input type="email" class="loc-input" id="pLoginEmail" required placeholder="passenger@gmail.com" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Password</label>
+          <input type="password" class="loc-input" id="pLoginPassword" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn-primary">ලොග් වන්න • LOGIN</button>
+      </form>
+
+      <div id="pVerifyBox" style="display:none; margin-top:10px; background:var(--surface); padding:10px; border-radius:12px; border:1px solid var(--amber);">
+        <div style="font-size:12px; color:#fbbf24; font-weight:700;" id="pOtpDisplay">Code: ------</div>
+        <input type="text" class="loc-input" id="pOtpInput" maxlength="6" placeholder="6-digit code ඇතුළත් කරන්න" style="margin:8px 0;" />
+        <button type="button" class="btn-primary" id="btnPConfirmOtp">Verify &amp; Register Success</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay-modal hidden" id="confirmTripModal">
+    <div class="modal-box">
+      <div class="modal-title">
+        <span>ගමනාරම්භය තහවුරු කරන්න</span>
+        <button type="button" class="btn-mini" id="btnCloseConfirmModal">✕</button>
+      </div>
+      <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:11px; font-size:12.5px; margin-bottom:10px;">
+        <div style="color:#34d399; font-weight:700;" id="confirmStartText">ආරම්භය: --</div>
+        <div style="color:#38bdf8; font-weight:700; margin-top:4px; display:none;" id="confirmStopText">නැවතුම: --</div>
+        <div style="color:#fbbf24; font-weight:700; margin-top:4px;" id="confirmEndText">අවසානය: --</div>
+        <div style="color:#cbd5e1; margin-top:8px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between;">
+          <span id="confirmDistText">දුර: -- km</span>
+          <span style="color:#34d399; font-weight:800;" id="confirmFareText">මුදල: Rs. --</span>
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="btnConfirmAndSearchDrivers">ගමනාරම්භය තහවුරු කරන්න</button>
+      <button type="button" class="btn-secondary" id="btnCancelConfirmModal">ආපසු</button>
+    </div>
+  </div>
+
+  <div class="overlay-modal hidden" id="pProfileModal">
+    <div class="modal-box">
+      <div class="modal-title">
+        <span>Passenger Profile</span>
+        <button type="button" class="btn-mini" id="btnClosePProfile">Close</button>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; background:var(--surface); padding:10px; border-radius:12px; margin-bottom:10px;">
+        <img id="pModalAvatar" alt="Passenger Avatar" style="width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid var(--emerald);" />
+        <div>
+          <div style="font-weight:800; font-size:14px;" id="pProfName">මගියා</div>
+          <div style="font-family:monospace; font-size:11px; color:#38bdf8;" id="pProfUid">PAS-00000000</div>
+          <div style="font-size:11px; color:var(--muted);" id="pProfEmail">-</div>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Profile Photo වෙනස් කරන්න</label>
+        <input type="file" accept="image/*" id="pChangePhotoInput" class="loc-input" />
+      </div>
+      <button type="button" class="btn-primary" id="btnInstallPassengerApp">Chrome / Phone හි App Install කරන්න</button>
+      <button type="button" class="btn-secondary" id="btnOpenPHistory">ගමන් ඉතිහාසය (Trip History)</button>
+      <button type="button" class="btn-secondary" id="btnPNotifPerm">Notification Alert අවසරය</button>
+      <button type="button" class="btn-danger" id="btnPLogout">Logout</button>
+    </div>
+  </div>
+
+  <div class="overlay-modal hidden" id="pHistoryModal">
+    <div class="modal-box">
+      <div class="modal-title">
+        <span>මගේ ගමන් ඉතිහාසය (History)</span>
+        <button type="button" class="btn-mini" id="btnClosePHistory">Close</button>
+      </div>
+      <div id="pHistoryList"></div>
+    </div>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <div class="brand-icon"><img id="pHeaderAppIcon" alt="App Icon" /></div>
+        <div>
+          <div class="brand-title">
+            <span>LankaPassenger</span>
+            <span class="pill-cash">CASH</span>
+            <span class="uid-pill" id="headerPassengerUid">PAS-DEFAULT</span>
+          </div>
+          <div class="sub-status">
+            <span class="dot offline" id="driverStatusDot"></span>
+            <span id="driverStatusText">සූදානම්</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:5px; align-items:center;">
+        <button type="button" class="btn-mini" id="btnTopHistory" title="History">📜</button>
+        <button type="button" class="btn-mini" id="btnLocateTop" title="GPS">📍</button>
+        <button type="button" class="btn-icon" id="btnOpenPProfile" title="Profile">
+          <img id="pHeaderAvatar" alt="Profile" />
+        </button>
+      </div>
     </header>
 
-    <!-- Print Header (Visible only when printing) -->
-    <div class="hidden print-only text-center mb-6 pt-4">
-        <h1 class="text-2xl font-bold text-slate-900">වාහන නැවැත්වීමේ ස්ථානය - වාහන විස්තර වාර්තාව</h1>
-        <p class="text-sm text-slate-600 mt-1" id="printDate"></p>
-    </div>
+    <section class="map-card">
+      <div id="map"></div>
+      <div class="map-footer-si">
+        <span id="mapRoadInfoSi">මාර්ගය සූදානම්</span>
+        <span id="mapLiveEtaSi" style="color:#34d399; font-weight:700;">--</span>
+      </div>
+    </section>
 
-    <!-- Main Container -->
-    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow space-y-6">
+    <section class="card">
+      <div class="trip-type-tabs">
+        <button type="button" class="trip-tab-btn active" id="tabOneWay">යෑමට</button>
+        <button type="button" class="trip-tab-btn" id="tabRoundTrip">යෑමට සහ පැමිණිමට</button>
+      </div>
 
-        <!-- Toast Notification Container -->
-        <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 no-print"></div>
-
-        <!-- Summary Statistics Section (වාහන වර්ගයන් අනුව වාහන ගණන) -->
-        <section aria-label="Vehicle Summary">
-            <div class="flex items-center justify-between mb-3">
-                <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
-                    <i class="fa-solid fa-chart-pie text-blue-600"></i>
-                    <span>වාහන වර්ගයන් අනුව වාහන ගණන (සාරාංශය)</span>
-                </h2>
-                <span class="text-xs text-slate-500 no-print">වර්ගයක් මත ක්ලික් කිරීමෙන් පෙරහන් (Filter) කළ හැක</span>
-            </div>
-
-            <!-- Dynamic Stats Grid -->
-            <div id="statsGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-                <!-- Cards rendered via JavaScript -->
-            </div>
-        </section>
-
-        <!-- Instant Search Bar Section -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 no-print">
-            <div class="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
-                <div class="flex-grow relative">
-                    <label for="searchInput" class="block text-xs font-semibold text-slate-600 mb-1.5">
-                        ක්ෂණික සෙවුම (Instant Search) — රෙජි අංකය, නම හෝ වාහන අංකය ඇතුළත් කරන්න:
-                    </label>
-                    <div class="relative flex items-center">
-                        <span class="absolute left-4 text-blue-600 pointer-events-none">
-                            <i class="fa-solid fa-magnifying-glass text-lg"></i>
-                        </span>
-                        <input 
-                            type="text" 
-                            id="searchInput" 
-                            placeholder="උදා: 45892, කමල්, WP CAB-1234..." 
-                            class="w-full pl-11 pr-12 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition text-sm sm:text-base font-medium"
-                            autocomplete="off"
-                        >
-                        <button 
-                            id="clearSearchBtn" 
-                            onclick="clearSearch()" 
-                            class="hidden absolute right-3 text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-200/60 transition cursor-pointer"
-                            title="සෙවුම මකන්න"
-                        >
-                            <i class="fa-solid fa-xmark text-lg"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Vehicle Type Quick Filter -->
-                <div class="md:w-64">
-                    <label for="typeFilter" class="block text-xs font-semibold text-slate-600 mb-1.5">
-                        වාහන වර්ගය අනුව තෝරන්න:
-                    </label>
-                    <select 
-                        id="typeFilter" 
-                        onchange="renderTable()"
-                        class="w-full px-3.5 py-3 bg-slate-50 border-2 border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-blue-600 focus:bg-white transition text-sm sm:text-base font-medium cursor-pointer"
-                    >
-                        <option value="ALL">සියලුම වාහන වර්ග (All)</option>
-                        <option value="කාර්">කාර් (Car)</option>
-                        <option value="යතුරුපැදි">යතුරුපැදි (Motorcycle)</option>
-                        <option value="ත්‍රිරෝද රථ">ත්‍රිරෝද රථ (Three-Wheeler)</option>
-                        <option value="වෑන්">වෑන් (Van)</option>
-                        <option value="ජීප් / කැබ්">ජීප් / කැබ් (Jeep / Cab)</option>
-                        <option value="බස් / ලොරි">බස් / ලොරි (Bus / Lorry)</option>
-                        <option value="වෙනත්">වෙනත් (Other)</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Instant Search Match Preview Banner (Appears when typing in search) -->
-            <div id="instantMatchAlert" class="hidden mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs sm:text-sm">
-                <span class="text-blue-700 font-medium flex items-center gap-2">
-                    <i class="fa-solid fa-circle-info"></i>
-                    <span id="matchCountText">ගැලපෙන වාර්තා 0 ක් හමුවිය.</span>
-                </span>
-                <button onclick="clearSearch()" class="text-slate-500 hover:text-blue-600 underline font-medium cursor-pointer">
-                    සියලුම වාර්තා පෙන්වන්න
-                </button>
-            </div>
-        </section>
-
-        <!-- Main Content Grid: Form on Left/Top, Table on Right/Bottom -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            
-            <!-- Data Entry Form Card (4 columns on large screens) -->
-            <section class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 no-print">
-                <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
-                    <h2 id="formTitle" class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                        <i class="fa-solid fa-plus-circle text-blue-600"></i>
-                        <span>නව වාහනයක් ඇතුළත් කරන්න</span>
-                    </h2>
-                    <span id="editBadge" class="hidden bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">
-                        සංස්කරණය (Edit)
-                    </span>
-                </div>
-
-                <form id="vehicleForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
-                    <input type="hidden" id="editId" value="">
-
-                    <!-- 1. අ/අ (Serial No) -->
-                    <div>
-                        <label for="serialNo" class="block text-sm font-semibold text-slate-700 mb-1">
-                            1. අ/අ (අනුක්‍රමික අංකය) <span class="text-red-500">*</span>
-                        </label>
-                        <input 
-                            type="text" 
-                            id="serialNo" 
-                            required
-                            placeholder="උදා: 01" 
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
-                        >
-                    </div>
-
-                    <!-- 2. රෙජි අංකය (Reg No) -->
-                    <div>
-                        <label for="regNo" class="block text-sm font-semibold text-slate-700 mb-1">
-                            2. රෙජි අංකය <span class="text-red-500">*</span>
-                        </label>
-                        <input 
-                            type="text" 
-                            id="regNo" 
-                            required
-                            placeholder="උදා: 45821" 
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
-                        >
-                    </div>
-
-                    <!-- 3. නිලය (Rank) -->
-                    <div>
-                        <label for="rank" class="block text-sm font-semibold text-slate-700 mb-1">
-                            3. නිලය <span class="text-red-500">*</span>
-                        </label>
-                        <input 
-                            type="text" 
-                            id="rank" 
-                            required
-                            placeholder="උදා: පො.කො. / සැරයන් / ප.පො.ප." 
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
-                        >
-                    </div>
-
-                    <!-- 4. නම (Name) -->
-                    <div>
-                        <label for="ownerName" class="block text-sm font-semibold text-slate-700 mb-1">
-                            4. නම <span class="text-red-500">*</span>
-                        </label>
-                        <input 
-                            type="text" 
-                            id="ownerName" 
-                            required
-                            placeholder="උදා: කේ.ඒ. සුනිල් පෙරේරා" 
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
-                        >
-                    </div>
-
-                    <!-- 5. රාජකාරි ස්ථානය (Duty Station) -->
-                    <div>
-                        <label for="dutyStation" class="block text-sm font-semibold text-slate-700 mb-1">
-                            5. රාජකාරි ස්ථානය <span class="text-red-500">*</span>
-                        </label>
-                        <input 
-                            type="text" 
-                            id="dutyStation" 
-                            required
-                            placeholder="උදා: පරිපාලන අංශය / රථවාහන අංශය" 
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm"
-                        >
-                    </div>
-
-                    <!-- 6. වාහන අංකය (Vehicle Number) -->
-                    <div>
-                        <label for="vehicleNo" class="block text-sm font-semibold text-slate-700 mb-1">
-                            6. වාහන අංකය <span class="text-red-500">*</span>
-                        </label>
-                        <input 
-                            type="text" 
-                            id="vehicleNo" 
-                            required
-                            placeholder="උදා: WP CAB-4512" 
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm font-semibold"
-                        >
-                    </div>
-
-                    <!-- 7. වාහන වර්ගය (Vehicle Type) -->
-                    <div>
-                        <label for="vehicleType" class="block text-sm font-semibold text-slate-700 mb-1">
-                            7. වාහන වර්ගය <span class="text-red-500">*</span>
-                        </label>
-                        <select 
-                            id="vehicleType" 
-                            required
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 transition text-sm cursor-pointer"
-                        >
-                            <option value="" disabled selected>වාහන වර්ගය තෝරන්න...</option>
-                            <option value="කාර්">කාර් (Car)</option>
-                            <option value="යතුරුපැදි">යතුරුපැදි (Motorcycle)</option>
-                            <option value="ත්‍රිරෝද රථ">ත්‍රිරෝද රථ (Three-Wheeler)</option>
-                            <option value="වෑන්">වෑන් (Van)</option>
-                            <option value="ජීප් / කැබ්">ජීප් / කැබ් (Jeep / Cab)</option>
-                            <option value="බස් / ලොරි">බස් / ලොරි (Bus / Lorry)</option>
-                            <option value="වෙනත්">වෙනත් (Other)</option>
-                        </select>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="pt-2 flex items-center gap-3">
-                        <button 
-                            type="submit" 
-                            id="submitBtn"
-                            class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
-                        >
-                            <i class="fa-solid fa-floppy-disk"></i>
-                            <span id="submitBtnText">ඇතුළත් කරන්න</span>
-                        </button>
-                        <button 
-                            type="button" 
-                            id="cancelEditBtn" 
-                            onclick="resetForm()"
-                            class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer"
-                        >
-                            අවලංගු කරන්න
-                        </button>
-                    </div>
-                </form>
-            </section>
-
-            <!-- Data Table Section (8 columns on large screens, full width when printing) -->
-            <section class="lg:col-span-8 print:col-span-12 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-                <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
-                            <i class="fa-solid fa-table-list text-blue-600"></i>
-                            <span>වාහන ලේඛනය</span>
-                        </h2>
-                        <p class="text-xs text-slate-500 mt-0.5">පෙන්වන වාර්තා ගණන: <strong id="showingCount" class="text-slate-800">0</strong></p>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <button 
-                            onclick="openConfirmModal('reset')" 
-                            class="text-xs font-medium text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 px-3 py-2 rounded-lg transition cursor-pointer"
-                            title="ආදර්ශ දත්ත නැවත ලබාගන්න"
-                        >
-                            <i class="fa-solid fa-rotate-left mr-1"></i> ආදර්ශ දත්ත
-                        </button>
-                        <button 
-                            onclick="openConfirmModal('clearAll')" 
-                            class="text-xs font-medium text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-2 rounded-lg transition cursor-pointer"
-                            title="සියලුම දත්ත මකා දමන්න"
-                        >
-                            <i class="fa-solid fa-trash-can mr-1"></i> සියල්ල මකන්න
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Responsive Table Wrapper -->
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                                <th class="py-3.5 px-3 whitespace-nowrap">අ/අ</th>
-                                <th class="py-3.5 px-3 whitespace-nowrap">රෙජි අංකය</th>
-                                <th class="py-3.5 px-3 whitespace-nowrap">නිලය</th>
-                                <th class="py-3.5 px-3">නම</th>
-                                <th class="py-3.5 px-3">රාජකාරි ස්ථානය</th>
-                                <th class="py-3.5 px-3 whitespace-nowrap">වාහන අංකය</th>
-                                <th class="py-3.5 px-3 whitespace-nowrap">වාහන වර්ගය</th>
-                                <th class="py-3.5 px-3 text-center no-print">ක්‍රියාමාර්ග</th>
-                            </tr>
-                        </thead>
-                        <tbody id="vehicleTableBody" class="divide-y divide-slate-100 text-sm text-slate-700">
-                            <!-- Rows dynamically populated via JS -->
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- Empty State (Shown when no records exist or no search matches) -->
-                <div id="emptyState" class="hidden py-12 px-4 text-center">
-                    <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-slate-100 text-slate-400 mb-3">
-                        <i class="fa-solid fa-car-burst text-2xl"></i>
-                    </div>
-                    <h3 class="text-base font-bold text-slate-700" id="emptyStateTitle">වාහන තොරතුරු කිසිවක් නොමැත</h3>
-                    <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto" id="emptyStateDesc">
-                        වම් පස ඇති පෝරමය භාවිතා කර නව වාහන විස්තර ඇතුළත් කරන්න.
-                    </p>
-                </div>
-            </section>
+      <div id="oneWayInputs">
+        <div class="loc-block">
+          <div class="loc-row">
+            <span class="badge-start">ඔබ ඉන්න තැන</span>
+            <input type="text" class="loc-input" id="oneWayStartInput" autocomplete="off" placeholder="ඔබ සිටින තැන (Auto) හෝ කැමති තැනක් ලියන්න..." />
+            <button type="button" class="btn-mini" id="btnRefreshGpsOneWay">📍 GPS</button>
+          </div>
+          <div class="suggest-box" id="oneWayStartSuggestBox"></div>
         </div>
-    </main>
 
-    <!-- Custom Confirmation Modal (Replaces browser confirm/alert) -->
-    <div id="confirmModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 transform transition-all">
-            <div class="flex items-center gap-3 mb-3">
-                <div id="modalIconBg" class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
-                    <i id="modalIcon" class="fa-solid fa-triangle-exclamation text-lg"></i>
-                </div>
-                <h3 id="modalTitle" class="text-lg font-bold text-slate-900">තහවුරු කරන්න</h3>
-            </div>
-            <p id="modalMessage" class="text-sm text-slate-600 mb-6 leading-relaxed">
-                ඔබට මෙම ක්‍රියාව සිදු කිරීමට අවශ්‍ය බව විශ්වාසද?
-            </p>
-            <div class="flex justify-end gap-3">
-                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
-                    නැත (අවලංගු)
-                </button>
-                <button id="modalConfirmBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition cursor-pointer">
-                    ඔව්, ඉදිරියට යන්න
-                </button>
-            </div>
+        <div class="loc-block">
+          <div class="loc-row">
+            <span class="badge-end">අවසානය</span>
+            <input type="text" class="loc-input" id="oneWayEndInput" autocomplete="off" placeholder="යන්න ඕනෑ තැන ලියා Enter ඔබන්න..." />
+          </div>
+          <div class="suggest-box" id="oneWayEndSuggestBox"></div>
         </div>
-    </div>
+      </div>
 
-    <!-- Footer -->
-    <footer class="bg-white border-t border-slate-200 py-4 mt-8 no-print">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-2">
-            <p>වාහන නැවැත්වීමේ ස්ථානයේ වාහන විස්තර වාර්තා පද්ධතිය</p>
-            <p>දත්ත ඔබගේ පරිගණකයේ / දුරකථනයේ ස්වයංක්‍රීයව සුරැකේ (Auto-Saved)</p>
+      <div id="roundTripInputs" style="display:none;">
+        <div class="loc-block">
+          <div class="loc-row">
+            <span class="badge-start">ඇරඹුම</span>
+            <input type="text" class="loc-input" id="roundStartInput" autocomplete="off" placeholder="ඇරඹුම (Auto) හෝ කැමති තැනක් ලියන්න..." />
+            <button type="button" class="btn-mini" id="btnRefreshGpsRound">📍 GPS</button>
+          </div>
+          <div class="suggest-box" id="roundStartSuggestBox"></div>
         </div>
-    </footer>
 
-    <!-- Application Logic -->
-    <script>
-        // Storage Key
-        const STORAGE_KEY = 'sinhala_vehicle_parking_records_v1';
+        <div class="loc-block">
+          <div class="loc-row">
+            <span class="badge-stop">නැවතුම</span>
+            <input type="text" class="loc-input" id="roundStopInput" autocomplete="off" placeholder="යන්න ඕනෑ තැන ලියා Enter ඔබන්න..." />
+          </div>
+          <div class="suggest-box" id="roundStopSuggestBox"></div>
+        </div>
 
-        // Vehicle Types Configuration with Icons & Colors
-        const VEHICLE_TYPES = [
-            { name: 'කාර්', label: 'කාර්', icon: 'fa-car', color: 'blue' },
-            { name: 'යතුරුපැදි', label: 'යතුරුපැදි', icon: 'fa-motorcycle', color: 'emerald' },
-            { name: 'ත්‍රිරෝද රථ', label: 'ත්‍රිරෝද රථ', icon: 'fa-taxi', color: 'amber' },
-            { name: 'වෑන්', label: 'වෑන්', icon: 'fa-van-shuttle', color: 'indigo' },
-            { name: 'ජීප් / කැබ්', label: 'ජීප් / කැබ්', icon: 'fa-truck-pickup', color: 'purple' },
-            { name: 'බස් / ලොරි', label: 'බස් / ලොරි', icon: 'fa-bus', color: 'rose' },
-            { name: 'වෙනත්', label: 'වෙනත්', icon: 'fa-car-side', color: 'slate' }
-        ];
+        <div class="loc-block">
+          <div class="loc-row">
+            <span class="badge-end">අවසානය</span>
+            <input type="text" class="loc-input" id="roundEndInput" autocomplete="off" placeholder="අවසානය (Auto) හෝ කැමති තැනක් ලියන්න..." />
+          </div>
+          <div class="suggest-box" id="roundEndSuggestBox"></div>
+        </div>
+      </div>
+    </section>
 
-        // Sample Data for First-Time Users
-        const SAMPLE_DATA = [
-            {
-                id: 'rec_1',
-                serialNo: '01',
-                regNo: '45821',
-                rank: 'පො.ප.',
-                ownerName: 'කේ.ඒ. සුනිල් පෙරේරා',
-                dutyStation: 'පරිපාලන අංශය',
-                vehicleNo: 'WP CAB-4512',
-                vehicleType: 'කාර්'
-            },
-            {
-                id: 'rec_2',
-                serialNo: '02',
-                regNo: '78412',
-                rank: 'පො.සැ.',
-                ownerName: 'ආර්.එම්. නිමල් බණ්ඩාර',
-                dutyStation: 'රථවාහන අංශය',
-                vehicleNo: 'WP BEX-8821',
-                vehicleType: 'යතුරුපැදි'
-            },
-            {
-                id: 'rec_3',
-                serialNo: '03',
-                regNo: '89104',
-                rank: 'පො.කො.',
-                ownerName: 'ඩබ්. කසුන් චාමර',
-                dutyStation: 'අපරාධ අංශය',
-                vehicleNo: 'WP BFC-1920',
-                vehicleType: 'යතුරුපැදි'
-            },
-            {
-                id: 'rec_4',
-                serialNo: '04',
-                regNo: '32190',
-                rank: 'ප්‍ර.පො.ප.',
-                ownerName: 'එච්.එම්. අසංක ජයවර්ධන',
-                dutyStation: 'මූලස්ථානය',
-                vehicleNo: 'WP PE-7740',
-                vehicleType: 'ජීප් / කැබ්'
-            }
-        ];
+    <section class="card">
+      <div class="card-label">
+        <span>වාහන තෝරන්න</span>
+        <span id="selectedVehicleLabel" style="color:#34d399;">ත්‍රිරෝද (Tuk)</span>
+      </div>
+      <div class="vehicles" id="vehicleGrid">
+        <button type="button" class="veh-btn selected" data-veh="tuk">
+          <span class="veh-emoji">🛺</span>
+          <span class="veh-si">ත්‍රිරෝද</span>
+          <span class="veh-en">Tuk</span>
+          <span class="veh-price" id="price-tuk">Rs. --</span>
+        </button>
+        <button type="button" class="veh-btn" data-veh="bike">
+          <span class="veh-emoji">🏍️</span>
+          <span class="veh-si">බයික්</span>
+          <span class="veh-en">Bike</span>
+          <span class="veh-price" id="price-bike">Rs. --</span>
+        </button>
+        <button type="button" class="veh-btn" data-veh="car">
+          <span class="veh-emoji">🚗</span>
+          <span class="veh-si">කාර්</span>
+          <span class="veh-en">Car</span>
+          <span class="veh-price" id="price-car">Rs. --</span>
+        </button>
+        <button type="button" class="veh-btn" data-veh="van">
+          <span class="veh-emoji">🚐</span>
+          <span class="veh-si">වෑන්</span>
+          <span class="veh-en">Van</span>
+          <span class="veh-price" id="price-van">Rs. --</span>
+        </button>
+      </div>
+    </section>
 
-        // Application State
-        let records = [];
-        let pendingConfirmAction = null;
+    <section class="summary-box">
+      <div class="metrics-grid">
+        <div class="metric"><div class="metric-title">දුර</div><div class="metric-val" id="distDisplay">-- km</div></div>
+        <div class="metric"><div class="metric-title">ගමන් මුදල</div><div class="metric-val fare" id="fareDisplay">Rs. --</div></div>
+      </div>
+      <div class="tariff-line">
+        <span id="tariffBreakdown">1st km: Rs. 100 | +Rs. 70/km</span>
+        <span class="cash-tag">Cash</span>
+      </div>
+    </section>
 
-        // Initialize Application on Load
-        document.addEventListener('DOMContentLoaded', () => {
-            loadRecords();
-            setNextSerialNumber();
-            updatePrintDate();
-            renderAll();
+    <button type="button" class="btn-request" id="btnBookNow" disabled>දැන්ම වෙන්කරන්න</button>
 
-            // Setup Instant Search Input Event Listener
-            const searchInput = document.getElementById('searchInput');
-            searchInput.addEventListener('input', () => {
-                const clearBtn = document.getElementById('clearSearchBtn');
-                if (searchInput.value.trim().length > 0) {
-                    clearBtn.classList.remove('hidden');
-                } else {
-                    clearBtn.classList.add('hidden');
-                }
-                renderTable();
+    <section class="status-card" id="requestStatusCard">
+      <div class="status-top">
+        <strong id="reqStatusTitle">අවට රියදුරන් සොයමින්...</strong>
+        <span class="status-badge" id="reqStatusBadge">RINGING</span>
+      </div>
+      <div style="font-size:12px; color:#cbd5e1;" id="reqSummaryText"></div>
+
+      <div class="driver-assigned-box" id="assignedDriverBox">
+        <div class="driver-card-row">
+          <img id="assignedDriverPhoto" alt="Driver Photo" />
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:800; font-size:14px; color:#f8fafc;" id="assignedDriverName">--</div>
+            <div style="font-size:11.5px; color:#34d399; font-weight:700;" id="assignedDriverVehicle">--</div>
+            <div style="font-family:monospace; font-size:12.5px; color:#38bdf8; font-weight:800; margin-top:2px;" id="assignedDriverPlate">--</div>
+          </div>
+        </div>
+        <div class="live-eta-strip">
+          <div class="live-eta-cell">
+            <div style="color:var(--muted); font-size:10px;">ළඟට ඒමට දුර</div>
+            <div style="font-family:monospace; font-weight:800; color:#34d399; font-size:13px;" id="liveDriverDistText">-- km</div>
+          </div>
+          <div class="live-eta-cell">
+            <div style="color:var(--muted); font-size:10px;">පැමිණීමට ගතවන කාලය</div>
+            <div style="font-family:monospace; font-weight:800; color:#fbbf24; font-size:13px;" id="liveDriverEtaText">-- min</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pConnectControls" style="display:none; gap:8px; margin-top:8px;">
+        <button type="button" class="btn-mini" style="flex:1; background:rgba(16,185,129,0.2); color:#34d399;" id="btnPOpenChat">💬 App Chat</button>
+        <button type="button" class="btn-mini" style="flex:1; background:rgba(56,189,248,0.2); color:#38bdf8;" id="btnPCallTrigger">📞 App Call</button>
+      </div>
+      <div id="pChatPanel" style="display:none; margin-top:8px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:8px;">
+        <div id="pChatMsgs" style="max-height:130px; overflow-y:auto; font-size:12px; margin-bottom:6px;"></div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" class="loc-input" id="pChatText" placeholder="පණිවිඩය..." />
+          <button type="button" class="btn-mini" id="btnPSendChat">යවන්න</button>
+        </div>
+      </div>
+      <button type="button" class="btn-cancel-req" id="btnCancelRequest">අවලංගු කරන්න</button>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    (function () {
+      const TARIFFS = {
+        tuk:  { nameSi: "ත්‍රිරෝද", nameEn: "Tuk",  firstKm: 100, perKm: 70,  minFare: 100 },
+        bike: { nameSi: "බයික්",   nameEn: "Bike", firstKm: 70,  perKm: 55,  minFare: 70  },
+        car:  { nameSi: "කාර්",    nameEn: "Car",  firstKm: 150, perKm: 110, minFare: 150 },
+        van:  { nameSi: "වෑන්",    nameEn: "Van",  firstKm: 200, perKm: 140, minFare: 200 }
+      };
+
+      function createPassengerIconDataUri() {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
+          <rect width="192" height="192" rx="42" fill="#064e3b"/>
+          <circle cx="96" cy="76" r="28" fill="#34d399"/>
+          <path d="M52 138 C52 110 140 110 140 138 Z" fill="#10b981"/>
+          <text x="96" y="168" font-family="Arial,sans-serif" font-size="20" font-weight="bold" fill="#ffffff" text-anchor="middle">PASSENGER</text>
+        </svg>`;
+        return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+      }
+
+      const pIconUrl = createPassengerIconDataUri();
+      document.getElementById("pHeaderAppIcon").src = pIconUrl;
+      document.getElementById("pHeaderAvatar").src = pIconUrl;
+      document.getElementById("pModalAvatar").src = pIconUrl;
+      document.getElementById("assignedDriverPhoto").src = pIconUrl;
+
+      let deferredInstallPrompt = null;
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+      });
+
+      try {
+        const manifest = {
+          name: "LankaPassenger Cash Ride",
+          short_name: "LankaPassenger",
+          start_url: "./",
+          display: "standalone",
+          background_color: "#070d19",
+          theme_color: "#070d19",
+          icons: [{ src: pIconUrl, sizes: "192x192", type: "image/svg+xml" }]
+        };
+        const mLink = document.createElement("link");
+        mLink.rel = "manifest";
+        mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/json" }));
+        document.head.appendChild(mLink);
+      } catch (_) {}
+
+      if ("serviceWorker" in navigator) {
+        const swCode = `
+          self.addEventListener("install", e => self.skipWaiting());
+          self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+        `;
+        navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }))).catch(() => {});
+      }
+
+      function emailToPermanentUid(email, prefix) {
+        const clean = (email || "").trim().toLowerCase();
+        if (!clean) return `${prefix}-DEFAULT`;
+        let h1 = 0x811c9dc5, h2 = 0x01000193;
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean.charCodeAt(i);
+          h1 ^= ch; h1 = Math.imul(h1, 0x01000193);
+          h2 ^= ch; h2 = Math.imul(h2, 0x85ebca6b);
+        }
+        const code = ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).toUpperCase().slice(0, 8);
+        return `${prefix}-${code}`;
+      }
+
+      function fmtMMSS(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function fmtDuration(startIso, endIso) {
+        if (!startIso) return "--";
+        const diffSec = Math.max(1, Math.round(((endIso ? new Date(endIso).getTime() : Date.now()) - new Date(startIso).getTime()) / 1000));
+        return fmtMMSS(diffSec);
+      }
+
+      const savedProfile = JSON.parse(localStorage.getItem("lp_passenger_profile") || "{}");
+      const savedHistory = JSON.parse(localStorage.getItem("lp_passenger_history") || "[]");
+
+      const state = {
+        isLoggedIn: Boolean(savedProfile.isLoggedIn),
+        email: savedProfile.email || "",
+        nic: savedProfile.nic || "",
+        passengerUid: savedProfile.uid || (savedProfile.email ? emailToPermanentUid(savedProfile.email, "PAS") : "PAS-DEFAULT"),
+        passengerName: savedProfile.name || "",
+        passengerPhone: savedProfile.phone || "",
+        password: savedProfile.password || "",
+        photoDataUrl: savedProfile.photoDataUrl || pIconUrl,
+        tripMode: "ONE_WAY",
+        vehicle: "tuk",
+        startPoint: null,
+        stopOrEndPoint: null,
+        roundReturnPoint: null,
+        routeCoords: [],
+        roadDistanceKm: null,
+        fareByVehicle: { tuk: null, bike: null, car: null, van: null },
+        activeRequestId: null,
+        activeRequestStartedAt: null,
+        requestStatus: "IDLE",
+        assignedDriverPhone: "",
+        driversMap: {},
+        history: Array.isArray(savedHistory) ? savedHistory : [],
+        pendingReg: null,
+        pendingOtp: ""
+      };
+
+      const headerPassengerUid = document.getElementById("headerPassengerUid");
+      const oneWayStartInput = document.getElementById("oneWayStartInput");
+      const oneWayStartSuggestBox = document.getElementById("oneWayStartSuggestBox");
+      const oneWayEndInput = document.getElementById("oneWayEndInput");
+      const oneWayEndSuggestBox = document.getElementById("oneWayEndSuggestBox");
+      const roundStartInput = document.getElementById("roundStartInput");
+      const roundStartSuggestBox = document.getElementById("roundStartSuggestBox");
+      const roundStopInput = document.getElementById("roundStopInput");
+      const roundEndInput = document.getElementById("roundEndInput");
+      const roundEndSuggestBox = document.getElementById("roundEndSuggestBox");
+      const roundStopSuggestBox = document.getElementById("roundStopSuggestBox");
+      const selectedVehicleLabel = document.getElementById("selectedVehicleLabel");
+      const driverStatusDot = document.getElementById("driverStatusDot");
+      const driverStatusText = document.getElementById("driverStatusText");
+      const distDisplay = document.getElementById("distDisplay");
+      const fareDisplay = document.getElementById("fareDisplay");
+      const tariffBreakdown = document.getElementById("tariffBreakdown");
+      const btnBookNow = document.getElementById("btnBookNow");
+      const requestStatusCard = document.getElementById("requestStatusCard");
+      const reqStatusTitle = document.getElementById("reqStatusTitle");
+      const reqStatusBadge = document.getElementById("reqStatusBadge");
+      const reqSummaryText = document.getElementById("reqSummaryText");
+      const mapRoadInfoSi = document.getElementById("mapRoadInfoSi");
+      const mapLiveEtaSi = document.getElementById("mapLiveEtaSi");
+      const toastEl = document.getElementById("toast");
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2400);
+      }
+
+      function persistPassenger() {
+        localStorage.setItem("lp_passenger_profile", JSON.stringify({
+          isLoggedIn: state.isLoggedIn,
+          email: state.email,
+          nic: state.nic,
+          uid: state.passengerUid,
+          name: state.passengerName,
+          phone: state.passengerPhone,
+          password: state.password,
+          photoDataUrl: state.photoDataUrl
+        }));
+      }
+
+      function persistHistory() {
+        localStorage.setItem("lp_passenger_history", JSON.stringify(state.history.slice(0, 50)));
+      }
+
+      function syncPassengerHeaderAndAuth() {
+        headerPassengerUid.textContent = state.passengerUid;
+        document.getElementById("pHeaderAvatar").src = state.photoDataUrl || pIconUrl;
+        document.getElementById("pModalAvatar").src = state.photoDataUrl || pIconUrl;
+        document.getElementById("pAuthModal").classList.toggle("hidden", state.isLoggedIn);
+      }
+
+      document.getElementById("btnInstallPassengerApp").addEventListener("click", async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice.catch(() => {});
+          deferredInstallPrompt = null;
+        } else {
+          showToast("Chrome Menu (⋮) → 'Add to Home screen' / 'Install app' ඔබන්න");
+        }
+      });
+
+      document.getElementById("btnTogglePAuthMode").addEventListener("click", () => {
+        const regForm = document.getElementById("pRegisterForm");
+        const isReg = regForm.style.display !== "none";
+        regForm.style.display = isReg ? "none" : "block";
+        document.getElementById("pLoginForm").style.display = isReg ? "block" : "none";
+        document.getElementById("pVerifyBox").style.display = "none";
+        document.getElementById("pAuthTitle").textContent = isReg ? "Passenger Login" : "Passenger Register";
+        document.getElementById("btnTogglePAuthMode").textContent = isReg ? "Register වෙන්න" : "Login වෙන්න";
+      });
+
+      document.getElementById("pRegisterForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("pRegName").value.trim();
+        const nic = document.getElementById("pRegNic").value.trim().toUpperCase();
+        const phone = document.getElementById("pRegPhone").value.trim();
+        const email = document.getElementById("pRegEmail").value.trim().toLowerCase();
+        const password = document.getElementById("pRegPassword").value;
+        const uid = emailToPermanentUid(email, "PAS");
+
+        const prep = (photo) => {
+          state.pendingReg = { name, nic, phone, email, password, uid, photoDataUrl: photo || pIconUrl };
+          state.pendingOtp = String(Math.floor(100000 + Math.random() * 900000));
+          document.getElementById("pOtpDisplay").textContent = `Verification Code: ${state.pendingOtp}`;
+          document.getElementById("pVerifyBox").style.display = "block";
+          showToast(`${email} සඳහා Verification Code සෑදුවා`);
+        };
+
+        const f = document.getElementById("pRegPhoto").files?.[0];
+        if (f) {
+          const r = new FileReader();
+          r.onload = () => prep(r.result);
+          r.readAsDataURL(f);
+        } else prep("");
+      });
+
+      document.getElementById("btnPConfirmOtp").addEventListener("click", () => {
+        const val = document.getElementById("pOtpInput").value.trim();
+        if (!state.pendingReg || val !== state.pendingOtp) {
+          showToast("Verification code වැරදියි");
+          return;
+        }
+        Object.assign(state, {
+          ...state.pendingReg,
+          passengerUid: state.pendingReg.uid,
+          passengerName: state.pendingReg.name,
+          passengerPhone: state.pendingReg.phone,
+          isLoggedIn: true
+        });
+        persistPassenger();
+        window.passengerFb?.savePassengerAccount?.(state.passengerUid, {
+          uid: state.passengerUid, name: state.passengerName, nic: state.nic,
+          phone: state.passengerPhone, email: state.email, password: state.password,
+          photoDataUrl: state.photoDataUrl
+        });
+        state.pendingReg = null;
+        state.pendingOtp = "";
+        syncPassengerHeaderAndAuth();
+        showToast(`Register සාර්ථකයි! ID: ${state.passengerUid}`);
+      });
+
+      document.getElementById("pLoginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = document.getElementById("pLoginEmail").value.trim().toLowerCase();
+        const password = document.getElementById("pLoginPassword").value;
+        const uid = emailToPermanentUid(email, "PAS");
+        const remote = await window.passengerFb?.getPassengerAccount?.(uid);
+        const okLocal = (state.email === email && state.password === password);
+        const okRemote = (remote && remote.email === email && remote.password === password);
+        if (!okLocal && !okRemote) {
+          showToast("Gmail හෝ Password වැරදියි");
+          return;
+        }
+        const acc = remote || state;
+        Object.assign(state, acc, { email, password, passengerUid: uid, passengerName: acc.name || acc.passengerName || "මගියා", passengerPhone: acc.phone || acc.passengerPhone || "", isLoggedIn: true });
+        persistPassenger();
+        syncPassengerHeaderAndAuth();
+        showToast(`සාදරයෙන් පිළිගනිමු (${uid})`);
+      });
+
+      document.getElementById("btnOpenPProfile").addEventListener("click", () => {
+        document.getElementById("pProfName").textContent = state.passengerName || "මගියා";
+        document.getElementById("pProfUid").textContent = state.passengerUid;
+        document.getElementById("pProfEmail").textContent = state.email || "-";
+        document.getElementById("pProfileModal").classList.remove("hidden");
+      });
+      document.getElementById("btnClosePProfile").addEventListener("click", () => document.getElementById("pProfileModal").classList.add("hidden"));
+
+      function renderPassengerHistoryModal() {
+        const container = document.getElementById("pHistoryList");
+        if (!state.history.length) {
+          container.innerHTML = `<div style="text-align:center; padding:18px; color:var(--muted);">ගමන් වාර්තා තවම නැත.</div>`;
+        } else {
+          container.innerHTML = state.history.map((h, idx) => `
+            <div class="hist-item">
+              <div style="display:flex; justify-content:space-between; font-weight:800;">
+                <span>#${h.tripId || h.requestId || "TRIP"}</span>
+                <span style="color:#34d399;">Rs. ${Number(h.totalFare || 0).toFixed(2)}</span>
+              </div>
+              <div style="color:#cbd5e1; margin-top:3px;"><b>පටන් ගත් තැන:</b> ${h.pickupLabel || "--"}</div>
+              <div style="color:#fbbf24;"><b>අවසන් කළ තැන:</b> ${h.dropLabel || "--"}</div>
+              <div style="color:var(--muted); margin-top:3px;">
+                දුර: <b>${Number(h.distanceKm || 0).toFixed(2)} km</b> •
+                කාලය: <b>${h.durationStr || "--"}</b> •
+                ${h.dateStr || ""} ${h.timeStr || ""}
+              </div>
+              <div class="hist-map" id="phistMap_${idx}"></div>
+            </div>
+          `).join("");
+        }
+        document.getElementById("pHistoryModal").classList.remove("hidden");
+        setTimeout(() => {
+          state.history.forEach((h, idx) => {
+            const el = document.getElementById(`phistMap_${idx}`);
+            if (!el || typeof L === "undefined") return;
+            const a = h.pickupCoords || [6.81118, 79.96750];
+            const b = h.dropCoords || a;
+            const m = L.map(el, { zoomControl: false, attributionControl: false }).setView(a, 13);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18 }).addTo(m);
+            L.circleMarker(a, { radius: 5, color: "#10b981", fillOpacity: 1 }).addTo(m);
+            L.circleMarker(b, { radius: 5, color: "#f59e0b", fillOpacity: 1 }).addTo(m);
+            const line = L.polyline(Array.isArray(h.routeCoords) && h.routeCoords.length > 1 ? h.routeCoords : [a, b], { color: "#10b981", weight: 3 }).addTo(m);
+            m.fitBounds(line.getBounds(), { padding: [12, 12] });
+          });
+        }, 120);
+      }
+
+      document.getElementById("btnOpenPHistory").addEventListener("click", () => {
+        document.getElementById("pProfileModal").classList.add("hidden");
+        renderPassengerHistoryModal();
+      });
+      document.getElementById("btnTopHistory").addEventListener("click", renderPassengerHistoryModal);
+      document.getElementById("btnClosePHistory").addEventListener("click", () => document.getElementById("pHistoryModal").classList.add("hidden"));
+
+      document.getElementById("pChangePhotoInput").addEventListener("change", (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => {
+          state.photoDataUrl = r.result;
+          persistPassenger();
+          syncPassengerHeaderAndAuth();
+          showToast("Profile Photo යාවත්කාලීන විය");
+        };
+        r.readAsDataURL(f);
+      });
+
+      document.getElementById("btnPNotifPerm").addEventListener("click", async () => {
+        if (!("Notification" in window)) return;
+        const p = await Notification.requestPermission();
+        showToast(p === "granted" ? "Notification සක්‍රීයයි" : "අවසරය ලබා දී නැත");
+      });
+
+      document.getElementById("btnPLogout").addEventListener("click", () => {
+        state.isLoggedIn = false;
+        persistPassenger();
+        document.getElementById("pProfileModal").classList.add("hidden");
+        syncPassengerHeaderAndAuth();
+      });
+
+      syncPassengerHeaderAndAuth();
+
+      function haversineKm(a, b, c, d) {
+        const R = 6371, dLat = (c - a) * Math.PI / 180, dLon = (d - b) * Math.PI / 180;
+        const x = Math.sin(dLat / 2) ** 2 + Math.cos(a * Math.PI / 180) * Math.cos(c * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+        return R * (2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)));
+      }
+
+      async function snapToNearestRoad(lat, lng) {
+        try {
+          const url = `https://router.project-osrm.org/nearest/v1/driving/${lng},${lat}?number=1`;
+          const res = await fetch(url);
+          const json = await res.json();
+          if (json.code === "Ok" && json.waypoints?.[0]?.location) {
+            const [sLng, sLat] = json.waypoints[0].location;
+            return { lat: sLat, lng: sLng, roadName: json.waypoints[0].name || "ප්‍රධාන මාර්ගය" };
+          }
+        } catch (_) {}
+        return { lat, lng, roadName: "ප්‍රධාන මාර්ගය" };
+      }
+
+      const map = L.map("map").setView([6.81118, 79.96750], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+      let markerStart = null, markerStop = null, roadRouteLayer = null;
+      let nearbyDriverMarkers = {};
+      let assignedDriverMarker = null, driverApproachLine = null;
+
+      function getEffectiveRoundEndPoint() {
+        return state.roundReturnPoint || state.startPoint;
+      }
+
+      function syncRoundEndInputValue() {
+        if (!state.startPoint) return;
+        if (!state.roundReturnPoint) {
+          roundEndInput.value = state.startPoint.label;
+        }
+      }
+
+      function setTripMode(mode) {
+        state.tripMode = mode;
+        const isOneWay = mode === "ONE_WAY";
+        document.getElementById("tabOneWay").classList.toggle("active", isOneWay);
+        document.getElementById("tabRoundTrip").classList.toggle("active", !isOneWay);
+        document.getElementById("oneWayInputs").style.display = isOneWay ? "block" : "none";
+        document.getElementById("roundTripInputs").style.display = isOneWay ? "none" : "block";
+        if (!isOneWay && state.startPoint) {
+          roundStartInput.value = state.startPoint.label;
+          syncRoundEndInputValue();
+        }
+        updateRouteAndFares();
+      }
+
+      document.getElementById("tabOneWay").addEventListener("click", () => setTripMode("ONE_WAY"));
+      document.getElementById("tabRoundTrip").addEventListener("click", () => setTripMode("ROUND_TRIP"));
+
+      async function searchPlacesList(query) {
+        const trimmed = (query || "").trim();
+        if (trimmed.length < 2) return [];
+        const bias = map.getCenter();
+        const results = [];
+        try {
+          const viewbox = `${(bias.lng - 0.5).toFixed(4)},${(bias.lat + 0.4).toFixed(4)},${(bias.lng + 0.5).toFixed(4)},${(bias.lat - 0.4).toFixed(4)}`;
+          const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&namedetails=1&limit=7&countrycodes=lk&viewbox=${encodeURIComponent(viewbox)}&q=${encodeURIComponent(trimmed)}`;
+          const res = await fetch(url, { headers: { "Accept-Language": "si,en" } });
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            data.forEach((item) => {
+              const nameSi = item.namedetails?.["name:si"] || item.namedetails?.name || item.display_name.split(",")[0];
+              const nameEn = item.namedetails?.["name:en"] || "";
+              const title = nameEn && nameEn !== nameSi ? `${nameSi} (${nameEn})` : nameSi;
+              results.push({
+                title,
+                subtitle: item.display_name,
+                lat: parseFloat(item.lat),
+                lng: parseFloat(item.lon)
+              });
             });
+          }
+        } catch (_) {}
+
+        if (results.length < 3) {
+          try {
+            const pUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed + " Sri Lanka")}&lat=${bias.lat}&lon=${bias.lng}&limit=6`;
+            const pRes = await fetch(pUrl);
+            const pJson = await pRes.json();
+            if (Array.isArray(pJson?.features)) {
+              pJson.features.forEach((f) => {
+                const coords = f.geometry?.coordinates;
+                const props = f.properties || {};
+                if (!coords || coords.length < 2) return;
+                const name = props.name || trimmed;
+                const sub = [props.street, props.city || props.county || props.state, "Sri Lanka"].filter(Boolean).join(", ");
+                if (!results.some(r => Math.abs(r.lat - coords[1]) < 0.0005 && Math.abs(r.lng - coords[0]) < 0.0005)) {
+                  results.push({ title: name, subtitle: sub, lat: coords[1], lng: coords[0] });
+                }
+              });
+            }
+          } catch (_) {}
+        }
+        return results;
+      }
+
+      async function geocodeAndSelectFirst(query, boxEl, inputEl, role) {
+        const list = await searchPlacesList(query);
+        if (!list.length) {
+          showToast("ස්ථානය හමු නොවීය; වෙනත් නමක් උත්සාහ කරන්න");
+          return;
+        }
+        boxEl.classList.remove("show");
+        const snapped = await snapToNearestRoad(list[0].lat, list[0].lng);
+        map.setView([snapped.lat, snapped.lng], 15);
+        inputEl.value = list[0].title;
+        if (role === "START") {
+          setStartPoint(snapped.lat, snapped.lng, list[0].title, true);
+        } else if (role === "ROUND_END") {
+          state.roundReturnPoint = { lat: snapped.lat, lng: snapped.lng, label: list[0].title };
+          updateRouteAndFares();
+        } else {
+          setDestinationPoint(snapped.lat, snapped.lng, list[0].title);
+        }
+      }
+
+      function attachLocationSearch(inputEl, boxEl, role) {
+        let deb = null;
+        inputEl.addEventListener("input", () => {
+          clearTimeout(deb);
+          const q = inputEl.value.trim();
+          if (role === "ROUND_END" && q === "") {
+            state.roundReturnPoint = null;
+            updateRouteAndFares();
+          }
+          if (q.length < 2) { boxEl.classList.remove("show"); return; }
+          deb = setTimeout(async () => {
+            const list = await searchPlacesList(q);
+            if (!list.length) { boxEl.classList.remove("show"); return; }
+            boxEl.innerHTML = list.map((it, i) => `
+              <div class="suggest-item" data-idx="${i}">
+                <div class="suggest-title">${it.title}</div>
+                <div class="suggest-sub">${it.subtitle}</div>
+              </div>
+            `).join("");
+            boxEl.classList.add("show");
+            boxEl.querySelectorAll(".suggest-item").forEach((el) => {
+              el.addEventListener("click", async () => {
+                const chosen = list[Number(el.dataset.idx)];
+                boxEl.classList.remove("show");
+                inputEl.value = chosen.title;
+                const snapped = await snapToNearestRoad(chosen.lat, chosen.lng);
+                map.setView([snapped.lat, snapped.lng], 15);
+                if (role === "START") {
+                  setStartPoint(snapped.lat, snapped.lng, chosen.title, true);
+                } else if (role === "ROUND_END") {
+                  state.roundReturnPoint = { lat: snapped.lat, lng: snapped.lng, label: chosen.title };
+                  updateRouteAndFares();
+                } else {
+                  setDestinationPoint(snapped.lat, snapped.lng, chosen.title);
+                }
+              });
+            });
+          }, 220);
         });
 
-        // Load Records from LocalStorage
-        function loadRecords() {
-            try {
-                const stored = localStorage.getItem(STORAGE_KEY);
-                if (stored !== null) {
-                    records = JSON.parse(stored);
-                } else {
-                    // First time visit: load sample data
-                    records = [...SAMPLE_DATA];
-                    saveRecords();
-                }
-            } catch (error) {
-                console.error('Error loading records:', error);
-                records = [...SAMPLE_DATA];
+        inputEl.addEventListener("keydown", async (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            await geocodeAndSelectFirst(inputEl.value, boxEl, inputEl, role);
+          }
+        });
+
+        document.addEventListener("click", (ev) => {
+          if (!boxEl.contains(ev.target) && ev.target !== inputEl) boxEl.classList.remove("show");
+        });
+      }
+
+      attachLocationSearch(oneWayStartInput, oneWayStartSuggestBox, "START");
+      attachLocationSearch(roundStartInput, roundStartSuggestBox, "START");
+      attachLocationSearch(oneWayEndInput, oneWayEndSuggestBox, "DEST");
+      attachLocationSearch(roundStopInput, roundStopSuggestBox, "DEST");
+      attachLocationSearch(roundEndInput, roundEndSuggestBox, "ROUND_END");
+
+      function setStartPoint(lat, lng, labelText, isCustom = false) {
+        const pt = { lat: Number(lat), lng: Number(lng), label: labelText || "Your Location", isCustom };
+        state.startPoint = pt;
+        oneWayStartInput.value = pt.label;
+        roundStartInput.value = pt.label;
+        if (!state.roundReturnPoint) {
+          roundEndInput.value = pt.label;
+        }
+        if (markerStart) map.removeLayer(markerStart);
+        markerStart = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#10b981", fillOpacity: 1, weight: 2 }).addTo(map).bindPopup(`<b>ඔබ ඉන්න තැන</b><br>${pt.label}`);
+        updateRouteAndFares();
+      }
+
+      function setDestinationPoint(lat, lng, labelText) {
+        const pt = { lat: Number(lat), lng: Number(lng), label: labelText || `${lat.toFixed(5)}, ${lng.toFixed(5)}` };
+        state.stopOrEndPoint = pt;
+        if (markerStop) map.removeLayer(markerStop);
+        markerStop = L.circleMarker([pt.lat, pt.lng], { radius: 8, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2 }).addTo(map).bindPopup(`<b>යන තැන</b><br>${pt.label}`);
+        updateRouteAndFares();
+      }
+
+      function fetchGpsLocation(forceOverride = true) {
+        if (!navigator.geolocation) return;
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+          if (!forceOverride && state.startPoint?.isCustom) return;
+          const snapped = await snapToNearestRoad(pos.coords.latitude, pos.coords.longitude);
+          if (!forceOverride && state.startPoint?.isCustom) return;
+          state.roundReturnPoint = null;
+          map.setView([snapped.lat, snapped.lng], 15);
+          setStartPoint(snapped.lat, snapped.lng, snapped.roadName || "Your Location", false);
+        }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+      }
+
+      document.getElementById("btnRefreshGpsOneWay").addEventListener("click", () => fetchGpsLocation(true));
+      document.getElementById("btnRefreshGpsRound").addEventListener("click", () => fetchGpsLocation(true));
+      document.getElementById("btnLocateTop").addEventListener("click", () => fetchGpsLocation(true));
+
+      document.querySelectorAll(".veh-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".veh-btn").forEach(b => b.classList.remove("selected"));
+          btn.classList.add("selected");
+          state.vehicle = btn.dataset.veh;
+          selectedVehicleLabel.textContent = `${TARIFFS[state.vehicle].nameSi} (${TARIFFS[state.vehicle].nameEn})`;
+          syncSelectedVehicleSummary();
+        });
+      });
+
+      function getVehicleTariff(vehKey) {
+        const base = TARIFFS[vehKey];
+        const onlineMatches = Object.values(state.driversMap || {})
+          .filter(d => d && d.online && (d.vehicleType || "tuk").toLowerCase() === vehKey)
+          .sort((a, b) => ((Number(a.firstKmRate) || 9999) + (Number(a.perKmRate) || 9999)) - ((Number(b.firstKmRate) || 9999) + (Number(b.perKmRate) || 9999)));
+        if (onlineMatches.length > 0) {
+          const lowest = onlineMatches[0];
+          return {
+            ...base,
+            firstKm: Number(lowest.firstKmRate) || base.firstKm,
+            perKm: Number(lowest.perKmRate) || base.perKm
+          };
+        }
+        return base;
+      }
+
+      async function drawRoadPolyline(waypoints) {
+        if (roadRouteLayer) { map.removeLayer(roadRouteLayer); roadRouteLayer = null; }
+        if (!waypoints || waypoints.length < 2) return null;
+
+        let totalKm = 0;
+        const fullCoords = [];
+        for (let i = 0; i < waypoints.length - 1; i++) {
+          const a = waypoints[i], b = waypoints[i + 1];
+          try {
+            const url = `https://router.project-osrm.org/route/v1/driving/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=geojson`;
+            const res = await fetch(url);
+            const json = await res.json();
+            if (json.code === "Ok" && json.routes?.[0]) {
+              const segCoords = json.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+              fullCoords.push(...segCoords);
+              totalKm += (json.routes[0].distance / 1000);
+              if (i === 0) mapRoadInfoSi.textContent = `මාර්ගය: ${json.routes[0].legs?.[0]?.summary || "ප්‍රධාන මාර්ගය"}`;
+              continue;
             }
+          } catch (_) {}
+          fullCoords.push([a.lat, a.lng], [b.lat, b.lng]);
+          totalKm += haversineKm(a.lat, a.lng, b.lat, b.lng) * 1.25;
         }
 
-        // Save Records to LocalStorage
-        function saveRecords() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-            } catch (error) {
-                console.error('Error saving records:', error);
-                showToast('දත්ත සුරැකීමේදී දෝෂයක් ඇතිවිය.', 'error');
-            }
+        const roundedKm = Math.max(0.2, Number(totalKm.toFixed(2)));
+        state.routeCoords = fullCoords;
+        roadRouteLayer = L.polyline(fullCoords, { color: "#10b981", weight: 5 }).addTo(map);
+        map.fitBounds(roadRouteLayer.getBounds(), { padding: [24, 24] });
+        return roundedKm;
+      }
+
+      function syncSelectedVehicleSummary() {
+        const t = getVehicleTariff(state.vehicle);
+        tariffBreakdown.textContent = `1st km: Rs. ${t.firstKm} | +Rs. ${t.perKm}/km`;
+        const fare = state.fareByVehicle[state.vehicle];
+        fareDisplay.textContent = fare !== null && fare !== undefined ? `Rs. ${fare}` : "Rs. --";
+        btnBookNow.disabled = !(state.startPoint && state.stopOrEndPoint && state.roadDistanceKm !== null);
+      }
+
+      async function updateRouteAndFares() {
+        if (!state.startPoint || !state.stopOrEndPoint) {
+          state.roadDistanceKm = null;
+          state.fareByVehicle = { tuk: null, bike: null, car: null, van: null };
+          distDisplay.textContent = "-- km";
+          ["tuk", "bike", "car", "van"].forEach(k => {
+            document.getElementById(`price-${k}`).textContent = "Rs. --";
+          });
+          syncSelectedVehicleSummary();
+          return;
         }
 
-        // Auto-suggest next Serial Number (අ/අ)
-        function setNextSerialNumber() {
-            const editId = document.getElementById('editId').value;
-            if (editId) return; // Don't overwrite while editing
+        const endPt = getEffectiveRoundEndPoint();
+        const waypoints = state.tripMode === "ROUND_TRIP"
+          ? [state.startPoint, state.stopOrEndPoint, endPt]
+          : [state.startPoint, state.stopOrEndPoint];
 
-            const nextNum = records.length + 1;
-            const formatted = nextNum < 10 ? `0${nextNum}` : `${nextNum}`;
-            document.getElementById('serialNo').value = formatted;
-        }
+        const roadKm = await drawRoadPolyline(waypoints);
+        state.roadDistanceKm = roadKm;
+        distDisplay.textContent = `${roadKm.toFixed(2)} km`;
 
-        // Update current date for printed report
-        function updatePrintDate() {
-            const now = new Date();
-            const dateStr = now.toLocaleDateString('si-LK', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
-            document.getElementById('printDate').textContent = `වාර්තාව සකස් කළ දිනය: ${dateStr}`;
-        }
+        ["tuk", "bike", "car", "van"].forEach((vehKey) => {
+          const t = getVehicleTariff(vehKey);
+          const calc = Math.max(t.minFare, Math.round(roadKm <= 1 ? t.firstKm : t.firstKm + ((roadKm - 1) * t.perKm)));
+          state.fareByVehicle[vehKey] = calc;
+          document.getElementById(`price-${vehKey}`).textContent = `Rs. ${calc}`;
+        });
 
-        // Render Both Stats & Table
-        function renderAll() {
-            renderStats();
-            renderTable();
-        }
+        syncSelectedVehicleSummary();
+      }
 
-        // Render Vehicle Type Summary Cards (වාහන වර්ගයන් අනුව වාහන ගණන)
-        function renderStats() {
-            const statsGrid = document.getElementById('statsGrid');
-            const currentFilter = document.getElementById('typeFilter').value;
+      function renderNearbyDriversOnMap() {
+        const showNearby = (state.requestStatus === "IDLE" || state.requestStatus === "SEARCHING");
+        const activeIds = new Set();
 
-            // Count totals
-            const totalCount = records.length;
-            const countsByType = {};
-            VEHICLE_TYPES.forEach(t => countsByType[t.name] = 0);
-
-            records.forEach(rec => {
-                if (countsByType.hasOwnProperty(rec.vehicleType)) {
-                    countsByType[rec.vehicleType]++;
-                } else {
-                    countsByType['වෙනත්']++;
-                }
-            });
-
-            // Build Total Card HTML
-            const isAllSelected = currentFilter === 'ALL';
-            let html = `
-                <div onclick="filterByTypeCard('ALL')" 
-                     class="cursor-pointer rounded-2xl p-3.5 border transition-all flex flex-col justify-between ${
-                         isAllSelected 
-                         ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-blue-500/40' 
-                         : 'bg-white text-slate-800 border-slate-200 hover:border-blue-400 shadow-xs'
-                     }">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-xs font-bold ${isAllSelected ? 'text-blue-300' : 'text-slate-500'}">මුළු වාහන</span>
-                        <div class="w-7 h-7 rounded-lg ${isAllSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'} flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-layer-group"></i>
-                        </div>
-                    </div>
-                    <div class="text-2xl font-extrabold tracking-tight">${totalCount}</div>
-                </div>
-            `;
-
-            // Color mappings for Tailwind safety
-            const badgeColors = {
-                blue: { bg: 'bg-blue-50', text: 'text-blue-600', activeBg: 'bg-blue-600', ring: 'ring-blue-500/30', border: 'border-blue-600' },
-                emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600', activeBg: 'bg-emerald-600', ring: 'ring-emerald-500/30', border: 'border-emerald-600' },
-                amber: { bg: 'bg-amber-50', text: 'text-amber-600', activeBg: 'bg-amber-600', ring: 'ring-amber-500/30', border: 'border-amber-600' },
-                indigo: { bg: 'bg-indigo-50', text: 'text-indigo-600', activeBg: 'bg-indigo-600', ring: 'ring-indigo-500/30', border: 'border-indigo-600' },
-                purple: { bg: 'bg-purple-50', text: 'text-purple-600', activeBg: 'bg-purple-600', ring: 'ring-purple-500/30', border: 'border-purple-600' },
-                rose: { bg: 'bg-rose-50', text: 'text-rose-600', activeBg: 'bg-rose-600', ring: 'ring-rose-500/30', border: 'border-rose-600' },
-                slate: { bg: 'bg-slate-100', text: 'text-slate-600', activeBg: 'bg-slate-700', ring: 'ring-slate-500/30', border: 'border-slate-700' }
-            };
-
-            // Build Individual Type Cards
-            VEHICLE_TYPES.forEach(type => {
-                const count = countsByType[type.name] || 0;
-                const isSelected = currentFilter === type.name;
-                const c = badgeColors[type.color] || badgeColors.slate;
-
-                html += `
-                    <div onclick="filterByTypeCard('${type.name}')" 
-                         class="cursor-pointer rounded-2xl p-3.5 border transition-all flex flex-col justify-between ${
-                             isSelected 
-                             ? `${c.activeBg} text-white ${c.border} shadow-md ring-2 ${c.ring}` 
-                             : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300 shadow-xs'
-                         }">
-                        <div class="flex items-center justify-between mb-2 gap-1">
-                            <span class="text-xs font-bold truncate ${isSelected ? 'text-white/90' : 'text-slate-600'}" title="${type.label}">
-                                ${type.label}
-                            </span>
-                            <div class="w-7 h-7 rounded-lg shrink-0 ${isSelected ? 'bg-white/20 text-white' : `${c.bg} ${c.text}`} flex items-center justify-center text-xs">
-                                <i class="fa-solid ${type.icon}"></i>
-                            </div>
-                        </div>
-                        <div class="text-2xl font-extrabold tracking-tight">${count}</div>
-                    </div>
-                `;
-            });
-
-            statsGrid.innerHTML = html;
-        }
-
-        // Click on Summary Card to Filter Table
-        function filterByTypeCard(typeName) {
-            const typeFilter = document.getElementById('typeFilter');
-            if (typeFilter.value === typeName && typeName !== 'ALL') {
-                typeFilter.value = 'ALL'; // Toggle off if clicked again
+        if (showNearby) {
+          Object.entries(state.driversMap || {}).forEach(([key, d]) => {
+            if (!d || !d.online || typeof d.lat !== "number" || typeof d.lng !== "number") return;
+            activeIds.add(key);
+            if (!nearbyDriverMarkers[key]) {
+              nearbyDriverMarkers[key] = L.circleMarker([d.lat, d.lng], {
+                radius: 7, color: "#fff", fillColor: "#38bdf8", fillOpacity: 0.95, weight: 2
+              }).addTo(map);
             } else {
-                typeFilter.value = typeName;
+              nearbyDriverMarkers[key].setLatLng([d.lat, d.lng]);
             }
-            renderAll();
+          });
         }
 
-        // Escape HTML to prevent XSS
-        function escapeHTML(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
+        Object.keys(nearbyDriverMarkers).forEach((key) => {
+          if (!activeIds.has(key)) {
+            map.removeLayer(nearbyDriverMarkers[key]);
+            delete nearbyDriverMarkers[key];
+          }
+        });
+
+        const onlineCount = Object.values(state.driversMap || {}).filter(d => d && d.online).length;
+        driverStatusDot.classList.toggle("offline", onlineCount === 0);
+        driverStatusText.textContent = state.requestStatus === "SEARCHING"
+          ? "අවට රියදුරන් සොයමින් (Ring)..."
+          : (onlineCount > 0 ? "රියදුරන් සූදානම්" : "සූදානම්");
+      }
+
+      btnBookNow.addEventListener("click", () => {
+        if (!state.isLoggedIn) { syncPassengerHeaderAndAuth(); return; }
+        if (!state.startPoint || !state.stopOrEndPoint || state.roadDistanceKm === null) return;
+
+        const fare = state.fareByVehicle[state.vehicle];
+        const endPt = getEffectiveRoundEndPoint();
+        document.getElementById("confirmStartText").textContent = `ආරම්භය: ${state.startPoint.label}`;
+        const stopEl = document.getElementById("confirmStopText");
+        if (state.tripMode === "ROUND_TRIP") {
+          stopEl.style.display = "block";
+          stopEl.textContent = `නැවතුම: ${state.stopOrEndPoint.label}`;
+          document.getElementById("confirmEndText").textContent = `අවසානය: ${endPt.label}`;
+        } else {
+          stopEl.style.display = "none";
+          document.getElementById("confirmEndText").textContent = `අවසානය: ${state.stopOrEndPoint.label}`;
         }
+        document.getElementById("confirmDistText").textContent = `දුර: ${state.roadDistanceKm.toFixed(2)} km`;
+        document.getElementById("confirmFareText").textContent = `මුදල: Rs. ${fare}`;
+        document.getElementById("confirmTripModal").classList.remove("hidden");
+      });
 
-        // Highlight matching search text in table cells
-        function highlightText(text, query) {
-            const safeText = escapeHTML(text);
-            if (!query) return safeText;
-            const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const regex = new RegExp(`(${escapedQuery})`, 'gi');
-            return safeText.replace(regex, '<mark class="bg-amber-200 text-slate-900 px-0.5 rounded-xs font-bold">$1</mark>');
+      document.getElementById("btnCloseConfirmModal").addEventListener("click", () => document.getElementById("confirmTripModal").classList.add("hidden"));
+      document.getElementById("btnCancelConfirmModal").addEventListener("click", () => document.getElementById("confirmTripModal").classList.add("hidden"));
+
+      function recordPassengerHistory(data, payloadSnapshot) {
+        const tripId = data.tripId || data.requestId || state.activeRequestId;
+        if (!tripId || state.history.some(x => x.tripId === tripId)) return;
+        const nowObj = new Date();
+        const entry = {
+          tripId,
+          requestId: state.activeRequestId,
+          pickupLabel: state.startPoint?.label || payloadSnapshot?.pickup?.label || "--",
+          dropLabel: state.stopOrEndPoint?.label || payloadSnapshot?.drop?.label || "--",
+          pickupCoords: state.startPoint ? [state.startPoint.lat, state.startPoint.lng] : null,
+          dropCoords: state.stopOrEndPoint ? [state.stopOrEndPoint.lat, state.stopOrEndPoint.lng] : null,
+          routeCoords: state.routeCoords.length ? state.routeCoords : null,
+          distanceKm: Number(data.liveDistanceKm || data.distanceKm || state.roadDistanceKm || 0),
+          totalFare: Number(data.finalFare || data.liveFare || data.totalFare || payloadSnapshot?.totalFare || 0),
+          durationStr: fmtDuration(state.activeRequestStartedAt, Date.now()),
+          dateStr: nowObj.toLocaleDateString("si-LK"),
+          timeStr: nowObj.toLocaleTimeString("si-LK", { hour: "2-digit", minute: "2-digit" }),
+          driverName: data.driverName || ""
+        };
+        state.history.unshift(entry);
+        persistHistory();
+        window.passengerFb?.savePassengerTripHistory?.(state.passengerUid, entry);
+      }
+
+      function updateAssignedDriverLiveTracking(data) {
+        if (typeof data.driverLat === "number" && typeof data.driverLng === "number" && state.startPoint) {
+          const dLatLng = [data.driverLat, data.driverLng];
+          if (!assignedDriverMarker) {
+            assignedDriverMarker = L.circleMarker(dLatLng, {
+              radius: 9, color: "#fff", fillColor: "#f59e0b", fillOpacity: 1, weight: 2.5
+            }).addTo(map).bindPopup("<b>පැමිණෙන රියදුරා</b>");
+          } else {
+            assignedDriverMarker.setLatLng(dLatLng);
+          }
+
+          if (driverApproachLine) {
+            map.removeLayer(driverApproachLine);
+            driverApproachLine = null;
+          }
+          driverApproachLine = L.polyline([dLatLng, [state.startPoint.lat, state.startPoint.lng]], {
+            color: "#38bdf8", weight: 4, dashArray: "6,6"
+          }).addTo(map);
+
+          const distKm = typeof data.driverDistToPickupKm === "number"
+            ? Number(data.driverDistToPickupKm).toFixed(2)
+            : haversineKm(data.driverLat, data.driverLng, state.startPoint.lat, state.startPoint.lng).toFixed(2);
+          const etaMin = data.driverEtaMin || Math.max(1, Math.round((Number(distKm) / 28) * 60));
+
+          document.getElementById("liveDriverDistText").textContent = `${distKm} km`;
+          document.getElementById("liveDriverEtaText").textContent = `${etaMin} min`;
+          mapLiveEtaSi.textContent = `රියදුරාට දුර: ${distKm} km • ${etaMin} min`;
         }
+      }
 
-        // Get Badge Styling for Vehicle Type
-        function getVehicleTypeBadge(type) {
-            const map = {
-                'කාර්': 'bg-blue-50 text-blue-700 border-blue-200',
-                'යතුරුපැදි': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                'ත්‍රිරෝද රථ': 'bg-amber-50 text-amber-700 border-amber-200',
-                'වෑන්': 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                'ජීප් / කැබ්': 'bg-purple-50 text-purple-700 border-purple-200',
-                'බස් / ලොරි': 'bg-rose-50 text-rose-700 border-rose-200',
-                'වෙනත්': 'bg-slate-100 text-slate-700 border-slate-200'
-            };
-            const classes = map[type] || map['වෙනත්'];
-            return `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border badge-print ${classes}">${escapeHTML(type)}</span>`;
-        }
+      function applyAcceptedDriverUi(data, totalFare, defaultVehName) {
+        state.requestStatus = data.status || "ACCEPTED";
+        renderNearbyDriversOnMap();
 
-        // Render Data Table with Instant Search & Filter
-        function renderTable() {
-            const tbody = document.getElementById('vehicleTableBody');
-            const emptyState = document.getElementById('emptyState');
-            const showingCount = document.getElementById('showingCount');
-            const instantMatchAlert = document.getElementById('instantMatchAlert');
-            const matchCountText = document.getElementById('matchCountText');
+        reqStatusTitle.textContent = data.status === "ON_TRIP"
+          ? "ගමන සිදුවෙමින් පවතී"
+          : (data.status === "COMPLETED" ? "ගමන අවසන් විය" : "හයර් එක භාරගත්තා • රියදුරු විස්තර");
+        reqStatusBadge.textContent = data.status === "ON_TRIP" ? "ON TRIP" : (data.status === "COMPLETED" ? "DONE" : "ACCEPTED");
+        reqStatusBadge.className = "status-badge accepted";
+        reqSummaryText.textContent = `${data.vehicleLabel || defaultVehName} • ගාස්තුව: Rs. ${data.liveFare || data.finalFare || totalFare}`;
 
-            const rawQuery = document.getElementById('searchInput').value.trim();
-            const query = rawQuery.toLowerCase();
-            const typeFilter = document.getElementById('typeFilter').value;
+        const box = document.getElementById("assignedDriverBox");
+        box.classList.add("show");
+        document.getElementById("assignedDriverPhoto").src = data.driverPhoto || pIconUrl;
+        document.getElementById("assignedDriverName").textContent = data.driverName || "රියදුරු";
+        document.getElementById("assignedDriverVehicle").textContent = data.vehicleLabel || defaultVehName;
+        document.getElementById("assignedDriverPlate").textContent = data.plateNumber || data.assignedPlate || data.assignedDriverId || "--";
 
-            // Update active styling on stat cards
-            renderStats();
+        updateAssignedDriverLiveTracking(data);
 
-            // Filter records: Search specifically checks රෙජි අංකය, නම, වාහන අංකය (and අ/අ if typed)
-            const filtered = records.filter(rec => {
-                const matchesType = typeFilter === 'ALL' || rec.vehicleType === typeFilter;
-                if (!matchesType) return false;
+        state.assignedDriverPhone = data.driverPhone || data.phone || "";
+        document.getElementById("pConnectControls").style.display = "flex";
+        showToast("රියදුරෙකු හයර් එක භාරගත්තා!");
+      }
 
-                if (!query) return true;
+      document.getElementById("btnConfirmAndSearchDrivers").addEventListener("click", async () => {
+        document.getElementById("confirmTripModal").classList.add("hidden");
+        const t = getVehicleTariff(state.vehicle);
+        const totalFare = state.fareByVehicle[state.vehicle];
+        const reqId = "REQ-" + Date.now().toString(36).toUpperCase() + "-" + Math.floor(100 + Math.random() * 900);
+        const now = Date.now();
+        state.activeRequestStartedAt = now;
+        state.requestStatus = "SEARCHING";
+        state.activeRequestId = reqId;
 
-                const regMatch = (rec.regNo || '').toLowerCase().includes(query);
-                const nameMatch = (rec.ownerName || '').toLowerCase().includes(query);
-                const vehicleNoMatch = (rec.vehicleNo || '').toLowerCase().includes(query);
-                const serialMatch = (rec.serialNo || '').toLowerCase().includes(query);
+        const endPt = getEffectiveRoundEndPoint();
+        const dropPayload = state.tripMode === "ROUND_TRIP"
+          ? { lat: endPt.lat, lng: endPt.lng, label: `${state.stopOrEndPoint.label} → ${endPt.label}` }
+          : { lat: state.stopOrEndPoint.lat, lng: state.stopOrEndPoint.lng, label: state.stopOrEndPoint.label };
 
-                return regMatch || nameMatch || vehicleNoMatch || serialMatch;
+        const payload = {
+          requestId: reqId,
+          passengerUid: state.passengerUid,
+          passengerEmail: state.email || "",
+          passengerName: state.passengerName || "මගියා",
+          passengerPhone: state.passengerPhone || "",
+          tripMode: state.tripMode,
+          vehicle: state.vehicle,
+          vehicleLabel: `${t.nameSi} (${t.nameEn})`,
+          targetVehicles: [state.vehicle],
+          pickup: { lat: state.startPoint.lat, lng: state.startPoint.lng, label: state.startPoint.label },
+          stopPoint: state.tripMode === "ROUND_TRIP" ? { lat: state.stopOrEndPoint.lat, lng: state.stopOrEndPoint.lng, label: state.stopOrEndPoint.label } : null,
+          drop: dropPayload,
+          distanceKm: state.roadDistanceKm,
+          totalFare: totalFare,
+          paymentMethod: "CASH",
+          status: "PENDING",
+          createdAt: now
+        };
+
+        requestStatusCard.classList.add("show");
+        document.getElementById("assignedDriverBox").classList.remove("show");
+        document.getElementById("pConnectControls").style.display = "none";
+        reqStatusBadge.className = "status-badge";
+        reqStatusBadge.textContent = "RINGING";
+        reqStatusTitle.textContent = "අවට රියදුරන් සොයමින් (Ring වෙමින්)...";
+        reqSummaryText.textContent = `${dropPayload.label} • ${state.roadDistanceKm} km • Rs. ${totalFare}`;
+        renderNearbyDriversOnMap();
+        showToast("හයර් එක Driver App එකට යැව්වා!");
+
+        window.passengerFb?.sendRequest?.(reqId, payload);
+
+        window.passengerFb?.watchRequest?.(reqId, (data) => {
+          if (!data) return;
+          if (data.status === "ACCEPTED" || data.status === "ON_TRIP" || data.status === "COMPLETED") {
+            applyAcceptedDriverUi(data, totalFare, t.nameSi);
+            window.passengerFb?.watchChat?.(reqId, (msgs) => {
+              document.getElementById("pChatMsgs").innerHTML = Object.values(msgs || {}).map(m =>
+                `<div style="margin-bottom:4px;"><b>${m.sender}:</b> ${m.text}</div>`
+              ).join("");
             });
-
-            showingCount.textContent = filtered.length;
-
-            // Show/Hide Instant Search Feedback Banner
-            if (rawQuery.length > 0 || typeFilter !== 'ALL') {
-                instantMatchAlert.classList.remove('hidden');
-                matchCountText.textContent = `සෙවුමට අදාළව වාහන විස්තර ${filtered.length} ක් හමුවිය.`;
-            } else {
-                instantMatchAlert.classList.add('hidden');
+            if (data.status === "COMPLETED") {
+              recordPassengerHistory(data, payload);
             }
+          }
+        });
+      });
 
-            // Handle Empty State
-            if (filtered.length === 0) {
-                tbody.innerHTML = '';
-                emptyState.classList.remove('hidden');
-                if (records.length > 0) {
-                    document.getElementById('emptyStateTitle').textContent = 'ගැලපෙන වාහන විස්තර හමු නොවීය';
-                    document.getElementById('emptyStateDesc').textContent = `"${rawQuery}" සඳහා කිසිදු වාර්තාවක් නොමැත. කරුණාකර වෙනත් රෙජි අංකයක්, නමක් හෝ වාහන අංකයක් පරීක්ෂා කරන්න.`;
-                } else {
-                    document.getElementById('emptyStateTitle').textContent = 'වාහන තොරතුරු කිසිවක් නොමැත';
-                    document.getElementById('emptyStateDesc').textContent = 'වම් පස ඇති පෝරමය භාවිතා කර නව වාහන විස්තර ඇතුළත් කරන්න.';
-                }
-                return;
+      document.getElementById("btnPCallTrigger").addEventListener("click", () => {
+        if (state.assignedDriverPhone) {
+          window.location.href = `tel:${state.assignedDriverPhone}`;
+        } else {
+          document.getElementById("pChatPanel").style.display = "block";
+          window.passengerFb?.sendChat?.(state.activeRequestId, { sender: "PASSENGER", text: "📞 Call Request (මගියා Call කරයි)", time: Date.now() });
+          showToast("Driver වෙත Call Alert යවන ලදි");
+        }
+      });
+
+      document.getElementById("btnPOpenChat").addEventListener("click", () => {
+        const panel = document.getElementById("pChatPanel");
+        panel.style.display = panel.style.display === "none" ? "block" : "none";
+      });
+
+      document.getElementById("btnPSendChat").addEventListener("click", () => {
+        const inp = document.getElementById("pChatText");
+        if (!inp.value.trim() || !state.activeRequestId) return;
+        window.passengerFb?.sendChat?.(state.activeRequestId, { sender: "PASSENGER", text: inp.value.trim(), time: Date.now() });
+        inp.value = "";
+      });
+
+      document.getElementById("btnCancelRequest").addEventListener("click", () => {
+        if (state.activeRequestId) window.passengerFb?.cancelRequest?.(state.activeRequestId, "CANCELLED");
+        state.activeRequestId = null;
+        state.requestStatus = "IDLE";
+        if (assignedDriverMarker) { map.removeLayer(assignedDriverMarker); assignedDriverMarker = null; }
+        if (driverApproachLine) { map.removeLayer(driverApproachLine); driverApproachLine = null; }
+        mapLiveEtaSi.textContent = "--";
+        document.getElementById("assignedDriverBox").classList.remove("show");
+        requestStatusCard.classList.remove("show");
+        renderNearbyDriversOnMap();
+      });
+
+      const waitFb = setInterval(() => {
+        if (window.passengerFb) {
+          clearInterval(waitFb);
+          window.passengerFb.watchDrivers((drivers) => {
+            state.driversMap = drivers || {};
+            renderNearbyDriversOnMap();
+            if (state.roadDistanceKm !== null) {
+              updateRouteAndFares();
             }
-
-            emptyState.classList.add('hidden');
-
-            // Render Table Rows
-            tbody.innerHTML = filtered.map(rec => `
-                <tr class="hover:bg-blue-50/40 transition-colors group">
-                    <td class="py-3.5 px-3 font-semibold text-slate-900 whitespace-nowrap">
-                        ${highlightText(rec.serialNo, rawQuery)}
-                    </td>
-                    <td class="py-3.5 px-3 font-medium text-slate-800 whitespace-nowrap">
-                        ${highlightText(rec.regNo, rawQuery)}
-                    </td>
-                    <td class="py-3.5 px-3 text-slate-700 whitespace-nowrap">
-                        ${escapeHTML(rec.rank)}
-                    </td>
-                    <td class="py-3.5 px-3 font-medium text-slate-900">
-                        ${highlightText(rec.ownerName, rawQuery)}
-                    </td>
-                    <td class="py-3.5 px-3 text-slate-700">
-                        ${escapeHTML(rec.dutyStation)}
-                    </td>
-                    <td class="py-3.5 px-3 whitespace-nowrap">
-                        <span class="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-1 rounded-md border border-slate-200/80 text-xs sm:text-sm">
-                            ${highlightText(rec.vehicleNo, rawQuery)}
-                        </span>
-                    </td>
-                    <td class="py-3.5 px-3 whitespace-nowrap">
-                        ${getVehicleTypeBadge(rec.vehicleType)}
-                    </td>
-                    <td class="py-3.5 px-3 text-center whitespace-nowrap no-print">
-                        <div class="inline-flex items-center gap-1.5">
-                            <button 
-                                onclick="editRecord('${rec.id}')" 
-                                class="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition cursor-pointer" 
-                                title="සංස්කරණය කරන්න (Edit)"
-                            >
-                                <i class="fa-solid fa-pen-to-square"></i>
-                            </button>
-                            <button 
-                                onclick="deleteRecord('${rec.id}')" 
-                                class="p-2 text-red-600 hover:bg-red-100 rounded-lg transition cursor-pointer" 
-                                title="මකා දමන්න (Delete)"
-                            >
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `).join('');
+          });
         }
+      }, 100);
 
-        // Clear Search & Filter
-        function clearSearch() {
-            const searchInput = document.getElementById('searchInput');
-            searchInput.value = '';
-            document.getElementById('clearSearchBtn').classList.add('hidden');
-            document.getElementById('typeFilter').value = 'ALL';
-            renderAll();
-            searchInput.focus();
-        }
-
-        // Handle Form Submit (Add or Update Record)
-        function handleFormSubmit(event) {
-            event.preventDefault();
-
-            const editId = document.getElementById('editId').value;
-            const serialNo = document.getElementById('serialNo').value.trim();
-            const regNo = document.getElementById('regNo').value.trim();
-            const rank = document.getElementById('rank').value.trim();
-            const ownerName = document.getElementById('ownerName').value.trim();
-            const dutyStation = document.getElementById('dutyStation').value.trim();
-            const vehicleNo = document.getElementById('vehicleNo').value.trim().toUpperCase();
-            const vehicleType = document.getElementById('vehicleType').value;
-
-            if (!serialNo || !regNo || !rank || !ownerName || !dutyStation || !vehicleNo || !vehicleType) {
-                showToast('කරුණාකර සියලුම ක්ෂේත්‍ර සම්පූර්ණ කරන්න.', 'error');
-                return;
-            }
-
-            if (editId) {
-                // Update existing record
-                const index = records.findIndex(r => r.id === editId);
-                if (index !== -1) {
-                    records[index] = {
-                        id: editId,
-                        serialNo,
-                        regNo,
-                        rank,
-                        ownerName,
-                        dutyStation,
-                        vehicleNo,
-                        vehicleType
-                    };
-                    showToast('වාහන විස්තර සාර්ථකව යාවත්කාලීන කරන ලදී!', 'success');
-                }
-            } else {
-                // Add new record
-                const newRecord = {
-                    id: 'rec_' + Date.now(),
-                    serialNo,
-                    regNo,
-                    rank,
-                    ownerName,
-                    dutyStation,
-                    vehicleNo,
-                    vehicleType
-                };
-                records.push(newRecord);
-                showToast('නව වාහනය සාර්ථකව ඇතුළත් කරන ලදී!', 'success');
-            }
-
-            saveRecords();
-            resetForm();
-            renderAll();
-        }
-
-        // Populate Form to Edit Record
-        function editRecord(id) {
-            const rec = records.find(r => r.id === id);
-            if (!rec) return;
-
-            document.getElementById('editId').value = rec.id;
-            document.getElementById('serialNo').value = rec.serialNo;
-            document.getElementById('regNo').value = rec.regNo;
-            document.getElementById('rank').value = rec.rank;
-            document.getElementById('ownerName').value = rec.ownerName;
-            document.getElementById('dutyStation').value = rec.dutyStation;
-            document.getElementById('vehicleNo').value = rec.vehicleNo;
-            document.getElementById('vehicleType').value = rec.vehicleType;
-
-            // Update Form UI to Edit Mode
-            document.getElementById('formTitle').innerHTML = `
-                <i class="fa-solid fa-pen-to-square text-amber-600"></i>
-                <span>වාහන විස්තර සංස්කරණය</span>
-            `;
-            document.getElementById('editBadge').classList.remove('hidden');
-            document.getElementById('submitBtnText').textContent = 'යාවත්කාලීන කරන්න';
-            document.getElementById('submitBtn').classList.replace('bg-blue-600', 'bg-amber-600');
-            document.getElementById('submitBtn').classList.replace('hover:bg-blue-700', 'hover:bg-amber-700');
-            document.getElementById('cancelEditBtn').classList.remove('hidden');
-
-            // Scroll smoothly to form on mobile
-            document.getElementById('vehicleForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-
-        // Reset Form back to Add Mode
-        function resetForm() {
-            document.getElementById('vehicleForm').reset();
-            document.getElementById('editId').value = '';
-
-            document.getElementById('formTitle').innerHTML = `
-                <i class="fa-solid fa-plus-circle text-blue-600"></i>
-                <span>නව වාහනයක් ඇතුළත් කරන්න</span>
-            `;
-            document.getElementById('editBadge').classList.add('hidden');
-            document.getElementById('submitBtnText').textContent = 'ඇතුළත් කරන්න';
-            document.getElementById('submitBtn').classList.replace('bg-amber-600', 'bg-blue-600');
-            document.getElementById('submitBtn').classList.replace('hover:bg-amber-700', 'hover:bg-blue-700');
-            document.getElementById('cancelEditBtn').classList.add('hidden');
-
-            setNextSerialNumber();
-        }
-
-        // Delete Single Record with Confirmation
-        function deleteRecord(id) {
-            const rec = records.find(r => r.id === id);
-            if (!rec) return;
-
-            openConfirmModal('deleteOne', rec);
-        }
-
-        // Custom Modal Handlers
-        function openConfirmModal(actionType, payload = null) {
-            const modal = document.getElementById('confirmModal');
-            const title = document.getElementById('modalTitle');
-            const msg = document.getElementById('modalMessage');
-            const confirmBtn = document.getElementById('modalConfirmBtn');
-            const iconBg = document.getElementById('modalIconBg');
-            const icon = document.getElementById('modalIcon');
-
-            pendingConfirmAction = { type: actionType, payload };
-
-            if (actionType === 'deleteOne') {
-                title.textContent = 'වාර්තාව මකා දමන්නද?';
-                msg.innerHTML = `වාහන අංක <strong>${escapeHTML(payload.vehicleNo)}</strong> (${escapeHTML(payload.ownerName)}) හි තොරතුරු මකා දැමීමට ඔබට විශ්වාසද?`;
-                iconBg.className = 'w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0';
-                icon.className = 'fa-solid fa-trash-can text-lg';
-                confirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition cursor-pointer';
-                confirmBtn.textContent = 'ඔව්, මකන්න';
-            } else if (actionType === 'clearAll') {
-                title.textContent = 'සියලුම දත්ත මකන්නද?';
-                msg.textContent = 'ලේඛනයේ ඇති සියලුම වාහන විස්තර ස්ථිරවම මැකී යනු ඇත. ඔබට ඉදිරියට යාමට අවශ්‍යද?';
-                iconBg.className = 'w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0';
-                icon.className = 'fa-solid fa-triangle-exclamation text-lg';
-                confirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition cursor-pointer';
-                confirmBtn.textContent = 'ඔව්, සියල්ල මකන්න';
-            } else if (actionType === 'reset') {
-                title.textContent = 'ආදර්ශ දත්ත ලබාගන්නද?';
-                msg.textContent = 'දැනට ඇති දත්ත වෙනුවට ආදර්ශ වාහන විස්තර 4ක් ඇතුළත් වනු ඇත.';
-                iconBg.className = 'w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shrink-0';
-                icon.className = 'fa-solid fa-rotate-left text-lg';
-                confirmBtn.className = 'px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer';
-                confirmBtn.textContent = 'ඔව්, ලබාගන්න';
-            }
-
-            confirmBtn.onclick = executeConfirmAction;
-            modal.classList.remove('hidden');
-        }
-
-        function closeConfirmModal() {
-            document.getElementById('confirmModal').classList.add('hidden');
-            pendingConfirmAction = null;
-        }
-
-        function executeConfirmAction() {
-            if (!pendingConfirmAction) return;
-
-            const { type, payload } = pendingConfirmAction;
-
-            if (type === 'deleteOne' && payload) {
-                records = records.filter(r => r.id !== payload.id);
-                if (document.getElementById('editId').value === payload.id) {
-                    resetForm();
-                }
-                showToast('වාර්තාව මකා දමන ලදී.', 'info');
-            } else if (type === 'clearAll') {
-                records = [];
-                resetForm();
-                showToast('සියලුම වාහන විස්තර මකා දමන ලදී.', 'info');
-            } else if (type === 'reset') {
-                records = [...SAMPLE_DATA];
-                resetForm();
-                showToast('ආදර්ශ දත්ත නැවත ඇතුළත් කරන ලදී.', 'success');
-            }
-
-            saveRecords();
-            setNextSerialNumber();
-            renderAll();
-            closeConfirmModal();
-        }
-
-        // Export Records to CSV (with UTF-8 BOM for proper Sinhala display in Excel)
-        function exportToCSV() {
-            if (records.length === 0) {
-                showToast('බාගත කිරීමට වාහන විස්තර කිසිවක් නොමැත.', 'error');
-                return;
-            }
-
-            const headers = ['අ/අ', 'රෙජි අංකය', 'නිලය', 'නම', 'රාජකාරි ස්ථානය', 'වාහන අංකය', 'වාහන වර්ගය'];
-            const rows = records.map(r => [
-                r.serialNo,
-                r.regNo,
-                r.rank,
-                r.ownerName,
-                r.dutyStation,
-                r.vehicleNo,
-                r.vehicleType
-            ]);
-
-            // Escape CSV fields
-            const csvContent = [
-                headers.join(','),
-                ...rows.map(row => row.map(val => `"${String(val || '').replace(/"/g, '""')}"`).join(','))
-            ].join('\n');
-
-            // Add UTF-8 BOM so Microsoft Excel renders Sinhala characters properly
-            const bom = '\uFEFF';
-            const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-
-            const link = document.createElement('a');
-            const dateStr = new Date().toISOString().slice(0, 10);
-            link.setAttribute('href', url);
-            link.setAttribute('download', `වාහන_විස්තර_වාර්තාව_${dateStr}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-
-            showToast('Excel / CSV වාර්තාව බාගත විය!', 'success');
-        }
-
-        // Toast Notification Helper
-        function showToast(message, type = 'success') {
-            const container = document.getElementById('toastContainer');
-            const toast = document.createElement('div');
-
-            const styles = {
-                success: 'bg-emerald-600 text-white',
-                error: 'bg-red-600 text-white',
-                info: 'bg-slate-800 text-white'
-            };
-            const icons = {
-                success: 'fa-circle-check',
-                error: 'fa-circle-exclamation',
-                info: 'fa-circle-info'
-            };
-
-            toast.className = `${styles[type] || styles.info} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0`;
-            toast.innerHTML = `
-                <i class="fa-solid ${icons[type] || icons.info}"></i>
-                <span>${escapeHTML(message)}</span>
-            `;
-
-            container.appendChild(toast);
-
-            // Trigger entrance animation
-            requestAnimationFrame(() => {
-                toast.classList.remove('translate-y-2', 'opacity-0');
-            });
-
-            // Remove after 3 seconds
-            setTimeout(() => {
-                toast.classList.add('opacity-0', 'translate-y-2');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-    </script>
+      fetchGpsLocation(true);
+    })();
+  </script>
 </body>
 </html>
-```
